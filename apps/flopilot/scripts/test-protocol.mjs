@@ -218,6 +218,7 @@ console.log('protocol tests passed');
   const { Sound } = await import('../src/sound.js');
   const s = new Sound({}, () => {});
   clearInterval(s.timer);
+  s.board = { pkgState: Rf.sRunning };  // tilt only while engaged
   const angle = (cfg, t) => {
     s.ledSync = { get: n => cfg[n] };
     const raw = s.tiltValue({ tilt: t });
@@ -233,7 +234,99 @@ console.log('protocol tests passed');
     assert.ok(Math.abs(angle(cfg, -0.5) + angle(cfg, 0.5)) < 1e-6);
   }
   assert.ok(angle(stock, 1) < 0, 'direction as before on stock settings');
+  // Refloat 1.3: remote command, no deadband / invert: the same angle and direction
+  for (const cfg of [stock, { inputtilt_angle_limit: 5 }, { inputtilt_angle_limit: 20 }]) {
+    s.ledSync = { get: n => cfg[n] };
+    const a13 = t => s.tiltValue13({ tilt: t }) * cfg.inputtilt_angle_limit;
+    assert.ok(Math.abs(a13(1) - angle(stock, 1)) < 1e-6, '1.3: same angle as 1.2 at full slider');
+    assert.ok(Math.abs(a13(-0.5) + a13(0.5)) < 1e-6);
+  }
+  // not engaged: no tilt at all (1.3 would move an idle wheel with it)
+  s.board = { pkgState: Rf.sReady };
+  s.ledSync = { get: n => stock[n] };
+  assert.equal(s.tiltValue({ tilt: 1 }), 0);
+  assert.equal(s.tiltValue13({ tilt: 1 }), 0);
   s.ledSync = null;
   assert.equal(s.tiltValue({ tilt: 0 }), 0);
 }
 console.log('tilt slider tests passed');
+
+// Refloat 1.3: version from INFO, the 1.3 realtime format, 1.3 item names,
+// the footpad ADC swap, MOVE / TILT through COMMAND_REMOTE
+{
+  const { refloatLine } = await import('../src/board.js');
+  assert.equal(refloatLine('1.2.3-rf201'), '1.2');
+  assert.equal(refloatLine('1.3.1-rf1'), '1.3');
+  assert.equal(refloatLine('1.3.0'), '1.3');
+  assert.equal(refloatLine('1.1.0'), '1.2');
+  assert.equal(refloatLine('1.4.0'), '');
+  assert.equal(refloatLine('2.0.0'), '');
+  const out = [];
+  const b = new Board({ send: x => out.push([...x]) });
+  b.link = 'ok';
+  const ans = p => b.receive(encodePacket(p));
+  const info = (maj, min, pat, suffix) => [Comm.customAppData, Rf.pkgId, Rf.info, 2, 0,
+    ...[...'Refloat Glow'].map(c => c.charCodeAt(0)), ...new Array(8).fill(0), maj, min, pat,
+    ...[...suffix].map(c => c.charCodeAt(0)), ...new Array(20 - suffix.length).fill(0), 0, 0, 0x27, 0x10];
+  const S3 = { tilt: 0, move: 0, volts: 80, motorT: 20, escT: 25 };
+  b.tick(S3); ans(info(1, 3, 1, '-rf1'));
+  assert.equal(b.pkg.version, '1.3.1-rf1');
+  assert.ok(b.is13 && b.comms === 'ids');
+  const idle = ['control.dt', 'speed', 'duty_cycle', 'pitch', 'roll', 'adc_left', 'adc_right', 'current'];
+  ans([Comm.customAppData, Rf.pkgId, Rf.realtimeDataIds, idle.length, ...idle.flatMap(lenStr), 1, ...lenStr('setpoint')]);
+  assert.equal(b.comms, 'ready');
+  const u16 = v => [(v >> 8) & 0xff, v & 0xff];
+  const u32 = v => [(v >>> 24) & 0xff, (v >>> 16) & 0xff, (v >>> 8) & 0xff, v & 0xff];
+  // running, normal mode, both pads, wheelslip off, sat 2, stop 0, beep 0
+  const flags = (Rf.mNormal << 28) | (Rf.sRunning << 24) | (3 << 22) | (2 << 12);
+  const vals = [0.001, 20, 0.4, 2, -1, 3.1, 0.2, 12, 1.25].map(half);
+  ans([Comm.customAppData, Rf.pkgId, Rf.realtimeData, 1 | 4, 0, 0, 0, 0, 9, ...u32(flags), ...vals.flatMap(u16), 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+  assert.ok(b.live);
+  b.apply(S3);
+  assert.equal(S3.mode, 'running');
+  assert.ok(Math.abs(S3.speed - 20 * 0.621371) < 0.02, 'speed from 1.3 "speed" (km/h)');
+  assert.ok(Math.abs(S3.duty - 0.4) < 0.01);
+  assert.equal(S3.pitch, 2);
+  assert.equal(S3.roll, -1);
+  assert.equal(S3.motorA, 12);
+  assert.equal(S3.setpoint, 1.25);
+  assert.ok(S3.fpL && S3.fpR && !S3.wheelslip);
+  assert.ok(Math.abs(S3.adc1 - 3.1) < 0.01 && Math.abs(S3.adc2 - 0.2) < 0.01, 'ADC1 = left without the swap');
+  b.swapAdcs = true; b.apply(S3);
+  assert.ok(Math.abs(S3.adc1 - 0.2) < 0.01 && Math.abs(S3.adc2 - 3.1) < 0.01, 'swapped: ADC1 = right');
+  // MOVE while running: nothing; TILT while running: COMMAND_REMOTE
+  const remotes = () => out.map(x => x.slice(2, -3)).filter(p => p[0] === Comm.customAppData && p[1] === Rf.pkgId && p[2] === Rf.remote).map(p => (p[3] << 24) >> 24);
+  const rcmoves = () => out.map(x => x.slice(2, -3)).filter(p => p[0] === Comm.customAppData && p[2] === Rf.rcMove).length;
+  b.tiltValue = () => -0.4;
+  out.length = 0; S3.move = 1; b.tick(S3);
+  assert.deepEqual(remotes(), [Math.round(-0.4 * 127)], 'running: tilt only, never move');
+  b.tiltValue = () => 0;
+  out.length = 0; b.tick(S3);
+  assert.deepEqual(remotes(), [0], 'one final 0');
+  out.length = 0; b.tick(S3);
+  assert.deepEqual(remotes(), []);
+  // stopped: MOVE through COMMAND_REMOTE, never RC move
+  const ready = (Rf.mNormal << 28) | (Rf.sReady << 24);
+  ans([Comm.customAppData, Rf.pkgId, Rf.realtimeData, 4, 0, 0, 0, 0, 9, ...u32(ready), ...vals.slice(0, 8).flatMap(u16), 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+  assert.equal(b.pkgState, Rf.sReady);
+  out.length = 0; S3.move = 0.5; b.tick(S3);
+  assert.deepEqual(remotes(), [64]);
+  assert.equal(rcmoves(), 0);
+  // a version FloPilot doesn't know: nothing but the INFO read, ever
+  const b2 = new Board({ send: x => out.push([...x]) });
+  b2.link = 'ok';
+  b2.tick(S3); b2.receive(encodePacket(info(1, 4, 0, '')));
+  assert.equal(b2.comms, 'unsupported');
+  out.length = 0; S3.move = 1; for (let i = 0; i < 5; i++) b2.tick(S3);
+  assert.ok(out.every(x => x[2] !== Comm.customAppData), 'no package commands to an unknown version');
+  // 1.2 board: RC move as before, no COMMAND_REMOTE
+  const b1 = new Board({ send: x => out.push([...x]) });
+  b1.link = 'ok';
+  b1.tick(S3); b1.receive(encodePacket(info(1, 2, 3, '-rf201')));
+  b1.receive(encodePacket([Comm.customAppData, Rf.pkgId, Rf.realtimeDataIds, 1, ...lenStr('motor.speed'), 0]));
+  b1.receive(encodePacket([Comm.customAppData, Rf.pkgId, Rf.realtimeData, 0, 0, 0, 0, 0, 1, (Rf.mNormal << 4) | Rf.sReady, 0, 0, 0, ...u16(half(0))]));
+  out.length = 0; S3.move = 1; b1.tick(S3);
+  assert.equal(rcmoves(), 1);
+  assert.deepEqual(remotes(), []);
+}
+console.log('refloat 1.3 tests passed');

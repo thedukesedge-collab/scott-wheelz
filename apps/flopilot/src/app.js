@@ -277,6 +277,7 @@ function updatePill() {
   if (link.live) return setPill('●', 'on');  // connected: a small dot next to the board name (tap: disconnect)
   if (b && (b.link === 'can' || b.link === 'probe')) return setPill(link.name.toUpperCase() + ' · FINDING CONTROLLER…', 'busy');
   if (b && b.link === 'nocan') return setPill(link.name.toUpperCase() + ' · NO CONTROLLER ON CAN', 'warn');
+  if (b && b.comms === 'unsupported') return setPill(link.name.toUpperCase() + ' · REFLOAT ' + (b.pkg.version.match(/^\d+\.\d+/) || [''])[0] + ' NOT SUPPORTED YET', 'warn');
   if (b && b.packageMissing) return setPill(link.name.toUpperCase() + ' · REFLOAT NOT FOUND', 'warn');
   setPill(link.name.toUpperCase() + ' · STARTING…', 'busy');
 }

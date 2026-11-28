@@ -234,3 +234,34 @@ the board's own settings and features the way RF Glow's screen does.
   the LIMIT stepper (40-75 mph = 65-120 km/h, 1 km/h steps), the ERPM note
   and the board's confirmation. The limit read from the board isn't rounded
   to whole mph any more, so a km/h limit reads back exactly.
+
+## 2026-11-28 (Sat)
+
+**Refloat 1.2 and 1.3**
+- Build 60: FloPilot works with boards on Refloat 1.2 (stock 1.2.3, RF Glow
+  1.2.3) and Refloat 1.3 (stock 1.3.0 / 1.3.1, e.g. the Floatwheel Atom, and
+  RF Glow 1.3). It reads the package version when it connects and uses the
+  matching format; nothing to pick.
+  - Live data: 1.3's realtime format (one 32-bit state word) and its new
+    item names (speed, duty_cycle, adc_left, ...).
+  - Refloat settings: a second settings layout for 1.3 (from upstream
+    Refloat 1.3.1's settings.xml, vendored in vendor/refloat/1.3.1), picked
+    by the board's signature. LED status-bar threshold uses 1.3's name.
+  - MOVE: 1.3 has no RC move; it uses 1.3's remote command (speed-controlled
+    move), only with the board not running.
+  - TILT: on 1.3 through the same remote command (no Lisp, no UART remote
+    switch), same 4 deg and direction. On both lines TILT now only sends
+    while the board is engaged (1.3 would move an idle wheel with it).
+  - WATCHDOG: 1.3 can swap left / right footpad ADCs; the app maps them
+    back to ADC1 / ADC2, so the pad settings change on the right pad.
+  - Tunes: 1.3 tunes are torque-based, 1.2 tunes current-based. Saved tunes
+    remember their line and are only applied on the same line (the Float
+    archive counts as 1.2); otherwise the app says to convert it in VESC
+    Tool. Backups only restore on the same Refloat version.
+  - PACKAGE: offers the RF Glow line that matches the board (1.3 boards:
+    newest v1.3.x-rfN release, refloatglow13.vescpkg), so its Refloat
+    settings and tune stay.
+  - A newer Refloat than 1.3: "REFLOAT x.y NOT SUPPORTED YET", and the app
+    sends it nothing.
+  - Tests: 1.3 protocol, tilt, move, footpad swap, settings layout and
+    release picking. Not bench-tested yet.

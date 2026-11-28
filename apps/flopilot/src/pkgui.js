@@ -3,15 +3,20 @@
 // and INSTALL (see pkg.js). Neon Future look, short words.
 import { CapacitorHttp } from '@capacitor/core';
 import pako from 'pako';
-import { REPO, ASSET, PKG_NAME, unpack, check, Installer } from './pkg.js';
+import { REPO, ASSET, ASSET13, PKG_NAME, unpack, check, Installer } from './pkg.js';
 
 const API = 'https://api.github.com/repos/' + REPO + '/releases/latest';
+// RF Glow 1.3 (for boards on Refloat 1.3): its own rider releases, tags
+// v1.3.x-rfN, never GitHub's "latest" (that's the 1.2.3 line's)
+const API_LIST = 'https://api.github.com/repos/' + REPO + '/releases?per_page=40';
+const TAG13 = /^v1\.3\.(\d+)-rf(\d+)$/;
 const deflate = b => pako.deflate(b, { level: 9 });
 const inflate = b => pako.inflate(b);
 
 let link = null, toast = () => {};
-let latest = null;      // { tag, version, notes, url } | { none: true } | { error }
+let latest = null;      // { line, tag, version, notes, url } | { line, none: true } | { line, error }
 let busy = false;
+let fetching = false;
 
 const css = `
 #fpPkg .big { font: 700 14px Orbitron, monospace; color: #39ff7a; text-shadow: 0 0 6px rgba(57,255,122,.5); }
@@ -37,18 +42,47 @@ const onBoard = () => {
 const isOurs = p => p && p.name === PKG_NAME;
 const shown = p => !p ? 'Not connected' : isOurs(p) ? 'RF Glow ' + p.version : p.name + ' ' + p.version;
 
-async function fetchLatest() {
-  try {
-    const r = await CapacitorHttp.get({ url: API, headers: { Accept: 'application/vnd.github+json' } });
-    if (r.status === 404) return { none: true };
-    if (r.status !== 200) return { error: 'GitHub answered ' + r.status };
-    const d = typeof r.data === 'string' ? JSON.parse(r.data) : r.data;
-    const a = (d.assets || []).find(x => x.name === ASSET);
-    if (!a) return { error: 'The release has no package file' };
-    return { tag: d.tag_name, version: String(d.tag_name || '').replace(/^v/, ''), notes: String(d.body || '').slice(0, 1500), url: a.browser_download_url };
-  } catch (e) {
-    return { error: 'No internet? ' + (e && e.message || e) };
+// which RF Glow line fits the board: the one on its Refloat version, so the
+// board's Refloat settings and tune stay (same settings layout). No board: 1.2.
+const boardLine = () => {
+  const b = link && link.board;
+  return b && link.live && b.pkg ? b.line || 'other' : '1.2';
+};
+
+// newest release of a line; pure (tested in scripts/test-pkg.mjs)
+export function pickRelease(line, data) {
+  const asset = d => (d.assets || []).find(x => x.name === (line === '1.3' ? ASSET13 : ASSET));
+  const out = d => {
+    const a = asset(d);
+    if (!a) return { line, error: 'The release has no package file' };
+    return { line, tag: d.tag_name, version: String(d.tag_name || '').replace(/^v/, ''), notes: String(d.body || '').slice(0, 1500), url: a.browser_download_url };
+  };
+  if (line !== '1.3') return out(data);
+  let best = null, bv = null;
+  for (const d of Array.isArray(data) ? data : []) {
+    const m = d && !d.draft && !d.prerelease && TAG13.exec(d.tag_name || '');
+    if (!m) continue;
+    const v = [+m[1], +m[2]];
+    if (!bv || v[0] > bv[0] || (v[0] === bv[0] && v[1] > bv[1])) { best = d; bv = v; }
   }
+  return best ? out(best) : { line, none: true };
+}
+
+async function fetchLatest(line = boardLine()) {
+  if (line === 'other') return { line, error: 'This board\'s Refloat version isn\'t supported by FloPilot yet (only 1.2 and 1.3)' };
+  try {
+    const r = await CapacitorHttp.get({ url: line === '1.3' ? API_LIST : API, headers: { Accept: 'application/vnd.github+json' } });
+    if (r.status === 404) return { line, none: true };
+    if (r.status !== 200) return { line, error: 'GitHub answered ' + r.status };
+    return pickRelease(line, typeof r.data === 'string' ? JSON.parse(r.data) : r.data);
+  } catch (e) {
+    return { line, error: 'No internet? ' + (e && e.message || e) };
+  }
+}
+function refresh(pg) {
+  if (fetching) return;
+  fetching = true;
+  fetchLatest().then(r => { fetching = false; latest = r; if (pg && pg.isConnected) draw(pg); });
 }
 
 async function download(url) {
@@ -62,19 +96,20 @@ async function download(url) {
 
 function draw(pg) {
   const p = onBoard();
+  if (latest && latest.line !== boardLine()) { latest = null; refresh(pg); }  // board changed line
   const l = latest;
   const same = p && isOurs(p) && l && l.version && p.version === l.version;
   pg.innerHTML = '<div class="card"><b>ON THE BOARD</b><div class="big" style="margin-top:4px">' + esc(shown(p)) + '</div>'
     + (p && !isOurs(p) ? '<p class="dim">Installing RF Glow adds the horn settings, melodies, light module (SLCM) features and more. Your Refloat settings are kept.</p>' : '')
     + '</div><div class="card"><b>LATEST RELEASE</b>'
     + (!l ? '<p class="dim">Checking…</p>'
-      : l.none ? '<p class="dim">No release yet. Tested RF Glow releases show up here.</p>'
+      : l.none ? '<p class="dim">No release yet' + (l.line === '1.3' ? ' for Refloat 1.3' : '') + '. Tested RF Glow releases show up here.</p>'
       : l.error ? '<p class="dim">' + esc(l.error) + '</p>'
       : '<div class="big" style="margin-top:4px">RF Glow ' + esc(l.version) + '</div>' + (same ? '<p class="dim">Already on your board.</p>' : '')
         + (l.notes ? '<div class="notes">' + esc(l.notes.replace(/Refloat Glow/g, 'RF Glow')) + '</div>' : ''))
     + '<div class="pills" style="margin-top:8px"><span class="pill" id="pkCheck">CHECK AGAIN</span>'
     + (l && l.url ? '<span class="pill on" id="pkInstall">' + (same ? 'REINSTALL' : 'INSTALL') + '</span>' : '') + '</div></div>';
-  pg.querySelector('#pkCheck').onclick = () => { latest = null; draw(pg); fetchLatest().then(r => { latest = r; draw(pg); }); };
+  pg.querySelector('#pkCheck').onclick = () => { latest = null; draw(pg); refresh(pg); };
   const ib = pg.querySelector('#pkInstall');
   if (ib) ib.onclick = () => confirmInstall(pg);
 }
@@ -122,6 +157,7 @@ async function run(pg) {
     const pkg = unpack(file, inflate);
     const bad = check(pkg);
     if (bad) throw new Error(bad);
+    if (latest.line !== boardLine()) throw new Error('The board\'s Refloat version changed: check again');
     if (blocked()) throw new Error(blocked());
     await new Installer(link.board).install(pkg, deflate, set);
     await new Promise(r => setTimeout(r, 1500));
@@ -156,7 +192,7 @@ function addTab() {
     box.querySelectorAll('[data-tab]').forEach(x => x.classList.toggle('on', x === t));
     box.querySelectorAll('[data-pg]').forEach(g => (g.style.display = g === pg ? '' : 'none'));
     draw(pg);
-    if (!latest || latest.error) fetchLatest().then(r => { latest = r; if (pg.isConnected) draw(pg); });
+    if (!latest || latest.error) refresh(pg);
   };
   box.querySelectorAll('[data-tab]').forEach(x => x !== t && x.addEventListener('click', () => { pg.style.display = 'none'; t.classList.remove('on'); }));
 }

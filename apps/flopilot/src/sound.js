@@ -24,7 +24,7 @@
 //   if the wheel starts turning (melodies are for a stopped board)
 // - volume and pitch clamped here to Refloat Glow's horn limits
 //   (0.4-4 V, 300-1000 Hz; melodies / tiles at most 2.5 V)
-import { Comm, cString } from './vesc.js';
+import { Comm, Rf, cString } from './vesc.js';
 
 const RF_GLOW = 'Refloat Glow';  // RF Glow's package name on the board
 const TILT_MAX_DEG = 4;          // tilt slider at full: degrees on every board
@@ -69,6 +69,8 @@ export class Sound {
   // new connection: start over
   reset(b) {
     this.board = b;
+    // Refloat 1.3: the board sends the tilt itself (COMMAND_REMOTE, board.js)
+    if (b) b.tiltValue = S => this.tiltValue13(S);
     this.state = 'idle';    // idle -> stats -> probe -> install -> ready | off
     this.why = '';
     this.busyUntil = 0;     // no REPL command before this time
@@ -209,7 +211,7 @@ export class Sound {
   // Needs no install / memory.
   tiltValue(S) {
     const t = Math.max(-1, Math.min(1, (S && S.tilt) || 0));
-    if (!t) return 0;
+    if (!t || !this.engaged()) return 0;
     const g = n => { try { return this.ledSync ? this.ledSync.get(n) : undefined; } catch (e) { return undefined; } };
     const num = (v, d) => (typeof v === 'number' && Number.isFinite(v) ? v : d);
     const lim = num(g('inputtilt_angle_limit'), 10), dead = Math.max(0, Math.min(0.9, num(g('inputtilt_deadband'), 0.1)));
@@ -221,7 +223,25 @@ export class Sound {
     return inv === false || inv === 0 ? -raw : raw;
   }
 
+  // only while the board is engaged (Refloat 1.3 would use a remote input
+  // on an idle board to move the wheel)
+  engaged() { const b = this.board; return !!(b && b.pkgState === Rf.sRunning); }
+
+  // Refloat 1.3's remote command: input = value, no deadband / invert, angle =
+  // input x Input Tilt angle limit; the same TILT_MAX_DEG and direction as
+  // the 1.2 path above (on 1.2 Refloat applies the deadband and Invert: the
+  // input it ends up with is -sign(t) x v)
+  tiltValue13(S) {
+    const t = Math.max(-1, Math.min(1, (S && S.tilt) || 0));
+    if (!t || !this.engaged()) return 0;
+    let lim;
+    try { lim = this.ledSync ? this.ledSync.get('inputtilt_angle_limit') : undefined; } catch (e) { lim = undefined; }
+    if (!(typeof lim === 'number' && lim > 0)) return 0;
+    return -Math.sign(t) * Math.min(1, Math.abs(t) * TILT_MAX_DEG / lim);
+  }
+
   sendTilt(S, now) {
+    if (this.board && this.board.is13) return;  // 1.3: board.js sends it
     if (now < this.busyUntil || now < this.melUntil || this.waitReply) return;
     const tilt = this.tiltValue(S);
     const key = tilt.toFixed(3);

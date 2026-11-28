@@ -7,7 +7,8 @@
 import { Comm, crc16 } from './vesc.js';
 
 export const REPO = 'thedukesedge-collab/scott-wheelz';
-export const ASSET = 'refloatglow.vescpkg';   // the package file name in releases
+export const ASSET = 'refloatglow.vescpkg';   // the package file name in releases (RF Glow 1.2.3 line)
+export const ASSET13 = 'refloatglow13.vescpkg';  // RF Glow 1.3 line (boards on Refloat 1.3)
 export const PKG_NAME = 'Refloat Glow';       // the package's own name inside the file
 const CHUNK = 384;                            // as VESC Tool
 const QML_MAX = 120 * 1024;                   // the controller's QML area

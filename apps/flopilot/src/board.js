@@ -7,6 +7,27 @@ const MPS_TO_MPH = 2.23694;
 const KMH_TO_MPH = 0.621371;
 const HW_VESC = 0, HW_CUSTOM_MODULE = 2;  // VESC Tool HW_TYPE
 
+// Refloat 1.3 renamed its realtime items; the app keeps the 1.2 names inside
+const RT13 = {
+  speed: 'motor.speed', erpm: 'motor.erpm', current: 'motor.current', dir_current: 'motor.dir_current',
+  filt_current: 'motor.filt_current', duty_cycle: 'motor.duty_cycle', batt_voltage: 'motor.batt_voltage',
+  batt_current: 'motor.batt_current', mosfet_temp: 'motor.mosfet_temp', motor_temp: 'motor.motor_temp',
+  pitch: 'imu.pitch', balance_pitch: 'imu.balance_pitch', roll: 'imu.roll', yaw: 'imu.yaw',
+  adc_left: 'footpad.left', adc_right: 'footpad.right', 'booster.torque': 'booster.current',
+};
+
+// the Refloat line from the package version: '1.3' (1.3.x), '' for versions
+// newer than FloPilot knows (1.4+, 2.x), else '1.2' (1.2.x and older: the
+// formats the app always used)
+export function refloatLine(version) {
+  const m = /^(\d+)\.(\d+)/.exec(version || '');
+  if (!m) return '1.2';
+  const maj = +m[1], min = +m[2];
+  if (maj === 1 && min === 3) return '1.3';
+  if (maj > 1 || (maj === 1 && min > 3)) return '';
+  return '1.2';
+}
+
 // COMM_FW_VERSION reply: major, minor, hw name, uuid (12), paired, test fw, hw type
 export function parseFw(p) {
   let i = 3, hw = '';
@@ -45,6 +66,11 @@ export class Board {
   }
 
   get live() { return this.comms === 'ready' && Date.now() - this.lastRt < 3000; }
+  // Refloat line on the board ('1.2' / '1.3' / '' = too new); until INFO answers: '1.2'
+  get line() { return this.pkg ? refloatLine(this.pkg.version) : '1.2'; }
+  get is13() { return this.line === '1.3'; }
+  // a version the app doesn't know: read-only (no motor commands at all)
+  get unsupported() { return !!this.pkg && !this.line; }
 
   // lights (Refloat's own LIGHTS_CONTROL): mask 1 = all lights, 2 = headlights; mask 0 = just ask
   lightsSet(mask, value) { this.app([Rf.lights, 0, 0, 0, mask & 0xff, value & 0xff]); }
@@ -91,6 +117,7 @@ export class Board {
   tick(S) {
     if (this.link !== 'ok') { this.discover(); return; }
     this.send([Comm.getValuesSetup]);
+    if (this.comms === 'unsupported') return;  // see onAppData: nothing else is sent
     if (this.comms === 'info') this.app([Rf.info, 2]);
     else if (this.comms === 'ids') this.app([Rf.realtimeDataIds]);
     else this.app([Rf.realtimeData]);
@@ -98,15 +125,27 @@ export class Board {
     if (this.comms === 'ready' && this.n % 50 === 2) this.app([Rf.lcmDeviceInfo]);  // light module name every 5 s
     if (this.comms !== 'ready' && Date.now() - this.started > 5000) this.packageMissing = true;
 
-    // MOVE slider (CONTROL tab): Refloat's own RC move (stock 1.2.3 too, only
-    // with the board idle), resent every 100 ms while held, as the package
-    // does (ui.qml.in sendRcMove): direction, current 10-80 A, time, checksum
+    if (this.comms !== 'ready' || this.unsupported) return;  // no motor commands before INFO / on unknown versions
+
+    // MOVE slider (CONTROL tab), only with the board not running, resent every
+    // 100 ms while held. 1.2: Refloat's RC move, as the package does
+    // (ui.qml.in sendRcMove): direction, current 10-80 A, time, checksum.
+    // 1.3: RC move is gone; Refloat 1.3's remote command (speed-controlled
+    // move while idle, as RF Glow 1.3's Move slider), plus one final 0.
     const mv = S ? S.move || 0 : 0;
-    if (mv !== 0 && this.pkgState !== Rf.sRunning) {
+    const running = this.pkgState === Rf.sRunning;
+    if (this.is13) {
+      // TILT on 1.3: the same remote command while engaged (tiltValue() is 0
+      // unless running); Refloat 1.3 only moves the wheel 2 s after a ride
+      const tilt = S && this.tiltValue ? this.tiltValue(S) : 0;
+      const val = running ? tilt : mv;
+      if (val !== 0) { this.app([Rf.remote, Math.round(Math.max(-1, Math.min(1, val)) * 127) & 0xff]); this.remoteSent = true; }
+      else if (this.remoteSent) { this.app([Rf.remote, 0]); this.remoteSent = false; }
+    } else if (mv !== 0 && !running) {
       const cur = Math.abs(Math.round(mv * 70)) + 10;
       this.app([Rf.rcMove, mv > 0 ? 1 : 0, cur, 1, cur + 1]);
     }
-    // horn, melodies and the tilt slider: sent over the Lisp REPL by sound.js
+    // horn, melodies and (1.2) the tilt slider: sent over the Lisp REPL by sound.js
   }
 
   onPacket(p) {
@@ -171,6 +210,9 @@ export class Board {
           this.pkg = { name, version: ver };
         }
       } catch (e) {}
+      // a Refloat version FloPilot doesn't know (not 1.2 / 1.3): stop here -
+      // its data can't be read safely and no commands are sent
+      if (this.unsupported) this.comms = 'unsupported';
     } else if (msg === Rf.realtimeDataIds) {
       if (this.comms !== 'ids') return;
       const n1 = r.u8(); this.idleIds = Array.from({ length: n1 }, () => r.lenString());
@@ -198,17 +240,28 @@ export class Board {
       const mask = r.u8();
       r.u8();  // extra flags
       r.u32();  // time
-      const ms = r.u8();
-      this.pkgMode = ms >> 4;
-      this.pkgState = ms & 0xf;
-      const sf = r.u8();
-      this.fpState = sf >> 6;
-      this.wheelslip = !!(sf & 1);
-      r.u8();  // sat / stop condition
-      r.u8();  // beep reason
+      if (this.is13) {
+        // 1.3: one u32 of state flags (mode 28, state 24, footpad 22, flags 16,
+        // sat 12, stop condition 8, beep reason 0)
+        const f = r.u32();
+        this.pkgMode = (f >>> 28) & 3;
+        this.pkgState = (f >>> 24) & 3;
+        this.fpState = (f >>> 22) & 3;
+        this.wheelslip = !!((f >>> 16) & 1);
+      } else {
+        const ms = r.u8();
+        this.pkgMode = ms >> 4;
+        this.pkgState = ms & 0xf;
+        const sf = r.u8();
+        this.fpState = sf >> 6;
+        this.wheelslip = !!(sf & 1);
+        r.u8();  // sat / stop condition
+        r.u8();  // beep reason
+      }
       const rt = {};
-      for (const id of this.idleIds) rt[id] = r.f16();
-      if (mask & 1) for (const id of this.runtimeIds) rt[id] = r.f16();
+      const key = id => (this.is13 && RT13[id]) || id;
+      for (const id of this.idleIds) rt[key(id)] = r.f16();
+      if (mask & 1) for (const id of this.runtimeIds) rt[key(id)] = r.f16();
       this.rt = rt;
     }
   }
@@ -233,8 +286,17 @@ export class Board {
     S.balance = num(rt['imu.balance_pitch'], S.pitch);
     S.roll = num(rt['imu.roll']);
     S.setpoint = num(rt['setpoint']);
-    S.adc1 = num(rt['footpad.adc1'], NaN);  // footpad volts (home screen, watchdog)
-    S.adc2 = num(rt['footpad.adc2'], NaN);
+    // footpad volts by physical ADC (home screen, watchdog: fault_adc1 / 2).
+    // 1.3 sends left / right, swapped from ADC1 / ADC2 when the board's
+    // hardware.swap_footpad_adcs is on (this.swapAdcs, from its config)
+    if (this.is13) {
+      const l = num(rt['footpad.left'], NaN), r = num(rt['footpad.right'], NaN);
+      S.adc1 = this.swapAdcs ? r : l;
+      S.adc2 = this.swapAdcs ? l : r;
+    } else {
+      S.adc1 = num(rt['footpad.adc1'], NaN);
+      S.adc2 = num(rt['footpad.adc2'], NaN);
+    }
     S.fpL = !!(this.fpState & 1);
     S.fpR = !!(this.fpState & 2);
     S.wheelslip = this.wheelslip;

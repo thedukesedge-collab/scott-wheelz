@@ -39,7 +39,9 @@ function desired(P) {
     'persistent_fatal_error': P.fatalPersist !== false,
     'fault_moving_fault_disabled': !!P.dmf,  // CONTROL › DMF (confirmed in the UI before it's turned on)
   };
-  if (typeof P.rfDutyTh === 'number') d['leds.status.duty_threshold'] = P.rfDutyTh / 100;
+  // 1.3 renamed it (and the bar also follows motor / battery current there):
+  // both names are listed, only the one the board has is written
+  if (typeof P.rfDutyTh === 'number') d['leds.status.duty_threshold'] = d['leds.status.motor_utilization_threshold'] = P.rfDutyTh / 100;
   // Settings › RIDE › HAPTIC FEEDBACK / PUSHBACK (RF Glow's hapticCfg / pushbackCfg)
   const h = P.hap, b = P.pb;
   if (h) Object.assign(d, { 'haptic.duty.strength': h.str, 'tiltback_duty': h.duty / 100, 'tiltback_speed': h.spd });
@@ -80,7 +82,7 @@ function fromConfig(P, c) {
   P.rfColor2 = g('leds.status_idle.color2');
   P.rfSpeed = g('leds.status_idle.speed');
   P.rfTimeout = g('leds.status.idle_timeout');
-  P.rfDutyTh = pct(g('leds.status.duty_threshold'));
+  P.rfDutyTh = pct(g(c.has('leds.status.motor_utilization_threshold') ? 'leds.status.motor_utilization_threshold' : 'leds.status.duty_threshold'));
   P.rfSens = g('leds.status.show_sensors_while_running');
   P.ctrlBeep = g('is_beeper_enabled');
   P.fatalPersist = g('persistent_fatal_error');
@@ -144,6 +146,8 @@ export class LedSync {
       if (!this.warned) { this.warned = true; this.toast("LED settings: this board's Refloat version isn't supported yet"); }
       return;
     }
+    // Refloat 1.3: footpad left / right may be swapped from ADC1 / ADC2 (board.js)
+    if (this.board) this.board.swapAdcs = c.has('hardware.swap_footpad_adcs') && !!c.get('hardware.swap_footpad_adcs');
     const P = this.getP();
     if (!P) return;
     // an app change waiting to be written is newer: keep it

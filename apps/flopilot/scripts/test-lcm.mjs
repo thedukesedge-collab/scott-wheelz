@@ -97,3 +97,23 @@ assert.equal(tunes[1].settings.tiltback_speed, 30);
 assert.equal(tunes[0].settings.is_beeper_enabled, true);
 assert.equal('tiltback_speed' in tunes[0].settings, false);
 console.log('lcm tests passed');
+
+// PACKAGE tab: the release that fits the board's Refloat line
+{
+  const { pickRelease } = await import('../src/pkgui.js');
+  const a = n => ({ name: n, browser_download_url: 'u/' + n });
+  const r12 = pickRelease('1.2', { tag_name: 'v1.2.3-rf201', body: '', assets: [a('refloatglow.vescpkg'), a('SLCM.hex')] });
+  if (r12.version !== '1.2.3-rf201' || r12.url !== 'u/refloatglow.vescpkg') throw new Error('1.2 release');
+  const list = [
+    { tag_name: 'v1.2.3-rf205', assets: [a('refloatglow.vescpkg')] },
+    { tag_name: 'v1.3.1-rf2', assets: [a('refloatglow13.vescpkg')] },
+    { tag_name: 'v1.3.1-rf10', assets: [a('refloatglow13.vescpkg')] },
+    { tag_name: 'v1.3.2-rf1', prerelease: true, assets: [a('refloatglow13.vescpkg')] },
+    { tag_name: 'dev-build-1.3', prerelease: true, assets: [a('refloatglow13-dev.vescpkg')] },
+  ];
+  const r13 = pickRelease('1.3', list);
+  if (r13.version !== '1.3.1-rf10' || r13.url !== 'u/refloatglow13.vescpkg') throw new Error('1.3 release: ' + JSON.stringify(r13));
+  if (!pickRelease('1.3', [list[0]]).none) throw new Error('no 1.3 release yet');
+  if (!pickRelease('1.3', [{ tag_name: 'v1.3.1-rf3', assets: [a('refloatglow.vescpkg')] }]).error) throw new Error('1.3 release without the 1.3 file');
+  console.log('package line tests passed');
+}

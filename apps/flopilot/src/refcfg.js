@@ -1,19 +1,31 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Refloat's own config (VESC custom config 0), read and patched in place.
-// The layout comes from Refloat's settings.xml (scripts/gen-layout.mjs; Refloat
-// Glow's is the same as stock Refloat 1.2.3). The board sends a signature
+// The layout comes from Refloat's settings.xml (scripts/gen-layout.mjs): 1.2
+// (stock 1.2.3 = RF Glow 1.2.3) or 1.3 (stock 1.3.x = RF Glow 1.3), picked by
+// the signature. The board sends a signature
 // first: only a matching signature and exact length count as readable, and a
 // write only changes the bytes of the fields that were set - every other
 // setting (tunes, balance...) goes back byte for byte as it came.
 import layout from './refloat-layout.json';
+import layout13 from './refloat-layout-1.3.json';
 
 export const SIGNATURE = layout.signature;
+// Refloat's config layouts the app knows: 1.2 (stock 1.2.3 / RF Glow 1.2.3)
+// and 1.3 (stock 1.3.x / RF Glow 1.3). The board's signature picks one.
+export const LAYOUTS = { '1.2': layout, '1.3': layout13 };
+export function layoutFor(bytes) {
+  if (!bytes || bytes.length < 4) return layout;
+  const sig = ((bytes[0] << 24) | (bytes[1] << 16) | (bytes[2] << 8) | bytes[3]) >>> 0;
+  for (const l of Object.values(LAYOUTS)) if (l.signature === sig) return l;
+  return layout;
+}
+export const lineOf = cfg => (cfg && cfg.layout === layout13 ? '1.3' : '1.2');
 const INT_SIZE = { 1: 1, 2: 1, 3: 2, 4: 2, 5: 4, 6: 4 };
 
 // any VESC config with a known layout (Refloat's by default; motor config:
 // mcconf.js); the layout's signature must match the board's
 export class RefloatConfig {
-  constructor(bytes, lay = layout) {
+  constructor(bytes, lay = layoutFor(bytes)) {
     this.layout = lay;
     this.raw = Uint8Array.from(bytes);
     this.dv = new DataView(this.raw.buffer);

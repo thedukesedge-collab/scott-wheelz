@@ -15,6 +15,7 @@
 import { CapacitorHttp } from '@capacitor/core';
 import { Rf } from './vesc.js';
 import { isTune } from './ledsync.js';
+import { lineOf } from './refcfg.js';
 
 const ARCHIVE = 'https://us-central1-mimetic-union-377520.cloudfunctions.net/float_package_tunes_via_http';
 const KEY = 'fpTunes';
@@ -95,6 +96,17 @@ export function initControl(link, ledSync, toast) {
   }, 0));
 
   // ---------- TUNES ----------
+  // Refloat 1.3 tunes are torque-based (scaled to the motor), 1.2 tunes are
+  // current-based: the same numbers ride differently. A tune is only applied
+  // on the Refloat line it was made on (tunes saved before this: 1.2; the
+  // Float package archive: 1.2).
+  function crossLine(tuneLine) {
+    const now = ledSync.cfg ? lineOf(ledSync.cfg) : '';
+    if (!now || now === tuneLine) return '';
+    return tuneLine === '1.2'
+      ? 'This tune is from Refloat 1.2. Refloat 1.3 tunes work differently: convert it in VESC Tool (Refloat › Tunes › Convert from 1.2) or save a new one on this board'
+      : 'This tune is from Refloat 1.3: it can\'t be used on Refloat 1.2';
+  }
   function applyValues(settings, label, slot) {
     const vals = {};
     for (const [k, v] of Object.entries(settings)) if (isTune(k)) vals[k] = v;
@@ -111,7 +123,7 @@ export function initControl(link, ledSync, toast) {
       const vals = ledSync.tuneValues();
       if (!vals) return "Refloat's settings aren't loaded yet";
       const all = stored();
-      all[slot] = { name, settings: vals };
+      all[slot] = { name, settings: vals, line: lineOf(ledSync.cfg) };
       store(all);
       return '';
     },
@@ -119,6 +131,8 @@ export function initControl(link, ledSync, toast) {
       if (!link.live) return false;
       const t = stored()[slot];
       if (!t) { toast('No tune saved in this slot yet: hold it to save the board\'s current tune'); return true; }
+      const why = crossLine(t.line || '1.2');
+      if (why) { toast(why); return true; }
       applyValues(t.settings, name, slot);
       return true;
     },
@@ -160,7 +174,7 @@ export function initControl(link, ledSync, toast) {
     const o = overlay(H3('APPLY TUNE') + '<p style="text-align:center"><b>' + esc(t.name) + '</b></p><p>Changes ' + n + ' tune settings on your board. LEDs, pushback, haptic and safety settings stay as they are. Board stopped only.</p>'
       + '<div style="display:flex;gap:8px;margin-top:10px">' + BTN('tcN', 'CANCEL') + BTN('tcY', 'APPLY', true) + '</div>');
     o.querySelector('#tcN').onclick = () => drawArchive();
-    o.querySelector('#tcY').onclick = () => { close(); applyValues(t.settings, t.name); };
+    o.querySelector('#tcY').onclick = () => { close(); const why = crossLine('1.2'); if (why) toast(why); else applyValues(t.settings, t.name); };
   }
   async function openArchive() {
     if (archive) return drawArchive();
@@ -221,6 +235,9 @@ export function initControl(link, ledSync, toast) {
     tiltDone = b;
     // settings that would stop it on this board (they're the rider's tune: say so, don't change them)
     if (!(ledSync.get('inputtilt_angle_limit') > 0)) { toast("Tilt: Refloat's Input Tilt angle limit is 0 on this board (Refloat Cfg › Input Tilt)"); return; }
+    // Refloat 1.3: no Input Tilt speed (its remote filter instead), and the
+    // app's remote command doesn't need the UART remote: nothing to switch
+    if (b.is13) return;
     if (!(ledSync.get('inputtilt_speed') > 0)) { toast("Tilt: Refloat's Input Tilt speed is 0 on this board (Refloat Cfg › Input Tilt)"); return; }
     if (ledSync.get('inputtilt_remote_type') === 1) { toast('Tilt works while riding (Refloat only uses it when engaged)'); return; }
     const e = ledSync.writeValues({ inputtilt_remote_type: 1 }, "Remote tilt turned on in Refloat. It works while riding");

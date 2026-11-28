@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Refloat config read / patch tests (run bundled: see package.json "test").
-import { RefloatConfig, SIGNATURE } from '../src/refcfg.js';
+import { RefloatConfig, SIGNATURE, lineOf } from '../src/refcfg.js';
+import layout13 from '../src/refloat-layout-1.3.json';
 import { LedSync } from '../src/ledsync.js';
 import layout from '../src/refloat-layout.json';
 import l605 from '../src/mcconf-6.05.json';
@@ -120,4 +121,20 @@ mboard.pkgState = 3;
 assert0((await mc.removeLimit()).startsWith('Stop riding'), 'no motor writes while riding');
 mboard.pkgState = 2;
 assert0((await mc.removeLimit()) === '' && parseMcconf(mflash).get('l_max_erpm') === 100000, 'limit removed');
+// Refloat 1.3's layout: picked by its signature (= stock 1.3.1's, 421162011)
+{
+  ok(layout13.signature === 421162011, '1.3 layout signature = stock Refloat 1.3.1');
+  const size13 = 4 + layout13.fields.reduce((a, f) => a + (f.t === 1 ? (f.x === 7 ? 2 : 4) : f.t === 2 ? [0, 1, 1, 2, 2, 4, 4][f.x] : 1), 0);
+  const b13 = new Uint8Array(size13);
+  new DataView(b13.buffer).setUint32(0, layout13.signature);
+  const c13 = new RefloatConfig(b13);
+  ok(c13.ok && lineOf(c13) === '1.3', 'a 1.3 config reads with the 1.3 layout');
+  ok(c13.has('leds.status.motor_utilization_threshold') && !c13.has('leds.status.duty_threshold'), '1.3 names');
+  ok(c13.has('hardware.swap_footpad_adcs'), '1.3 footpad swap setting');
+  ok(c.ok && lineOf(c) === '1.2', 'a 1.2 config stays 1.2');
+  ok(c13.signature !== c.signature, 'a 1.2 backup never matches a 1.3 board');
+  const d13 = c13.copy();
+  ok(d13.set('leds.status.motor_utilization_threshold', 0.6) && Math.abs(d13.get('leds.status.motor_utilization_threshold') - 0.6) < 0.01, '1.3 threshold writes');
+  ok(d13.set('fault_pitch', 70) && d13.get('fault_pitch') === 70, '1.3 fault_pitch (integer)');
+}
 console.log('config tests passed (' + layout.fields.length + ' fields, ' + size + ' bytes)');

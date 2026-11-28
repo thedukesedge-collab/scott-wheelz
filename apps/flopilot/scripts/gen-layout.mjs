@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Builds src/refloat-layout.json from Refloat's settings.xml (src/conf, the
-// same as upstream Refloat 1.2.3): the serialization order with each field's
+// same as upstream Refloat 1.2.3) and src/refloat-layout-1.3.json (Refloat 1.3): the serialization order with each field's
 // type, so the app can read the board's Refloat config and patch only the
 // fields it changes. Also computes VESC Tool's config signature (crc32c), which
 // the board sends first: the app only writes when it matches.
@@ -61,6 +61,9 @@ function build(xmlPath, outName, keep, source) {
 }
 // Refloat's own config (same as stock 1.2.3): LED fields keep names / enum lists
 build('../../../src/conf/settings.xml', 'refloat-layout.json', f => f.n.startsWith('leds.'), 'Refloat 1.2.3 src/conf/settings.xml');
+// Refloat 1.3 (stock 1.3.0 / 1.3.1 and RF Glow 1.3 share it): upstream Refloat
+// v1.3.1 src/conf/settings.xml (GPL-3.0, github.com/lukash/refloat), vendored
+build('../vendor/refloat/1.3.1/settings.xml', 'refloat-layout-1.3.json', f => f.n.startsWith('leds.'), 'Refloat 1.3.1 src/conf/settings.xml');
 // VESC motor config (Max ERPM, backups), from VESC Tool's own layouts
 // (vendor/vesc_tool, GPL-3.0, github.com/vedderb/vesc_tool res/config); the
 // signatures match the firmware's MCCONF_SIGNATURE (6.05: 1065524471, 6.06: 788332866)

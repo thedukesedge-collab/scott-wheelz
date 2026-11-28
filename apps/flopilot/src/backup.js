@@ -63,7 +63,7 @@ export function initBackup(link, ledSync, toast) {
     if (!b || !link.live) return 'Connect your board first';
     if (b.pkgState === Rf.sRunning) return 'Stop the board first';
     const rf = new RefloatConfig(unb64(bk.rf));
-    if (!rf.ok) return 'This backup is from another Refloat version: not restored';
+    if (!rf.ok || !ledSync.cfg || rf.signature !== ledSync.cfg.signature) return 'This backup is from another Refloat version: not restored';
     // Ghosting Pad Emergency active: keep its footpad settings
     if (ledSync.protect) for (const [k, v] of ledSync.protect) if (rf.has(k)) rf.set(k, v, true);
     // Refloat settings first (the whole config, as it was)

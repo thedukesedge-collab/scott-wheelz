@@ -30,7 +30,8 @@ export const Rf = {
   realtimeDataIds: 32,
   lcmDeviceInfo: 27,  // Refloat COMMAND_LCM_DEVICE_INFO (stock 1.2.3): the LCM's name
   lcmVpSettings: 126,  // RF Glow COMMAND_LCM_VP_SETTINGS: SLCM light settings
-  rcMove: 7,   // Refloat COMMAND_RC_MOVE (stock 1.2.3): move the wheel while idle
+  rcMove: 7,   // Refloat COMMAND_RC_MOVE (1.2 only): move the wheel while idle
+  remote: 15,  // Refloat COMMAND_REMOTE (1.3): int8 input; tilt while running, speed move while idle
   lights: 20,  // Refloat COMMAND_LIGHTS_CONTROL (stock 1.2.3): u32 mask, u8 value -> u8 state
   horn: 120,
   sDisabled: 0, sStartup: 1, sReady: 2, sRunning: 3,
