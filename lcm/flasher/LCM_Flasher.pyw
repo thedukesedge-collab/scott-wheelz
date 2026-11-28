@@ -35,7 +35,7 @@ import time
 import traceback
 
 APP_NAME = "LCM Flasher"
-APP_VERSION = "2.3"
+APP_VERSION = "2.4"
 TARGET = "hk32f030mf4p6"
 
 FROZEN = getattr(sys, "frozen", False)
@@ -386,6 +386,13 @@ ERRORS = {
     "other": ("Flashing failed", "See the details below. Check the wiring and try again."),
 }
 
+BAR_CAPTIONS = {
+    "connect": "CONNECTING...",
+    "erase": "ERASING CHIP...",
+    "write": "LOADING...",
+    "verify": "VERIFYING...",
+}
+
 PHASES = {
     "connect": "Connecting to the LCM...",
     "erase": "Erasing...",
@@ -510,57 +517,122 @@ def run_gui(initial_file=None, test=None):
     MONO = "Consolas" if os.name == "nt" else "Courier"
     W = 640
 
-    class NeonBar(object):
-        """Segmented progress bar on a canvas (determinate or bouncing)."""
+    def shade(color, k):
+        """color scaled by k (<1 darker, >1 lighter)."""
+        r, g, b = (int(color[i:i + 2], 16) for i in (1, 3, 5))
+        f = (lambda v: min(255, int(v * k))) if k <= 1 else \
+            (lambda v: min(255, int(v + (255 - v) * (k - 1))))
+        return "#%02x%02x%02x" % (f(r), f(g), f(b))
 
-        SEGS = 40
+    class RetroBar(object):
+        """Old-school 8-bit loading bar: chunky beveled blocks in a pixel
+        frame, a blinking block at the front, the percentage in the middle and
+        a caption + byte counter above. Determinate (set) or bouncing (start)."""
+
+        SEGS = 32
+        TOP = 18
 
         def __init__(self, parent):
-            self.c = tk.Canvas(parent, height=18, bg=BG, highlightthickness=1,
-                               highlightbackground=EDGE, bd=0)
+            self.c = tk.Canvas(parent, height=self.TOP + 32, bg=PANEL, highlightthickness=0,
+                               bd=0)
             self.value = 0.0
             self.busy = False
             self.pos = 0
-            self.items = []
-            self.c.bind("<Configure>", lambda e: self.draw())
+            self.blink = 0
+            self.blocks = []
+            self.c.bind("<Configure>", lambda e: self.layout())
+            self.caption = self.c.create_text(0, 8, anchor="w", fill=YELLOW,
+                                              font=(MONO, 9, "bold"), text="READY")
+            self.right = self.c.create_text(0, 8, anchor="e", fill=CYAN,
+                                            font=(MONO, 9, "bold"), text="")
+            self.frame_out = self.c.create_rectangle(0, 0, 0, 0, outline=CYAN, width=2)
+            self.frame_in = self.c.create_rectangle(0, 0, 0, 0, outline="#000000", width=2,
+                                                    fill="#000000")
+            for _ in range(self.SEGS):
+                self.blocks.append((self.c.create_rectangle(0, 0, 0, 0, width=0),
+                                    self.c.create_rectangle(0, 0, 0, 0, width=0),
+                                    self.c.create_rectangle(0, 0, 0, 0, width=0)))
+            self.pct_shadow = self.c.create_text(0, 0, fill="#000000", font=(MONO, 12, "bold"),
+                                                 text="")
+            self.pct = self.c.create_text(0, 0, fill="#ffffff", font=(MONO, 12, "bold"),
+                                          text="")
 
         def pack(self, **kw):
             self.c.pack(**kw)
 
-        def set(self, pct):
-            self.busy = False
-            self.value = max(0.0, min(100.0, pct))
+        def layout(self):
+            w = max(40, self.c.winfo_width())
+            t = self.TOP
+            self.c.coords(self.caption, 2, 8)
+            self.c.coords(self.right, w - 2, 8)
+            self.c.coords(self.frame_out, 1, t + 1, w - 1, t + 31)
+            self.c.coords(self.frame_in, 4, t + 4, w - 4, t + 28)
+            seg = (w - 12) / float(self.SEGS)
+            for i, (main, hi, lo) in enumerate(self.blocks):
+                x0 = 6 + i * seg
+                x1 = x0 + seg - 2
+                self.c.coords(main, x0, t + 6, x1, t + 26)
+                self.c.coords(hi, x0, t + 6, x1, t + 9)
+                self.c.coords(lo, x0, t + 23, x1, t + 26)
+            self.c.coords(self.pct_shadow, w / 2 + 2, t + 18)
+            self.c.coords(self.pct, w / 2, t + 16)
             self.draw()
 
-        def start(self):
+        def set(self, pct, caption=None, right=None):
+            self.busy = False
+            self.value = max(0.0, min(100.0, pct))
+            self.text(caption, right)
+            self.draw()
+
+        def start(self, caption=None):
             self.busy = True
+            self.text(caption, "")
 
         def stop(self):
             self.busy = False
             self.draw()
 
+        def text(self, caption, right):
+            if caption is not None:
+                self.c.itemconfigure(self.caption, text=caption)
+            if right is not None:
+                self.c.itemconfigure(self.right, text=right)
+
         def tick(self):
+            self.blink = (self.blink + 1) % 12
             if self.busy:
                 self.pos = (self.pos + 1) % (2 * self.SEGS)
                 self.draw()
+            elif 0 < self.value < 100:
+                self.draw()  # blinking front block
 
         def draw(self):
-            w = max(10, self.c.winfo_width())
-            seg = (w - 6) / float(self.SEGS)
-            if not self.items:
-                for i in range(self.SEGS):
-                    self.items.append(self.c.create_rectangle(0, 0, 0, 0, width=0))
-            lit = int(round(self.value / 100.0 * self.SEGS))
+            lit = int(self.value / 100.0 * self.SEGS + 0.0001)
             p = self.pos if self.pos < self.SEGS else 2 * self.SEGS - 1 - self.pos
-            for i, it in enumerate(self.items):
-                x0 = 3 + i * seg
-                self.c.coords(it, x0 + 1, 4, x0 + seg - 1, 15)
+            for i, (main, hi, lo) in enumerate(self.blocks):
                 if self.busy:
-                    on = abs(i - p) <= 3
+                    on = abs(i - p) <= 2
                 else:
                     on = i < lit
-                color = NEON[(i * len(NEON)) // self.SEGS] if on else "#1c1733"
-                self.c.itemconfigure(it, fill=color)
+                if on:
+                    color = NEON[(i * len(NEON)) // self.SEGS]
+                elif not self.busy and i == lit and 0 < self.value < 100 and self.blink < 6:
+                    color = "#ffffff"  # blinking cursor block
+                else:
+                    color = "#151126"
+                self.c.itemconfigure(main, fill=color)
+                self.c.itemconfigure(hi, fill=shade(color, 1.45))
+                self.c.itemconfigure(lo, fill=shade(color, 0.55))
+            if self.busy:
+                label = ""
+            elif self.value >= 100:
+                label = "100%"
+            elif self.value > 0:
+                label = "%03d%%" % int(self.value)
+            else:
+                label = ""
+            self.c.itemconfigure(self.pct, text=label)
+            self.c.itemconfigure(self.pct_shadow, text=label)
 
     class NeonButton(object):
         """Flat button with a 1-px neon border (Windows ignores Button's
@@ -595,6 +667,7 @@ def run_gui(initial_file=None, test=None):
             self.settings = load_settings()
             self.hex_path = None
             self.hex_ok = False
+            self.hex_kb = 0.0
             self.proc = None
             self.conn = None
             self.job = None
@@ -652,7 +725,7 @@ def run_gui(initial_file=None, test=None):
             self.flash_btn = neon_button(c3, ">>  FLASH LCM  <<", self.flash_or_cancel,
                                          fg=MAGENTA, big=True)
             self.flash_btn.pack(fill="x")
-            self.progress = NeonBar(c3)
+            self.progress = RetroBar(c3)
             self.progress.pack(fill="x", pady=(10, 6))
             self.status_var = tk.StringVar(value="")
             self.status_lbl = tk.Label(c3, textvariable=self.status_var, bg=PANEL, fg=TEXT,
@@ -850,7 +923,6 @@ def run_gui(initial_file=None, test=None):
 
         # ---- file
         def choose_file(self):
-            self.sound.effect("click")
             start = os.path.dirname(self.hex_path) if self.hex_path else \
                 os.path.join(os.path.expanduser("~"), "Downloads")
             path = filedialog.askopenfilename(
@@ -875,6 +947,13 @@ def run_gui(initial_file=None, test=None):
             except (OSError, UnicodeDecodeError) as e:
                 ok, kind, title, detail = False, "bad", "Can't read this file", str(e)
             self.hex_ok = ok
+            self.hex_kb = 0.0
+            if ok:
+                try:
+                    self.hex_kb = len(read_hex(self.hex_path)) / 1024.0
+                except Exception:
+                    pass
+            self.progress.set(0, "READY" if ok else "", "%.1f KB" % self.hex_kb if ok else "")
             color = (GREEN if kind == "slcm" else TEXT) if ok else RED
             if ok and kind in ("plain", "bl_only"):
                 color = YELLOW
@@ -925,7 +1004,6 @@ def run_gui(initial_file=None, test=None):
         def check_probe(self):
             if self.job is not None:
                 return
-            self.sound.effect("click")
             self.probe_state(MUTED, "scanning USB...")
             self.lcm_state(MUTED, "waiting...")
             if not self.pack_path and self.hex_path:
@@ -947,9 +1025,8 @@ def run_gui(initial_file=None, test=None):
             self.set_file(self.hex_path)
             if not self.hex_ok:
                 return
-            self.sound.effect("click")
             self.write("\n=== Flashing %s ===\n" % self.hex_path)
-            self.progress.start()
+            self.progress.start(BAR_CAPTIONS["connect"])
             self.phase = "connect"
             self.set_status(PHASES["connect"], YELLOW, "don't unplug anything")
             self.start_job("flash", flash_job, self.hex_path, self.pack_path)
@@ -962,12 +1039,13 @@ def run_gui(initial_file=None, test=None):
                 self.phase = msg[1]
                 self.set_status(PHASES.get(msg[1], msg[1]), YELLOW, "don't unplug anything")
                 if msg[1] in ("write", "verify"):
-                    self.progress.set(0)
+                    self.progress.set(0, BAR_CAPTIONS[msg[1]], "0.0 / %.1f KB" % self.hex_kb)
                 else:
-                    self.progress.start()
+                    self.progress.start(BAR_CAPTIONS.get(msg[1], msg[1].upper()))
             elif kind == "progress":
                 pct = max(0.0, min(1.0, msg[1])) * 100.0
-                self.progress.set(pct)
+                self.progress.set(pct, BAR_CAPTIONS.get(self.phase),
+                                  "%.1f / %.1f KB" % (self.hex_kb * pct / 100.0, self.hex_kb))
                 label = PHASES.get(self.phase, "")
                 if label:
                     self.set_status("%s %d%%" % (label[:-3], pct), YELLOW,
@@ -1004,7 +1082,7 @@ def run_gui(initial_file=None, test=None):
             self.progress.stop()
             secs = time.time() - self.job_started
             if ok:
-                self.progress.set(100)
+                self.progress.set(100, "COMPLETE", "%.1f KB OK" % self.hex_kb)
                 self.set_status("✔  DONE - LCM FLASHED AND VERIFIED (%.0f s)" % secs, GREEN,
                                 "Disconnect the ST-Link, reconnect the battery and power on.")
                 self.write("=== OK ===\n")
@@ -1013,7 +1091,7 @@ def run_gui(initial_file=None, test=None):
                                self.kind_var.get().split(" - ")[0])
                 self.sound.effect("ok")
             else:
-                self.progress.set(0)
+                self.progress.set(0, "CANCELLED" if kind == "cancel" else "FAILED", "")
                 title, hint = ERRORS.get(kind, ERRORS["other"])
                 if detail and kind in ("verify", "other"):
                     hint = "%s (%s)" % (hint, detail)
@@ -1108,6 +1186,12 @@ def run_gui(initial_file=None, test=None):
 
         if app and initial_file:
             root.after(1500, app.toggle_details)
+
+            def demo():  # bar mid-load, for the screenshot
+                if app.hex_ok:
+                    app.on_message(("phase", "write"))
+                    app.on_message(("progress", 0.42))
+            root.after(int(seconds * 1000) - 1500, demo)
         root.after(int(seconds * 1000), finish_test)
     root.mainloop()
     return 1 if errors else 0

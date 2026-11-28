@@ -17,6 +17,12 @@ Script use: `LCM_Flasher.pyw` with Python + `pyocd~=0.34.0` and the HK32
 
 ## Changes
 
+- **2.4** (2026-11-28): 8-bit loading bar: chunky beveled blocks in a pixel
+  frame, blinking block at the front, percentage in the middle, caption
+  (CONNECTING / ERASING CHIP / LOADING / VERIFYING / COMPLETE) and a KB
+  counter that follows the bytes as they're written and verified. Button
+  blips removed so the music loop isn't restarted by clicks (Windows plays
+  one sound at a time); only the success / error jingles remain.
 - **2.3** (2026-11-28): "Glow Loader" twice as long (16 bars, ~27 s): new
   B section (F G Em Am | F G E E) with its own melody, a driving bass line
   and a drum fill back into the top. The loop is seamless: note tails at
