@@ -17,6 +17,12 @@ Script use: `LCM_Flasher.pyw` with Python + `pyocd~=0.34.0` and the HK32
 
 ## Changes
 
+- **2.1** (2026-11-28): "keygen" look: dark neon screen, starfield,
+  color-cycling logo, sine scroller with credits, segmented progress bar, and
+  an original 8-bit tune "Glow Loader" (`chiptune.py`, made in code, nothing
+  sampled) with success / error jingles. MUSIC ON/OFF in the top right
+  corner, remembered. Flashing unchanged from 2.0. CI opens the window and
+  takes a screenshot (artifact `window-test`).
 - **2.0** (2026-11-28): flashing runs in its own process, so a stuck ST-Link
   can't freeze the window (Cancel button, 180 s limit, 45 s without any
   response = stopped). ST-Link check on start. Read-back verify. Checks the

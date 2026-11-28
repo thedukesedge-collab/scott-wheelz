@@ -11,7 +11,9 @@ read-back verify, with:
   - an ST-Link check before flashing;
   - a check of the chosen .hex (refuses update images and files that don't
     fit the LCM, says whether it contains the bootloader);
-  - plain-language errors, with the pyocd log under "Details".
+  - plain-language errors, with the pyocd log under "Details";
+  - a "keygen" look with an original chiptune (chiptune.py), music on/off
+    in the top right corner.
 
 Built as LCM_Flasher.exe (PyInstaller, see .github/workflows/lcm_flasher.yml)
 with Python, pyocd 0.34 and the HK32 chip pack inside. As a script it needs
@@ -22,6 +24,7 @@ Python with pyocd 0.34 and the .pack next to it (or next to the .hex).
 """
 import json
 import logging
+import math
 import multiprocessing
 import os
 import re
@@ -30,7 +33,7 @@ import time
 import traceback
 
 APP_NAME = "LCM Flasher"
-APP_VERSION = "2.0"
+APP_VERSION = "2.1"
 TARGET = "hk32f030mf4p6"
 
 FROZEN = getattr(sys, "frozen", False)
@@ -342,22 +345,180 @@ PHASES = {
 
 
 # ----------------------------------------------------------------- window
+# "Keygen" look: dark screen, neon colors, starfield, color-cycling logo, sine
+# scroller and an original chiptune (chiptune.py). Music on/off is remembered.
+
+SCROLL_TEXT = (
+    "      *** LCM FLASHER v%s ***   FLASH YOUR LIGHT MODULE IN STYLE   ...   "
+    "PLUG IN THE ST-LINK, PICK A .HEX, HIT FLASH   ...   BATTERY DISCONNECTED, FOUR "
+    "WIRES: 3.3V  SWDIO  SWCLK  GND   ...   SLCM.HEX = BOOTLOADER + LIGHTS, AFTER THAT "
+    "UPDATE FROM THE APP   ...   GREETZ TO THE FLOATWHEEL CREW, ALCM BY MITCHELL WHITE, "
+    "REFLOAT BY LUKAS HRAZKY, THE PYOCD DEVS AND EVERY ONEWHEEL TINKERER OUT THERE   ...   "
+    "REFLOAT GLOW IS AN UNOFFICIAL MOD, NOT ENDORSED BY THE REFLOAT DEVELOPERS   ...   "
+    "MUSIC: \"GLOW LOADER\", AN ORIGINAL 8-BIT TUNE   ...   RIDE SAFE!   " % APP_VERSION)
 
 
-def run_gui(initial_file=None):
+class Sound(object):
+    """Music loop and effects through winsound (Windows only; silent elsewhere)."""
+
+    def __init__(self, root, enabled):
+        self.root = root
+        self.enabled = enabled
+        self.files = {}
+        self.ready = False
+        self.resume_id = None
+        try:
+            import winsound  # noqa: F401
+            self.ok = True
+        except ImportError:
+            self.ok = False
+        if self.ok:
+            import threading
+            threading.Thread(target=self._build, daemon=True).start()
+
+    def _build(self):
+        try:
+            import chiptune
+            os.makedirs(SETTINGS_DIR, exist_ok=True)
+            for name, data in (("song", chiptune.song_wav()), ("ok", chiptune.sfx_wav("ok")),
+                               ("fail", chiptune.sfx_wav("fail")),
+                               ("click", chiptune.sfx_wav("click"))):
+                path = os.path.join(SETTINGS_DIR, "glow_%s.wav" % name)
+                with open(path, "wb") as f:
+                    f.write(data)
+                self.files[name] = (path, (len(data) - 44) * 1000 // (2 * chiptune.SR))
+            self.ready = True
+            self.root.after(0, self.music)
+        except Exception:
+            self.ok = False
+
+    def music(self):
+        if not (self.ok and self.ready):
+            return
+        import winsound
+        try:
+            if self.enabled:
+                winsound.PlaySound(self.files["song"][0], winsound.SND_FILENAME |
+                                   winsound.SND_ASYNC | winsound.SND_LOOP |
+                                   winsound.SND_NODEFAULT)
+            else:
+                winsound.PlaySound(None, 0)
+        except RuntimeError:
+            pass  # no sound device
+
+    def effect(self, name):
+        """Plays an effect over the music (the music restarts after it)."""
+        if not (self.ok and self.ready and self.enabled):
+            return
+        import winsound
+        path, ms = self.files[name]
+        try:
+            winsound.PlaySound(path, winsound.SND_FILENAME | winsound.SND_ASYNC |
+                               winsound.SND_NODEFAULT)
+        except RuntimeError:
+            return
+        if self.resume_id is not None:
+            self.root.after_cancel(self.resume_id)
+        self.resume_id = self.root.after(ms + 150, self._resume)
+
+    def _resume(self):
+        self.resume_id = None
+        self.music()
+
+    def toggle(self):
+        self.enabled = not self.enabled
+        self.music()
+        return self.enabled
+
+    def stop(self):
+        if self.ok:
+            import winsound
+            try:
+                winsound.PlaySound(None, 0)
+            except RuntimeError:
+                pass
+
+
+def run_gui(initial_file=None, test=None):
+    """test = (seconds, report path, screenshot path or None): CI check that
+    opens the window, runs it for a while and records any errors."""
     import tkinter as tk
-    from tkinter import filedialog, ttk
+    from tkinter import filedialog
 
-    BG = "#f5f6f8"
-    CARD = "#ffffff"
-    TEXT = "#1d2330"
-    MUTED = "#6b7280"
-    GREEN = "#1f8a3b"
-    GREEN_DARK = "#17702f"
-    RED = "#c62828"
-    AMBER = "#b26a00"
-    BLUE = "#1e5fbf"
-    FONT = "Segoe UI" if os.name == "nt" else "Helvetica"
+    BG = "#07060f"
+    PANEL = "#0f0c1f"
+    EDGE = "#2b2150"
+    TEXT = "#e6e3ff"
+    MUTED = "#8a83b5"
+    CYAN = "#00e5ff"
+    MAGENTA = "#ff2bd6"
+    YELLOW = "#ffe600"
+    GREEN = "#39ff14"
+    RED = "#ff3355"
+    NEON = ["#ff2bd6", "#ff4f9a", "#ff8a3d", "#ffe600", "#39ff14", "#00ffa8", "#00e5ff",
+            "#3d8bff", "#9b4dff"]
+    MONO = "Consolas" if os.name == "nt" else "Courier"
+    W = 640
+
+    class NeonBar(object):
+        """Segmented progress bar on a canvas (determinate or bouncing)."""
+
+        SEGS = 40
+
+        def __init__(self, parent):
+            self.c = tk.Canvas(parent, height=18, bg=BG, highlightthickness=1,
+                               highlightbackground=EDGE, bd=0)
+            self.value = 0.0
+            self.busy = False
+            self.pos = 0
+            self.items = []
+            self.c.bind("<Configure>", lambda e: self.draw())
+
+        def pack(self, **kw):
+            self.c.pack(**kw)
+
+        def set(self, pct):
+            self.busy = False
+            self.value = max(0.0, min(100.0, pct))
+            self.draw()
+
+        def start(self):
+            self.busy = True
+
+        def stop(self):
+            self.busy = False
+            self.draw()
+
+        def tick(self):
+            if self.busy:
+                self.pos = (self.pos + 1) % (2 * self.SEGS)
+                self.draw()
+
+        def draw(self):
+            w = max(10, self.c.winfo_width())
+            seg = (w - 6) / float(self.SEGS)
+            if not self.items:
+                for i in range(self.SEGS):
+                    self.items.append(self.c.create_rectangle(0, 0, 0, 0, width=0))
+            lit = int(round(self.value / 100.0 * self.SEGS))
+            p = self.pos if self.pos < self.SEGS else 2 * self.SEGS - 1 - self.pos
+            for i, it in enumerate(self.items):
+                x0 = 3 + i * seg
+                self.c.coords(it, x0 + 1, 4, x0 + seg - 1, 15)
+                if self.busy:
+                    on = abs(i - p) <= 3
+                else:
+                    on = i < lit
+                color = NEON[(i * len(NEON)) // self.SEGS] if on else "#1c1733"
+                self.c.itemconfigure(it, fill=color)
+
+    def neon_button(parent, text, command, fg=CYAN, big=False):
+        b = tk.Button(parent, text=text, command=command, bg=PANEL, fg=fg,
+                      activebackground=EDGE, activeforeground=fg, relief="flat", bd=0,
+                      font=(MONO, 13 if big else 9, "bold"), cursor="hand2",
+                      padx=10, pady=6 if big else 3, highlightthickness=1,
+                      highlightbackground=fg, disabledforeground="#4b4570")
+        return b
 
     class App(object):
         def __init__(self, root):
@@ -370,92 +531,79 @@ def run_gui(initial_file=None):
             self.job = None
             self.job_started = 0.0
             self.last_msg = 0.0
-            self.result = None
-            self.probe_ok = None
+            self.phase = ""
+            self.frame = 0
+            self.sound = Sound(root, self.settings.get("music", True))
 
             root.title("%s %s" % (APP_NAME, APP_VERSION))
             root.configure(bg=BG)
-            root.geometry("600x560")
-            root.minsize(520, 470)
+            root.geometry("%dx640" % W)
+            root.minsize(W, 600)
+            root.resizable(False, True)
 
-            style = ttk.Style()
-            try:
-                style.theme_use("vista" if os.name == "nt" else "clam")
-            except tk.TclError:
-                pass
-            style.configure("Flash.Horizontal.TProgressbar", thickness=10)
+            self.build_header()
 
-            outer = tk.Frame(root, bg=BG, padx=16, pady=12)
-            outer.pack(fill="both", expand=True)
-
-            tk.Label(outer, text="LCM Flasher", bg=BG, fg=TEXT,
-                     font=(FONT, 16, "bold")).pack(anchor="w")
-            tk.Label(outer, text="Floatwheel ADV200 light modules (XRV, GTV, PintV) over ST-Link",
-                     bg=BG, fg=MUTED, font=(FONT, 9)).pack(anchor="w", pady=(0, 10))
+            body = tk.Frame(root, bg=BG, padx=16)
+            body.pack(fill="both", expand=True)
 
             # 1 - ST-Link
-            c1 = self.card(outer, "1   ST-Link")
-            row = tk.Frame(c1, bg=CARD)
+            c1 = self.panel(body, "01", "ST-LINK")
+            row = tk.Frame(c1, bg=PANEL)
             row.pack(fill="x")
-            self.dot = tk.Label(row, text="●", bg=CARD, fg=MUTED, font=(FONT, 12))
+            self.dot = tk.Label(row, text="■", bg=PANEL, fg=MUTED, font=(MONO, 12))
             self.dot.pack(side="left")
-            self.probe_var = tk.StringVar(value="Checking...")
-            tk.Label(row, textvariable=self.probe_var, bg=CARD, fg=TEXT, anchor="w",
-                     font=(FONT, 10)).pack(side="left", fill="x", expand=True, padx=(4, 8))
-            self.check_btn = ttk.Button(row, text="Check again", command=self.check_probe)
+            self.probe_var = tk.StringVar(value="SCANNING...")
+            tk.Label(row, textvariable=self.probe_var, bg=PANEL, fg=TEXT, anchor="w",
+                     font=(MONO, 10)).pack(side="left", fill="x", expand=True, padx=(6, 8))
+            self.check_btn = neon_button(row, "RESCAN", self.check_probe)
             self.check_btn.pack(side="right")
-            tk.Label(c1, text="Battery disconnected; ST-Link wired to the LCM (3.3V, SWDIO, "
-                     "SWCLK, GND).", bg=CARD, fg=MUTED, font=(FONT, 9), anchor="w",
-                     justify="left").pack(fill="x", pady=(4, 0))
+            tk.Label(c1, text="battery disconnected // 3.3V  SWDIO  SWCLK  GND to the LCM",
+                     bg=PANEL, fg=MUTED, font=(MONO, 9), anchor="w").pack(fill="x", pady=(4, 0))
 
             # 2 - firmware
-            c2 = self.card(outer, "2   Firmware")
-            row = tk.Frame(c2, bg=CARD)
+            c2 = self.panel(body, "02", "FIRMWARE")
+            row = tk.Frame(c2, bg=PANEL)
             row.pack(fill="x")
-            self.choose_btn = ttk.Button(row, text="Choose file...", command=self.choose_file)
+            self.choose_btn = neon_button(row, "CHOOSE FILE...", self.choose_file, fg=YELLOW)
             self.choose_btn.pack(side="left")
-            self.file_var = tk.StringVar(value="No file chosen")
-            tk.Label(row, textvariable=self.file_var, bg=CARD, fg=TEXT, anchor="w",
-                     font=(FONT, 10, "bold")).pack(side="left", fill="x", expand=True,
+            self.file_var = tk.StringVar(value="no file loaded")
+            tk.Label(row, textvariable=self.file_var, bg=PANEL, fg=TEXT, anchor="w",
+                     font=(MONO, 10, "bold")).pack(side="left", fill="x", expand=True,
                                                     padx=(10, 0))
             self.kind_var = tk.StringVar(value="")
-            self.kind_lbl = tk.Label(c2, textvariable=self.kind_var, bg=CARD, fg=MUTED,
-                                     anchor="w", justify="left", font=(FONT, 9),
-                                     wraplength=520)
+            self.kind_lbl = tk.Label(c2, textvariable=self.kind_var, bg=PANEL, fg=MUTED,
+                                     anchor="w", justify="left", font=(MONO, 9),
+                                     wraplength=W - 70)
             self.kind_lbl.pack(fill="x", pady=(6, 0))
 
             # 3 - flash
-            c3 = self.card(outer, "3   Flash")
-            self.flash_btn = tk.Button(c3, text="FLASH LCM", font=(FONT, 13, "bold"),
-                                       bg=GREEN, fg="white", activebackground=GREEN_DARK,
-                                       activeforeground="white", relief="flat", bd=0,
-                                       cursor="hand2", height=2, command=self.flash_or_cancel)
+            c3 = self.panel(body, "03", "FLASH")
+            self.flash_btn = neon_button(c3, ">>  FLASH LCM  <<", self.flash_or_cancel,
+                                         fg=MAGENTA, big=True)
             self.flash_btn.pack(fill="x")
-            self.progress = ttk.Progressbar(c3, style="Flash.Horizontal.TProgressbar",
-                                            mode="determinate", maximum=100)
-            self.progress.pack(fill="x", pady=(10, 4))
+            self.progress = NeonBar(c3)
+            self.progress.pack(fill="x", pady=(10, 6))
             self.status_var = tk.StringVar(value="")
-            self.status_lbl = tk.Label(c3, textvariable=self.status_var, bg=CARD, fg=TEXT,
-                                       anchor="w", justify="left", font=(FONT, 10, "bold"),
-                                       wraplength=520)
+            self.status_lbl = tk.Label(c3, textvariable=self.status_var, bg=PANEL, fg=TEXT,
+                                       anchor="w", justify="left", font=(MONO, 11, "bold"),
+                                       wraplength=W - 70)
             self.status_lbl.pack(fill="x")
             self.hint_var = tk.StringVar(value="")
-            tk.Label(c3, textvariable=self.hint_var, bg=CARD, fg=MUTED, anchor="w",
-                     justify="left", font=(FONT, 9), wraplength=520).pack(fill="x")
+            tk.Label(c3, textvariable=self.hint_var, bg=PANEL, fg=MUTED, anchor="w",
+                     justify="left", font=(MONO, 9), wraplength=W - 70).pack(fill="x")
 
             # details
-            bar = tk.Frame(outer, bg=BG)
-            bar.pack(fill="x", pady=(8, 0))
-            self.details_btn = ttk.Button(bar, text="Show details", command=self.toggle_details)
+            bar = tk.Frame(body, bg=BG)
+            bar.pack(fill="x", pady=(2, 0))
+            self.details_btn = neon_button(bar, "SHOW DETAILS", self.toggle_details, fg=MUTED)
             self.details_btn.pack(side="left")
-            ttk.Button(bar, text="Copy details", command=self.copy_log).pack(side="left",
-                                                                              padx=6)
-            tk.Label(bar, text="v%s" % APP_VERSION, bg=BG, fg=MUTED,
-                     font=(FONT, 8)).pack(side="right")
-            self.log_frame = tk.Frame(outer, bg=BG)
-            self.log = tk.Text(self.log_frame, height=10, font=("Consolas", 9), wrap="word",
-                               state="disabled", relief="flat", bg="#11151c", fg="#d7dde8")
-            sb = ttk.Scrollbar(self.log_frame, command=self.log.yview)
+            neon_button(bar, "COPY DETAILS", self.copy_log, fg=MUTED).pack(side="left", padx=6)
+            self.log_frame = tk.Frame(body, bg=BG)
+            self.log = tk.Text(self.log_frame, height=9, font=(MONO, 9), wrap="word",
+                               state="disabled", relief="flat", bg="#000000", fg=GREEN,
+                               insertbackground=GREEN, highlightthickness=1,
+                               highlightbackground=EDGE)
+            sb = tk.Scrollbar(self.log_frame, command=self.log.yview)
             self.log.configure(yscrollcommand=sb.set)
             self.log.pack(side="left", fill="both", expand=True)
             sb.pack(side="right", fill="y")
@@ -472,16 +620,103 @@ def run_gui(initial_file=None):
             elif last and os.path.isfile(last):
                 self.set_file(last)
             root.after(50, self.poll)
+            root.after(40, self.animate)
             root.after(200, self.check_probe)
             root.protocol("WM_DELETE_WINDOW", self.on_close)
 
+        # ---- header: starfield, logo, scroller, music button
+        def build_header(self):
+            import random
+
+            self.hc = c = tk.Canvas(self.root, width=W, height=150, bg=BG, highlightthickness=0)
+            c.pack(fill="x")
+            rnd = random.Random(7)
+            self.stars = []
+            for _ in range(70):
+                x, y = rnd.uniform(0, W), rnd.uniform(2, 148)
+                speed = rnd.choice((0.6, 1.2, 2.4))
+                shade = {0.6: "#3a3566", 1.2: "#7a73b8", 2.4: "#ffffff"}[speed]
+                self.stars.append([c.create_rectangle(x, y, x + 2, y + 2, fill=shade, width=0),
+                                   x, y, speed])
+            logo = "LCM FLASHER"
+            self.logo = []
+            x0 = W / 2 - len(logo) * 13
+            for i, ch in enumerate(logo):
+                x = x0 + i * 26 + 13
+                shadow = c.create_text(x + 3, 47, text=ch, fill="#3b0f3a",
+                                       font=(MONO, 30, "bold"))
+                item = c.create_text(x, 44, text=ch, fill=MAGENTA, font=(MONO, 30, "bold"))
+                self.logo.append((item, shadow, x))
+            c.create_text(W / 2, 80, text="v%s  //  SLCM + LCM  ST-LINK LOADER" % APP_VERSION,
+                          fill=CYAN, font=(MONO, 9, "bold"))
+            c.create_line(0, 100, W, 100, fill=EDGE)
+            c.create_line(0, 148, W, 148, fill=EDGE)
+            self.scroll = []
+            self.scroll_cw = 12
+            for _ in range(W // self.scroll_cw + 2):
+                self.scroll.append(c.create_text(0, 124, text="", fill=YELLOW,
+                                                 font=(MONO, 13, "bold"), anchor="w"))
+            self.scroll_px = 0
+            self.music_item = c.create_text(W - 10, 12, anchor="ne", fill=CYAN,
+                                            font=(MONO, 9, "bold"), text="")
+            c.tag_bind(self.music_item, "<Button-1>", lambda e: self.toggle_music())
+            c.tag_bind(self.music_item, "<Enter>", lambda e: c.configure(cursor="hand2"))
+            c.tag_bind(self.music_item, "<Leave>", lambda e: c.configure(cursor=""))
+            self.update_music_label()
+
+        def update_music_label(self):
+            if not self.sound.ok:
+                text = ""
+            else:
+                text = "♪ MUSIC ON" if self.sound.enabled else "♪ MUSIC OFF"
+            self.hc.itemconfigure(self.music_item, text=text,
+                                  fill=CYAN if self.sound.enabled else MUTED)
+
+        def toggle_music(self):
+            self.settings["music"] = self.sound.toggle()
+            save_settings(self.settings)
+            self.update_music_label()
+
+        def animate(self):
+            try:
+                self.frame += 1
+                f = self.frame
+                c = self.hc
+                for s in self.stars:
+                    s[1] -= s[3]
+                    if s[1] < -2:
+                        s[1] = W + 2
+                    c.coords(s[0], s[1], s[2], s[1] + 2, s[2] + 2)
+                for i, (item, shadow, x) in enumerate(self.logo):
+                    y = 44 + 4 * math.sin(f * 0.12 + i * 0.55)
+                    c.coords(item, x, y)
+                    c.coords(shadow, x + 3, y + 3)
+                    c.itemconfigure(item, fill=NEON[(i + f // 3) % len(NEON)])
+                self.scroll_px += 2
+                cw = self.scroll_cw
+                first, frac = divmod(self.scroll_px, cw)
+                n = len(SCROLL_TEXT)
+                for k, item in enumerate(self.scroll):
+                    x = k * cw - frac
+                    y = 124 + 7 * math.sin((x + f * 3) / 38.0)
+                    c.itemconfigure(item, text=SCROLL_TEXT[(first + k) % n])
+                    c.coords(item, x, y)
+                self.progress.tick()
+            except Exception:
+                pass
+            self.root.after(40, self.animate)
+
         # ---- layout helpers
-        def card(self, parent, title):
-            frame = tk.Frame(parent, bg=CARD, padx=14, pady=10, highlightthickness=1,
-                             highlightbackground="#e3e6eb")
-            frame.pack(fill="x", pady=(0, 10))
-            tk.Label(frame, text=title, bg=CARD, fg=BLUE, font=(FONT, 9, "bold"),
-                     anchor="w").pack(fill="x", pady=(0, 6))
+        def panel(self, parent, num, title):
+            frame = tk.Frame(parent, bg=PANEL, padx=14, pady=10, highlightthickness=1,
+                             highlightbackground=EDGE)
+            frame.pack(fill="x", pady=(10, 0))
+            head = tk.Frame(frame, bg=PANEL)
+            head.pack(fill="x", pady=(0, 6))
+            tk.Label(head, text="[%s]" % num, bg=PANEL, fg=MAGENTA,
+                     font=(MONO, 10, "bold")).pack(side="left")
+            tk.Label(head, text=" " + title, bg=PANEL, fg=CYAN,
+                     font=(MONO, 10, "bold")).pack(side="left")
             return frame
 
         def write(self, text):
@@ -500,34 +735,36 @@ def run_gui(initial_file=None):
         def toggle_details(self):
             if self.log_frame.winfo_ismapped():
                 self.log_frame.pack_forget()
-                self.details_btn.configure(text="Show details")
+                self.details_btn.configure(text="SHOW DETAILS")
             else:
-                self.log_frame.pack(fill="both", expand=True, pady=(6, 0))
-                self.details_btn.configure(text="Hide details")
+                self.log_frame.pack(fill="both", expand=True, pady=(6, 10))
+                self.details_btn.configure(text="HIDE DETAILS")
 
         def copy_log(self):
             self.root.clipboard_clear()
             self.root.clipboard_append(self.log.get("1.0", "end-1c"))
             self.set_status(self.status_var.get(), self.status_lbl.cget("fg"),
-                            "Details copied to the clipboard.")
+                            "details copied to the clipboard")
 
         def update_buttons(self):
             busy = self.job is not None
             self.choose_btn.configure(state="disabled" if busy else "normal")
             self.check_btn.configure(state="disabled" if busy else "normal")
             if self.job == "flash":
-                self.flash_btn.configure(text="CANCEL", bg=RED, activebackground="#a01f1f",
-                                         state="normal", cursor="hand2")
+                self.flash_btn.configure(text="xx  CANCEL  xx", fg=RED, activeforeground=RED,
+                                         highlightbackground=RED, state="normal",
+                                         cursor="hand2")
             else:
                 ready = self.hex_ok and not busy
-                self.flash_btn.configure(text="FLASH LCM",
-                                         bg=GREEN if ready else "#9aa3ad",
-                                         activebackground=GREEN_DARK,
+                self.flash_btn.configure(text=">>  FLASH LCM  <<", fg=MAGENTA,
+                                         activeforeground=MAGENTA,
+                                         highlightbackground=MAGENTA if ready else EDGE,
                                          state="normal" if ready else "disabled",
                                          cursor="hand2" if ready else "arrow")
 
         # ---- file
         def choose_file(self):
+            self.sound.effect("click")
             start = os.path.dirname(self.hex_path) if self.hex_path else \
                 os.path.join(os.path.expanduser("~"), "Downloads")
             path = filedialog.askopenfilename(
@@ -540,8 +777,7 @@ def run_gui(initial_file=None):
         def set_file(self, path):
             self.hex_path = os.path.abspath(path)
             self.file_var.set(os.path.basename(self.hex_path))
-            self.result = None
-            self.progress["value"] = 0
+            self.progress.set(0)
             self.set_status("")
             try:
                 if path.lower().endswith(".bin"):
@@ -555,7 +791,7 @@ def run_gui(initial_file=None):
             self.hex_ok = ok
             color = (GREEN if kind == "slcm" else TEXT) if ok else RED
             if ok and kind in ("plain", "bl_only"):
-                color = AMBER
+                color = YELLOW
             self.kind_var.set("%s - %s" % (title, detail))
             self.kind_lbl.configure(fg=color)
             self.write("File: %s (%s)\n" % (self.hex_path, kind))
@@ -591,11 +827,14 @@ def run_gui(initial_file=None):
             self.proc = self.conn = self.job = None
             self.update_buttons()
 
+        def probe_state(self, color, text):
+            self.dot.configure(fg=color)
+            self.probe_var.set(text)
+
         def check_probe(self):
             if self.job is not None:
                 return
-            self.dot.configure(fg=MUTED)
-            self.probe_var.set("Checking for an ST-Link...")
+            self.probe_state(MUTED, "SCANNING FOR AN ST-LINK...")
             self.start_job("probe", probe_job)
 
         def flash_or_cancel(self):
@@ -613,12 +852,11 @@ def run_gui(initial_file=None):
             self.set_file(self.hex_path)
             if not self.hex_ok:
                 return
-            if self.job is not None:
-                self.stop_job()  # a probe check still running
+            self.sound.effect("click")
             self.write("\n=== Flashing %s ===\n" % self.hex_path)
-            self.progress.configure(mode="indeterminate")
-            self.progress.start(12)
-            self.set_status(PHASES["connect"], AMBER, "Don't unplug anything.")
+            self.progress.start()
+            self.phase = "connect"
+            self.set_status(PHASES["connect"], YELLOW, "don't unplug anything")
             self.start_job("flash", flash_job, self.hex_path, self.pack_path)
 
         def on_message(self, msg):
@@ -626,61 +864,56 @@ def run_gui(initial_file=None):
             if kind == "log":
                 self.write(msg[1])
             elif kind == "phase":
-                self.set_status(PHASES.get(msg[1], msg[1]), AMBER, "Don't unplug anything.")
-                if msg[1] in ("write", "verify"):
-                    self.progress.stop()
-                    self.progress.configure(mode="determinate")
-                    self.progress["value"] = 0
                 self.phase = msg[1]
+                self.set_status(PHASES.get(msg[1], msg[1]), YELLOW, "don't unplug anything")
+                if msg[1] in ("write", "verify"):
+                    self.progress.set(0)
+                else:
+                    self.progress.start()
             elif kind == "progress":
                 pct = max(0.0, min(1.0, msg[1])) * 100.0
-                self.progress["value"] = pct
-                label = PHASES.get(getattr(self, "phase", ""), "")
+                self.progress.set(pct)
+                label = PHASES.get(self.phase, "")
                 if label:
-                    self.set_status("%s %d%%" % (label[:-3], pct), AMBER,
-                                    "Don't unplug anything.")
+                    self.set_status("%s %d%%" % (label[:-3], pct), YELLOW,
+                                    "don't unplug anything")
             elif kind == "probes":
                 self.stop_job()
                 names = msg[1]
                 if names:
-                    self.probe_ok = True
-                    self.dot.configure(fg=GREEN)
-                    self.probe_var.set("Connected: " + names[0] +
-                                       ("" if len(names) == 1 else "  (+%d more)" %
-                                        (len(names) - 1)))
+                    self.probe_state(GREEN, "CONNECTED: " + names[0] + (
+                        "" if len(names) == 1 else "  (+%d more)" % (len(names) - 1)))
                 else:
-                    self.probe_ok = False
-                    self.dot.configure(fg=RED)
-                    self.probe_var.set("No ST-Link found - plug it in (driver: STSW-LINK009)")
+                    self.probe_state(RED, "NO ST-LINK FOUND - plug it in (driver: STSW-LINK009)")
             elif kind == "probes_error":
                 self.stop_job()
-                self.probe_ok = False
-                self.dot.configure(fg=RED)
-                self.probe_var.set("Couldn't check for an ST-Link (see details)")
+                self.probe_state(RED, "COULDN'T CHECK FOR AN ST-LINK (see details)")
             elif kind == "done":
                 self.stop_job()
                 self.finish(msg[1], msg[2], msg[3])
 
         def finish(self, ok, kind, detail):
             self.progress.stop()
-            self.progress.configure(mode="determinate")
             secs = time.time() - self.job_started
             if ok:
-                self.progress["value"] = 100
-                self.set_status("✔  Done - LCM flashed and verified (%.0f s)" % secs, GREEN,
+                self.progress.set(100)
+                self.set_status("✔  DONE - LCM FLASHED AND VERIFIED (%.0f s)" % secs, GREEN,
                                 "Disconnect the ST-Link, reconnect the battery and power on.")
                 self.write("=== OK ===\n")
                 self.dot.configure(fg=GREEN)
+                self.sound.effect("ok")
             else:
-                self.progress["value"] = 0
+                self.progress.set(0)
                 title, hint = ERRORS.get(kind, ERRORS["other"])
                 if detail and kind in ("verify", "other"):
                     hint = "%s (%s)" % (hint, detail)
-                self.set_status("✖  " + title, RED if kind != "cancel" else AMBER, hint)
+                self.set_status("✖  " + title.upper(), RED if kind != "cancel" else YELLOW,
+                                hint)
                 self.write("=== FAILED: %s %s ===\n" % (kind, detail))
                 if kind == "noprobe":
-                    self.dot.configure(fg=RED)
-                    self.probe_var.set("No ST-Link found")
+                    self.probe_state(RED, "NO ST-LINK FOUND")
+                if kind != "cancel":
+                    self.sound.effect("fail")
             self.update_buttons()
 
         def poll(self):
@@ -703,12 +936,10 @@ def run_gui(initial_file=None):
                         if job == "flash":
                             self.finish(False, "crash", "")
                         else:
-                            self.dot.configure(fg=RED)
-                            self.probe_var.set("Couldn't check for an ST-Link")
+                            self.probe_state(RED, "COULDN'T CHECK FOR AN ST-LINK")
                     elif self.job == "probe" and now - self.job_started > PROBE_CHECK_TIMEOUT_S:
                         self.stop_job()
-                        self.dot.configure(fg=RED)
-                        self.probe_var.set("ST-Link not responding - unplug and replug it")
+                        self.probe_state(RED, "ST-LINK NOT RESPONDING - unplug and replug it")
                     elif self.job == "flash" and (now - self.job_started > FLASH_TIMEOUT_S or
                                                   now - self.last_msg > QUIET_TIMEOUT_S):
                         self.write("\n--- no response, stopped ---\n")
@@ -726,11 +957,47 @@ def run_gui(initial_file=None):
                         "The LCM may be left partly erased; flash it again before riding."):
                     return
             self.stop_job()
+            self.sound.stop()
             self.root.destroy()
 
     root = tk.Tk()
-    App(root)
+    errors = []
+    if test:
+        def report(exc, val, tb):
+            errors.append("".join(traceback.format_exception(exc, val, tb)))
+        root.report_callback_exception = report
+    try:
+        app = App(root)
+    except Exception:
+        errors.append(traceback.format_exc())
+        app = None
+    if test:
+        seconds, report_path, shot = test
+
+        def finish_test():
+            if shot:
+                try:
+                    from PIL import ImageGrab
+                    root.update()
+                    x, y = root.winfo_rootx(), root.winfo_rooty()
+                    ImageGrab.grab((x, y, x + root.winfo_width(),
+                                    y + root.winfo_height())).save(shot)
+                except Exception:
+                    errors.append("screenshot: " + traceback.format_exc())
+            with open(report_path, "w") as f:
+                f.write("frames: %d\n" % (app.frame if app else -1))
+                f.write("errors: %d\n" % len(errors))
+                f.write("\n".join(errors))
+            if app:
+                app.stop_job()
+                app.sound.stop()
+            root.destroy()
+
+        if app and initial_file:
+            root.after(1500, app.toggle_details)
+        root.after(int(seconds * 1000), finish_test)
     root.mainloop()
+    return 1 if errors else 0
 
 
 # ---------------------------------------------------------------- selftest
@@ -780,6 +1047,16 @@ def selftest(out_path):
         if name == "flash" and (result is None or result[2] != "noprobe"):
             rc = 1
 
+    try:
+        import chiptune
+        n = len(chiptune.song_wav())
+        say("music: %d bytes" % n)
+        if n < 100000:
+            rc = 1
+    except Exception:
+        say(traceback.format_exc())
+        rc = 1
+
     say("exit: %d" % rc)
     with open(out_path, "w") as f:
         f.write("\n".join(lines) + "\n")
@@ -790,5 +1067,9 @@ if __name__ == "__main__":
     multiprocessing.freeze_support()  # needed for the child processes in the exe
     if len(sys.argv) > 2 and sys.argv[1] == "--selftest":
         sys.exit(selftest(sys.argv[2]))
+    if len(sys.argv) > 2 and sys.argv[1] == "--guitest":
+        # --guitest report.txt [screenshot.png] [file.hex]
+        a = sys.argv[2:] + [None, None]
+        sys.exit(run_gui(a[2], (6, a[0], a[1])))
     arg = sys.argv[1] if len(sys.argv) > 1 else None
     run_gui(arg)
