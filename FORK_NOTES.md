@@ -2355,3 +2355,20 @@ UI only (ui.qml.in + simulator); no firmware change.
   holds only until the next update; the Onboarding Tour still follows the
   notice (rf178). The first-touch watcher is removed. UI only.
 - Onboarding Tour checked: unchanged (it follows the notice as before).
+
+### Battery bar like the simulator (v1.2.3-rf197)
+- User: wanted the simulator's battery font and look; full theme / font
+  switch postponed to save room (the package's compressed screen code
+  is ~111 KB of the VESC's 128 KB area).
+- Battery % and voltage use "RFG Battery Digits": a subset of Orbitron
+  Medium (the simulator's font, SIL OFL 1.1) with only `0-9 . % V / -` and
+  space, embedded as a data URL in a FontLoader (~2.8 KB compressed). The
+  font's metadata reserves the name "Orbitron", so the trimmed copy is
+  renamed as the OFL requires; copyright and license are kept in the font
+  and in tools/fonts (OFL-Orbitron.txt, README with how it was made);
+  THIRD_PARTY_NOTICES.md updated. If the font can't load, Exan as before.
+- Glow like the simulator: soft purple halo, no hard dark outline; voltage
+  bold. Fill color hsl(level x 140, 100 %, 55 %) as in the simulator.
+- Onboarding Tour checked: its battery bar text is unchanged; no change.
+- Hardware / VESC Tool look: NOT VERIFIED (data-URL fonts load through Qt's
+  network manager; if they don't, the bar keeps Exan).

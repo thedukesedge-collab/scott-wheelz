@@ -14576,6 +14576,16 @@ Item {
                 property real voltage: state.rtData["motor.batt_voltage"]
                 property int value: 0
 
+                // rf197: the simulator's battery font: "RFG Battery Digits", a
+                // subset of Orbitron Medium (SIL OFL 1.1, renamed as the OFL asks;
+                // tools/fonts, THIRD_PARTY_NOTICES.md) with only the characters
+                // the bar shows (0-9 . % V / space -, ~2.4 KB); Exan if it can't load
+                FontLoader {
+                    id: battFont
+                    source: "data:font/ttf;base64,AAEAAAAOAIAAAwBgR1BPU0R2THUAAAygAAAAIEdTVUK4+rj0AAAMwAAAACpPUy8yX+tcegAAAWgAAABgU1RBVHmRaoEAAAzsAAAAKmNtYXAA0wFFAAACDAAAAFpnYXNwAAAAEAAADJgAAAAIZ2x5ZlD1jWkAAAKMAAAFrmhlYWQUGwRiAAAA7AAAADZoaGVhB8UDDwAAASQAAAAkaG10eC1RAm4AAAHIAAAARGxvY2ELiw1MAAACaAAAACRtYXhwABcATwAAAUgAAAAgbmFtZYyXk1kAAAg8AAAEOnBvc3T/nwAyAAAMeAAAACAAAQAAAAIAQki65gRfDzz1AAMD6AAAAADKAw0xAAAAAOcwszsAAQAAA88C0QAAAAYAAgAAAAAAAAABAAAD8/8NAAAD6wABAAUDzwABAAAAAAAAAAAAAAAAAAAAEQABAAAAEQBOAAUAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAQChAH0AAUAAAKKAlgAAABLAooCWAAAAV4AMgFcAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAE5PTkUAwAAgAFYD8/8NAAAD8wDzAAAAAQAAAAACRALQAAAAIAACAfQAFAPrACMDQgA5AYcAAQM+ADkDOgA1AtoABgM+ADkDNAA5ApQAAwNCADkDPAA0AN0ANgIJAAYCBQA7ASIAAAPGADAAAAACAAAAAwAAABQAAwABAAAAFAAEAEYAAAAMAAgAAgAEACAAJQAvADkAVv//AAAAIAAlAC0AMABW////7//rAAD/0v+rAAEAAAAAAAgAAAAAAAAADgAMAA0AAAAAABUAKgBfAG8ArQD5ARUBTgGMAaQB/QJAAkwCXQJqAmoC1wACABQAAAHgAtAAAwAHAAAhJREhAxEhEQHg/jQBzBv+agECz/1LApr9ZwABACMAAAPPAtAABgAAIQEzAQEzAQHE/l9+AVkBV37+YALQ/aoCVv0wAAADADkAAAMJAtAAEwAZAB8AADMiJiY1ETQ2NjMhMhYWFREUBgYjJSEyNjURAQEhIgYVuyQ7IyM7JAHMIzskJDsj/kIBuwoP/ggB0/5GCg8lPSMBxyQ8JCQ8JP45Iz0lcA4KAWv+7AGDDwoAAQABAAABTgLQAAYAADMRByM3MxHiU47MgQJBZPP9MAABADkAAAMJAtEALAAAMxE0NjYzITI2NTU0JiMhIgYVFSM1NDY2MyEyFhYVFRQGBiMhIgYVFRQWMyEVOSM7JAHJCg8PCv46Cg9sIzskAcwjOyQkOyP+NwoPDwoCSwERJTojDwqfCg8PCicqJTokJDolpSQ7Iw8KiQoPbAAAAQA1AAADBQLRADgAADMiJiY1NTMVFBYzITI2NTU0JiMhNSEyNjU1NCYjISIGFRUjNTQ2NjMhMhYWFRUUBgcWFhUVFAYGI7glOiRtDgoBxwoODgr+NwGqCw4OC/5YCg5tIzwkAa0lOyIFBRYSIzsjJDokHhsKDw8KmgoPbA8KjgoPDwolKCU6JCQ6JZQNGgsWNhqgJDokAAACAAYAAAK4AtEACgANAAAhNSE1ATMRMxUjFQEhEQHi/iQB3Gxqav5WAT63bQGt/lNttwEkAQ8AAAEAOQAAAwkC0QAoAAAzIiYmNTUzFRQWMyEyNjU1NCYjIREhFSEiBhUVFBYzITIWFhUVFAYGI7skOyNsDwoBxgoPDwr9tQLQ/bUKDw8KAckjOyQkOyMkOiQnJAoPDwqdCg8Blm0PCosKDyI8JKMkOiQAAAIAOQAAAwkC0QAdACoAADMiJiY1ETQ2NjMhFSEiBhUVFBYzITIWFhUVFAYGIyUhMjY1NTQmIyEVFBa7JDsjIzskAdb+LQoPDwoBySM7JCQ7I/43AcYKDw8K/iEPJDokAcwlOiRtDwqJCg8jOySlJDokbA8KnwoPuAoPAAABAAMAAAJbAtEADAAAIRE0JiMhNSEyFhYVEQHvDwr+LQHWJDsjAkwKDm0jOyT9sQADADkAAAMJAtEAHwAvAD8AADMiJiY1NTQ2NyYmNTU0NjYzITIWFhcVFAcWFRUUBgYjJSEyNjU1NCYjISIGFRUUFhMhMjY1NTQmIyEiBhUVFBa7JDsjDgsLDiM7JAHMHjYnBxoaJDsj/jcBxgoPDwr+OgoPDwoBxgoPDwr+OgoPDyQ6JKMTJxISJxORJTokHjIdpyYmJCijJDokbA8KnQoPDwqdCg8BMA8KlQoPDwqVCg8AAgA0AAADBALRACAALQAAMyImJichMjY1NTQmIyEiJiY1NTQ2NjMhMhYWFREUBgYjASE1NCYjISIGFRUUFrceNCYIAkkKDw8K/jclOiQkOyQBzCM7IyM7I/43Ad8PCv46Cg8PHDEfDwqKCw4kOyOkJTokJDol/jQkOiQBlbYKDw8KngoOAAABADYAAACiAGwABAAAMzE1MxU2bGxsAAABAAYAAAIEAtAABgAAMzE1ATcVAQYB5Rn+G3wCTwV6/bAAAQA7APIBywFeAAQAADcxNSEVOwGQ8mxsAAAFADAAAAOcAtAABQAZAC0APQBNAAAzNQE3FQETIiYmNTU0NjYzMzIWFhUVFAYGIwEiJiY1NTQ2NjMzMhYWFRUUBgYjJzMyNjU1NCYjIyIGFRUUFgEzMjY1NTQmIyMiBhUVFBaIArYa/U0KJDkiIjkkWSU5ISE5JQG7JDkhITkkWiQ5IiI5JHeVBQcHBZUGBwf98JcFBwcFlwUHB34CTAZ9/bcBdiI5JE8lOSEhOSVPJDki/oMhOiNQJDkhITkkUCM6IVQHBYwFBwcFjAUHAX4HBYsFBwcFiwUHAAAAAAALAIoAAQAAAAAADQCOAAAAAwABBAkAAAD2AI4AAwABBAkAAQAkAYQAAwABBAkAAgAOAagAAwABBAkAAwBiAbYAAwABBAkABAAkAYQAAwABBAkABgAwAhgAAwABBAkADQEcAkgAAwABBAkADgA0A2QAAwABBAkBAAAMA5gAAwABBAkBAgAMA6RUaGlzIEZvbnQgU29mdHdhcmUgaXMgbGljZW5zZWQgdW5kZXIgdGhlIFNJTCBPcGVuIEZvbnQgTGljZW5zZSwgVmVyc2lvbiAxLjEuIE1vZGlmaWVkIChzdWJzZXQsIHJlbmFtZWQpIGZyb20gT3JiaXRyb24gTWVkaXVtIGZvciBSZWZsb2F0IEdsb3cuAEMAbwBwAHkAcgBpAGcAaAB0ACAAMgAwADEAOAAgAFQAaABlACAATwByAGIAaQB0AHIAbwBuACAAUAByAG8AagBlAGMAdAAgAEEAdQB0AGgAbwByAHMAIAAoAGgAdAB0AHAAcwA6AC8ALwBnAGkAdABoAHUAYgAuAGMAbwBtAC8AdABoAGUAbABlAGEAZwB1AGUAbwBmAC8AbwByAGIAaQB0AHIAbwBuACkALAAgAHcAaQB0AGgAIABSAGUAcwBlAHIAdgBlAGQAIABGAG8AbgB0ACAATgBhAG0AZQA6ACAAIgBPAHIAYgBpAHQAcgBvAG4AIgAuAFIARgBHACAAQgBhAHQAdABlAHIAeQAgAEQAaQBnAGkAdABzAFIAZQBnAHUAbABhAHIAUgBGAEcAIABCAGEAdAB0AGUAcgB5ACAARABpAGcAaQB0AHMAOwAgAG0AbwBkAGkAZgBpAGUAZAAgAGYAcgBvAG0AIABPAHIAYgBpAHQAcgBvAG4AIABNAGUAZABpAHUAbQBSAEYARwBCAGEAdAB0AGUAcgB5AEQAaQBnAGkAdABzAC0AUgBlAGcAdQBsAGEAcgBUAGgAaQBzACAARgBvAG4AdAAgAFMAbwBmAHQAdwBhAHIAZQAgAGkAcwAgAGwAaQBjAGUAbgBzAGUAZAAgAHUAbgBkAGUAcgAgAHQAaABlACAAUwBJAEwAIABPAHAAZQBuACAARgBvAG4AdAAgAEwAaQBjAGUAbgBzAGUALAAgAFYAZQByAHMAaQBvAG4AIAAxAC4AMQAuACAATQBvAGQAaQBmAGkAZQBkACAAKABzAHUAYgBzAGUAdAAsACAAcgBlAG4AYQBtAGUAZAApACAAZgByAG8AbQAgAE8AcgBiAGkAdAByAG8AbgAgAE0AZQBkAGkAdQBtACAAZgBvAHIAIABSAGUAZgBsAG8AYQB0ACAARwBsAG8AdwAuAGgAdAB0AHAAOgAvAC8AcwBjAHIAaQBwAHQAcwAuAHMAaQBsAC4AbwByAGcALwBPAEYATABXAGUAaQBnAGgAdABNAGUAZABpAHUAbQAAAAMAAAAAAAD/nAAyAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAB//8ADwABAAAACgAcAB4AAURGTFQACAAEAAAAAP//AAAAAAAAAAEAAAAKACYAKAACREZMVAAObGF0bgAYAAQAAAAA//8AAAAAAAAAAAAAAAAAAQABAAgAAQAAABQAAQAAABwAAndnaHQBAAAAAAIAAQAAAAABAgH0AAAAAA=="
+                }
+                readonly property string battFamily: battFont.status === FontLoader.Ready ? battFont.name : "Exan"
+
                 Behavior on voltage {
                     NumberAnimation {
                         easing.type: Easing.OutExpo
@@ -14590,28 +14600,28 @@ Item {
                     z: 3
 
                     color: "#d9a6ff"
-                    font.family: "Exan"
+                    font.family: parent.battFamily
                     font.pixelSize: parent.height * 0.62
-                    font.letterSpacing: 0.04 * unit
-                    style: Text.Outline
-                    styleColor: "#12051f"
+                    font.letterSpacing: 0.02 * unit
                     text: Math.round(parent.value) + "%"
                 }
 
+                // rf197: soft neon halo like the simulator (no hard outline)
                 Glow {
                     anchors.fill: batteryBarValue
                     source: batteryBarValue
                     z: 2
-                    radius: Math.round(0.18 * unit)
+                    radius: Math.round(0.2 * unit)
                     samples: radius * 2 + 1
-                    spread: 0.45
+                    spread: 0.2
+                    transparentBorder: true
                     color: swTheme.neonPurple
                 }
 
                 // Refloat Glow: neon fill that fades smoothly from green (full)
                 // through yellow/orange to red (empty), glowing harder as it drops
                 property real level: clamp(value / 100, 0, 1)
-                property color fillColor: Qt.hsva(level * 140 / 360, 0.85, 1.0, 1.0)
+                property color fillColor: Qt.hsla(level * 140 / 360, 1.0, 0.55, 1.0)  // rf197: as the simulator
 
                 Behavior on fillColor {
                     ColorAnimation {duration: 1500}
@@ -14643,9 +14653,10 @@ Item {
                     anchors.fill: batteryBarVoltageValue
                     source: batteryBarVoltageValue
                     z: 2
-                    radius: Math.round(0.12 * unit)
+                    radius: Math.round(0.14 * unit)
                     samples: radius * 2 + 1
-                    spread: 0.45
+                    spread: 0.2
+                    transparentBorder: true
                     color: swTheme.neonPurple
                 }
 
@@ -14658,11 +14669,10 @@ Item {
                     z: 3
 
                     color: "#d9a6ff"
-                    font.family: "Exan"
+                    font.family: parent.battFamily
+                    font.bold: true
                     font.pixelSize: 0.34 * unit
-                    font.letterSpacing: 0.02 * unit
-                    style: Text.Outline
-                    styleColor: "#12051f"
+                    font.letterSpacing: 0.01 * unit
                     text: {
                         var voltageString = "";
 
