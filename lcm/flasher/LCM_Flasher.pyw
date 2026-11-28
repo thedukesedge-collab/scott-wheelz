@@ -587,8 +587,8 @@ def run_gui(initial_file=None, test=None):
 
             root.title("%s %s" % (APP_NAME, APP_VERSION))
             root.configure(bg=BG)
-            root.geometry("%dx640" % W)
-            root.minsize(W, 600)
+            root.geometry("%dx700" % W)
+            root.minsize(W, 660)
             root.resizable(False, True)
 
             self.build_header()
@@ -596,19 +596,21 @@ def run_gui(initial_file=None, test=None):
             body = tk.Frame(root, bg=BG, padx=16)
             body.pack(fill="both", expand=True)
 
-            # 1 - ST-Link
-            c1 = self.panel(body, "01", "ST-LINK")
-            row = tk.Frame(c1, bg=PANEL)
-            row.pack(fill="x")
-            self.dot = tk.Label(row, text="■", bg=PANEL, fg=MUTED, font=(MONO, 12))
-            self.dot.pack(side="left")
-            self.probe_var = tk.StringVar(value="SCANNING...")
-            tk.Label(row, textvariable=self.probe_var, bg=PANEL, fg=TEXT, anchor="w",
-                     font=(MONO, 10)).pack(side="left", fill="x", expand=True, padx=(6, 8))
-            self.check_btn = neon_button(row, "RESCAN", self.check_probe)
-            self.check_btn.pack(side="right")
+            # 1 - connection: ST-Link on USB, and the LCM behind it
+            c1 = self.panel(body, "01", "CONNECTION")
+            top = tk.Frame(c1, bg=PANEL)
+            top.pack(fill="x")
+            rows = tk.Frame(top, bg=PANEL)
+            rows.pack(side="left", fill="x", expand=True)
+            self.dot, self.probe_var, self.probe_lbl = self.status_row(rows, "ST-LINK")
+            self.lcm_dot, self.lcm_var, self.lcm_lbl = self.status_row(rows, "LCM")
+            self.check_btn = neon_button(top, "CHECK\nCONNECTION", self.check_probe)
+            self.check_btn.pack(side="right", padx=(8, 0))
+            self.fw_var = tk.StringVar(value="")
+            tk.Label(c1, textvariable=self.fw_var, bg=PANEL, fg=TEXT, font=(MONO, 9),
+                     anchor="w").pack(fill="x", pady=(4, 0))
             tk.Label(c1, text="battery disconnected // 3.3V  SWDIO  SWCLK  GND to the LCM",
-                     bg=PANEL, fg=MUTED, font=(MONO, 9), anchor="w").pack(fill="x", pady=(4, 0))
+                     bg=PANEL, fg=MUTED, font=(MONO, 9), anchor="w").pack(fill="x", pady=(2, 0))
 
             # 2 - firmware
             c2 = self.panel(body, "02", "FIRMWARE")
