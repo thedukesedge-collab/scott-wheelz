@@ -1,0 +1,28 @@
+# LCM Flasher
+
+Windows tool to flash an LCM (HK32F030MF4P6 light module, Floatwheel ADV200:
+XRV, GTV, PintV) with an ST-Link: **Choose file... → FLASH LCM**.
+
+Download **LCM_Flasher.exe** from the
+[lcm-flasher release](https://github.com/thedukesedge-collab/scott-wheelz/releases/tag/lcm-flasher)
+(built by `.github/workflows/lcm_flasher.yml` with Python, pyocd 0.34 and the
+HK32 chip pack inside). Only the ST-Link USB driver (STSW-LINK009) is needed.
+
+Does what ALCM's `flash.bat` does (`pyocd erase -c`, `pyocd load`), then
+reads the flash back to verify it. The SLCM bootloader and update path are
+not touched by this tool beyond writing the file you choose.
+
+Script use: `LCM_Flasher.pyw` with Python + `pyocd~=0.34.0` and the HK32
+`.pack` next to it (or next to the .hex).
+
+## Changes
+
+- **2.0** (2026-11-28): flashing runs in its own process, so a stuck ST-Link
+  can't freeze the window (Cancel button, 180 s limit, 45 s without any
+  response = stopped). ST-Link check on start. Read-back verify. Checks the
+  chosen file: refuses update images (`.bin`, app-only `.hex`) and files that
+  don't fit the LCM, says whether it has the bootloader (SLCM.hex). Plain
+  errors (no ST-Link, ST-Link in use, can't reach the LCM, didn't verify),
+  pyocd log under Details, Copy details. Remembers the last file.
+- **1.x** (2026-11-17): first version; pyocd ran inside the window process,
+  so a hung ST-Link froze the window.
