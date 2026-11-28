@@ -17,6 +17,11 @@ Script use: `LCM_Flasher.pyw` with Python + `pyocd~=0.34.0` and the HK32
 
 ## Changes
 
+- **2.2** (2026-11-28): CONNECTION panel: ST-LINK row (found on USB) and
+  LCM row (the ST-Link reached the chip), plus what's on the LCM now (SLCM
+  with bootloader / without bootloader / bootloader only / empty). Runs at
+  start and from CHECK CONNECTION. It attaches without halting or resetting
+  the LCM and only reads. Shows the ST-Link's voltage reading when it has one.
 - **2.1** (2026-11-28): "keygen" look: dark neon screen, starfield,
   color-cycling logo, sine scroller with credits, segmented progress bar, and
   an original 8-bit tune "Glow Loader" (`chiptune.py`, made in code, nothing
