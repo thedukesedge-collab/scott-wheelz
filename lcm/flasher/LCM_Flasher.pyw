@@ -562,13 +562,32 @@ def run_gui(initial_file=None, test=None):
                 color = NEON[(i * len(NEON)) // self.SEGS] if on else "#1c1733"
                 self.c.itemconfigure(it, fill=color)
 
+    class NeonButton(object):
+        """Flat button with a 1-px neon border (Windows ignores Button's
+        highlight border, so the border is a frame around it)."""
+
+        def __init__(self, parent, text, command, fg, big):
+            self.frame = tk.Frame(parent, bg=fg, padx=1, pady=1)
+            self.button = tk.Button(self.frame, text=text, command=command, bg=PANEL, fg=fg,
+                                    activebackground=EDGE, activeforeground=fg, relief="flat",
+                                    bd=0, font=(MONO, 13 if big else 9, "bold"), cursor="hand2",
+                                    padx=10, pady=6 if big else 3, highlightthickness=0,
+                                    disabledforeground="#4b4570")
+            self.button.pack(fill="both", expand=True)
+            self.button.bind("<Enter>", lambda e: self.button.configure(
+                bg=EDGE if str(self.button["state"]) == "normal" else PANEL))
+            self.button.bind("<Leave>", lambda e: self.button.configure(bg=PANEL))
+
+        def pack(self, **kw):
+            self.frame.pack(**kw)
+
+        def configure(self, **kw):
+            if "highlightbackground" in kw:
+                self.frame.configure(bg=kw.pop("highlightbackground"))
+            self.button.configure(**kw)
+
     def neon_button(parent, text, command, fg=CYAN, big=False):
-        b = tk.Button(parent, text=text, command=command, bg=PANEL, fg=fg,
-                      activebackground=EDGE, activeforeground=fg, relief="flat", bd=0,
-                      font=(MONO, 13 if big else 9, "bold"), cursor="hand2",
-                      padx=10, pady=6 if big else 3, highlightthickness=1,
-                      highlightbackground=fg, disabledforeground="#4b4570")
-        return b
+        return NeonButton(parent, text, command, fg, big)
 
     class App(object):
         def __init__(self, root):
@@ -813,8 +832,10 @@ def run_gui(initial_file=None, test=None):
 
         def update_buttons(self):
             busy = self.job is not None
-            self.choose_btn.configure(state="disabled" if busy else "normal")
-            self.check_btn.configure(state="disabled" if busy else "normal")
+            self.choose_btn.configure(state="disabled" if busy else "normal",
+                                      highlightbackground=EDGE if busy else YELLOW)
+            self.check_btn.configure(state="disabled" if busy else "normal",
+                                     highlightbackground=EDGE if busy else CYAN)
             if self.job == "flash":
                 self.flash_btn.configure(text="xx  CANCEL  xx", fg=RED, activeforeground=RED,
                                          highlightbackground=RED, state="normal",
