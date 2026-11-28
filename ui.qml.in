@@ -294,12 +294,14 @@ Item {
             onTriggered: hornSettingsSender.send()
         }
 
-        // custom melody: notes + rests (level 0), 4 s total, 2 s per note; sent as
-        // (level, 20 ms units). Levels 1-10 are the notes E4 F4 G4 A4 B4 C5 D5 E5 F5 G5.
+        // custom melody: notes + rests (level 0), 8 s total (rf198; 4 s before), 2 s
+        // per note; sent as (level, 20 ms units), up to 64 entries (the board holds
+        // 64; rf198: 32 were sent before). Levels 1-10 are the notes E4 F4 G4 A4 B4
+        // C5 D5 E5 F5 G5.
         function notes() {
             try {
                 var n = JSON.parse(swSettings.melodyRec);
-                return Array.isArray(n) ? n.slice(0, 32) : [];
+                return Array.isArray(n) ? n.slice(0, 64) : [];
             } catch (e) {
                 return [];
             }
@@ -311,7 +313,9 @@ Item {
             var data = commands.createData(2 + 2 * n.length, commands.c_MELODY_SET);
             for (var i = 0; i < n.length; i++) {
                 data.setUint8(2 + 2 * i, Math.max(0, Math.min(11, n[i][0])));  // rf133: 11 = controller beep
-                data.setUint8(3 + 2 * i, Math.max(2, Math.min(100, Math.round(n[i][1] / 20))));
+                // rf198: one entry holds up to 5 s (rests; the recorder splits longer
+                // ones, notes stop at 2 s); 2 s here cut long rests short before
+                data.setUint8(3 + 2 * i, Math.max(2, Math.min(n[i][0] > 0 ? 100 : 250, Math.round(n[i][1] / 20))));
             }
             vescCommands.sendCustomAppData(data.buffer);
         }
@@ -17508,9 +17512,9 @@ Item {
                 // Refloat Glow: MIXER tab - tile keyboard, real notes E4 ... G5 (white keys).
                 // LIVE mode: tap / hold a tile and the board plays that note live.
                 // REC mode (like making a custom vibration on iOS): the first tap
-                // starts a 4 s recording, a playhead sweeps across the timeline at a
+                // starts an 8 s recording (rf198; 4 s before), a playhead sweeps across the timeline at a
                 // steady rate, and every tap is placed where it happened, so the gaps
-                // between taps become rests. It stops by itself at 4 s. A held tile
+                // between taps become rests. It stops by itself at 8 s. A held tile
                 // stops at 2 s, like the horn (also enforced on the board). The board
                 // only makes sound while idle (READY). The CONTROL tab's CUSTOM MELODY
                 // button opens this tab in REC mode.
@@ -17522,7 +17526,7 @@ Item {
                     property bool recording: false  // REC mode
                     property bool armed: false  // REC: waiting for the first tap
                     property bool capturing: false  // REC: a take is running
-                    readonly property int windowMs: 4000
+                    readonly property int windowMs: 8000  // rf198: 4000 before (= MELODY_MAX_LENGTH)
                     readonly property int maxNoteMs: 2000
                     readonly property int maxEntries: 64  // notes + rests the board holds
                     property var notes: hornSettingsSender.notes()
@@ -17637,7 +17641,14 @@ Item {
                             var s = Math.round(ev[i][1] / 20) * 20;
                             var e = Math.round(ev[i][2] / 20) * 20;
                             if (s - cursor >= 40) {
-                                out.push([0, s - cursor]);
+                                // rf198: a rest entry holds at most 5 s (one byte of
+                                // 20 ms units): longer gaps become two rests
+                                var gap = s - cursor;
+                                while (gap > 5000 && out.length < maxEntries - 2) {
+                                    out.push([0, 5000]);
+                                    gap -= 5000;
+                                }
+                                out.push([0, gap]);
                             } else {
                                 s = cursor;
                             }
@@ -17780,14 +17791,14 @@ Item {
                                 text: !melodyPad.recording
                                     ? (state.pkgState === state.s_Ready ? "TAP TO PLAY" : "BOARD PLAYS WHEN IDLE")
                                     : melodyPad.capturing
-                                    ? "● REC  %1 / 4.0 s".arg((melodyPad.recMs / 1000).toFixed(1))
+                                    ? "● REC  %1 / %2 s".arg((melodyPad.recMs / 1000).toFixed(1)).arg((melodyPad.windowMs / 1000).toFixed(1))
                                     : melodyPad.armed
                                     ? "TAP A TILE TO START"
                                     : "%1 s MELODY".arg((melodyPad.totalMs / 1000).toFixed(1))
                             }
                         }
 
-                        // timeline: 4 s wide; notes sit where they were played, a
+                        // timeline: 8 s wide (rf198); notes sit where they were played, a
                         // playhead moves across while recording / playing
                         Rectangle {
                             id: timelineBox
@@ -17805,10 +17816,10 @@ Item {
 
                                 // 1 s grid marks
                                 Repeater {
-                                    model: 3
+                                    model: melodyPad.windowMs / 1000 - 1
 
                                     Rectangle {
-                                        x: timeline.width * (index + 1) / 4
+                                        x: timeline.width * (index + 1) * 1000 / melodyPad.windowMs
                                         width: 1
                                         height: timeline.height
                                         color: "#3d2266"
@@ -17968,9 +17979,9 @@ Item {
                             font.pixelSize: fontSizeSmall
                             wrapMode: Text.WordWrap
                             text: (melodyPad.capturing
-                                ? "Recording... tap the tiles. It stops by itself at 4 s."
+                                ? "Recording... tap the tiles. It stops by itself at 8 s."
                                 : melodyPad.armed
-                                ? "Your first tap starts a 4 s recording. Gaps between taps are kept; each note stops at 2 s."
+                                ? "Your first tap starts an 8 s recording. Gaps between taps are kept; each note stops at 2 s."
                                 : "PLAY to hear it, SAVE to keep it, DONE to use it at boot. CLEAR to record again.")
                                 + (state.pkgState === state.s_Ready ? "" : " (The board plays notes only when idle.)")
                         }

@@ -2372,3 +2372,22 @@ UI only (ui.qml.in + simulator); no firmware change.
 - Onboarding Tour checked: its battery bar text is unchanged; no change.
 - Hardware / VESC Tool look: NOT VERIFIED (data-URL fonts load through Qt's
   network manager; if they don't, the bar keeps Exan).
+
+### Melodies up to 8 s; 4 V hard ceiling for tunes (v1.2.3-rf198)
+- User: longer melodies, with safe limits. Review: tones only play while
+  READY and stop when the rider steps on; at 2.5 V a standstill tone is a
+  few amps (a couple of watts in the windings), 4 V (the horn) is fine in
+  bursts, ~6 V approaches the twitch / overcurrent-fault zone. Safe pitch
+  range 300-1000 Hz (tiles stay 330-784 Hz).
+- MELODY_MAX_LENGTH 4 -> 8 s (still 64 notes / rests, 2 s per note);
+  sound budget TONE_BUDGET 10 -> 12 s.
+- New MELODY_MAX_V 4.0 V: hard ceiling for melodies and live tiles in
+  the package (was 6 V); the app's volume stays 0.25-2.5 V.
+- App: 8 s recording window, timeline with 1 s marks over 8 s, "REC x /
+  8.0 s"; sends all 64 entries (only 32 were sent before, so long
+  recordings were cut short); rests up to 5 s per entry, longer gaps split
+  into two rests (notes still 2 s; before, every entry was capped at 2 s on
+  send, so long rests shrank). Simulator the same (budget 12 s).
+- Onboarding Tour checked: RECORD A MELODY doesn't state a length; no change.
+- Hardware: NOT VERIFIED (play an 8 s melody, a melody with a 5-6 s pause,
+  boot melody, horn).

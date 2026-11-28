@@ -138,7 +138,7 @@ void haptic_feedback_play_melody(
     hf->melody_count = n;
     hf->melody_beep_step = 0;
     // boot melody volume goes down to 0.25 V (app level 1)
-    hf->melody_volume = clampf(volume, 0.2f, 6.0f);
+    hf->melody_volume = clampf(volume, 0.2f, MELODY_MAX_V);  // rf198: 6 V before
     hf->melody_start = time->now;
     hf->melody_active = true;
 }
@@ -149,7 +149,7 @@ void haptic_feedback_live_tone(HapticFeedback *hf, const Time *time, uint8_t lev
     if (hz != hf->live_hz || timer_older(time, hf->live_timer, 0.3f)) {
         hf->live_start = time->now;
     }
-    hf->live_volume = clampf(volume, 0.2f, 6.0f);
+    hf->live_volume = clampf(volume, 0.2f, MELODY_MAX_V);  // rf198: 6 V before
     hf->live_hz = hz;
     hf->live_timer = time->now;
 }
