@@ -21,7 +21,7 @@
 #include "vesc_c_if.h"
 
 #include "conf/buffer.h"
-#include "utils.h"
+#include "lib/utils.h"
 
 #include <math.h>
 #include <string.h>
@@ -108,13 +108,11 @@ void lcm_poll_request(LcmData *lcm, uint8_t *buffer, size_t len) {
 
     // Optionally pass in LCM name and version in a single string
     if (len > 0) {
-        for (size_t i = 0; i < MAX_LCM_NAME_LENGTH; i++) {
-            if (i >= len || i > MAX_LCM_NAME_LENGTH - 1 || buffer[i] == '\0') {
-                lcm->name[i] = '\0';
-                break;
-            }
+        size_t name_len = min(len, sizeof(lcm->name) - 1);
+        for (size_t i = 0; i < name_len; ++i) {
             lcm->name[i] = buffer[i];
         }
+        lcm->name[name_len] = '\0';
     }
 }
 
@@ -147,7 +145,7 @@ void lcm_poll_response(
         buffer[ind++] = VESC_IF->mc_get_fault();
 
         if (state->state == STATE_RUNNING) {
-            buffer[ind++] = fminf(100, fabsf(motor->duty_cycle * 100));
+            buffer[ind++] = fminf(100, fabsf(motor->duty_cycle.value * 100));
         } else {
             // pitch is a value between -180 and +180, so abs(pitch) fits into uint8
             buffer[ind++] = lcm->lights_off_when_lifted ? fabsf(pitch) : 0;
@@ -211,7 +209,7 @@ void lcm_poll_response(
             }
             // rf195 / SLCM r41+: own colors / speed per animation (hue / 2,
             // hue / 2, speed in tenths, 0 = built-in) and the riding duty bar
-            // start (Refloat's leds.status.duty_threshold, 1-85 %); 50 bytes
+            // start (Refloat 1.3's leds.status.motor_utilization_threshold, 1-85 %); 50 bytes
             if (rev >= LCM_SLCM_STYLE_REV) {
                 for (int i = 0; i < LCM_VP_STYLE_LENGTH; i += 3) {
                     uint8_t a = refloat_hue((LedColor) vp->style[i]);
@@ -220,7 +218,9 @@ void lcm_poll_response(
                     buffer[ind++] = b == 0xFF ? 0 : b;
                     buffer[ind++] = vp->style[i + 2];
                 }
-                float th = lcm->leds_cfg ? lcm->leds_cfg->status.duty_threshold * 100.0f : 70.0f;
+                float th = lcm->leds_cfg
+                    ? lcm->leds_cfg->status.motor_utilization_threshold * 100.0f
+                    : 70.0f;
                 buffer[ind++] = (uint8_t) fminf(fmaxf(th + 0.5f, 1.0f), 85.0f);
             }
             lcm->payload_size = 0;
@@ -312,27 +312,17 @@ void lcm_light_ctrl_request(LcmData *lcm, unsigned char *cfg, int len) {
         return;
     }
 
-    const int32_t idx = 3;  // 3 brightness bytes, then the payload
+    lcm->payload_size = 0;
+    int32_t idx = 0;
 
-    // rf77: clamped as in upstream v1.3 (a bad packet must not overflow
-    // payload[] - payload_size sits right after it)
-    lcm->brightness = min(cfg[0], 100u);
-    lcm->brightness_idle = min(cfg[1], 100u);
-    lcm->status_brightness = min(cfg[2], 100u);
+    lcm->brightness = min(cfg[idx++], 100u);
+    lcm->brightness_idle = min(cfg[idx++], 100u);
+    lcm->status_brightness = min(cfg[idx++], 100u);
 
     if (len > 3) {
-        if (lcm->enabled) {
-            // Copy rest of payload into data for LCM to pull
-            lcm->payload_size = min(len - idx, MAX_LCM_PAYLOAD_LENGTH);
-            for (int i = 0; i < lcm->payload_size; i++) {
-                lcm->payload[i] = cfg[idx + i];
-            }
-        } else {
-            if (len > 5) {
-                // d->float_conf.led_mode = cfg[idx++];
-                // d->float_conf.led_mode_idle = cfg[idx++];
-                // d->float_conf.led_status_mode = cfg[idx++];
-            }
+        lcm->payload_size = min(len - idx, MAX_LCM_PAYLOAD_LENGTH);
+        for (int i = 0; i < lcm->payload_size; i++) {
+            lcm->payload[i] = cfg[idx + i];
         }
     }
 }

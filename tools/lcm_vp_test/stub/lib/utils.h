@@ -5,7 +5,7 @@
 void log_error(const char *f, ...);
 void fatal_error_terminate(void);
 #define SEND_APP_DATA(buffer, buf_size, ind) VESC_IF->send_app_data(buffer, ind)
-// same as src/utils.h
+// same as src/lib/utils.h (Refloat 1.3)
 #define min(a, b)                                                                                  \
     ({                                                                                             \
         __typeof__(a) _a = (a);                                                                    \

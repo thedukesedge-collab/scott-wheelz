@@ -2,4 +2,5 @@
 // Part of Refloat Glow, 2026. See FORK_NOTES.md.
 
 #pragma once
-typedef struct { float duty_cycle; float erpm; } MotorData;
+typedef struct { float value; } EMA;  // Refloat 1.3: lib/filters ema
+typedef struct { EMA duty_cycle; float erpm; } MotorData;

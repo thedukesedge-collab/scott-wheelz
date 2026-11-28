@@ -404,7 +404,7 @@
           <div style="height:16px"></div>
         </div>
       </div>
-      <div id="ver" class="nf"><span style="color:#b14cff">RE</span><span style="color:#ead6ff">FLOAT</span><span style="color:#7a3fc0"> — </span><span style="color:#39ff7a">GLOW</span><span style="color:#7d68ab">&nbsp; 1.2.3-rf176 · sim</span></div>
+      <div id="ver" class="nf"><span style="color:#b14cff">RE</span><span style="color:#ead6ff">FLOAT</span><span style="color:#7a3fc0"> — </span><span style="color:#39ff7a">GLOW</span><span style="color:#7d68ab">&nbsp; 1.3.1-rf1 · sim</span></div>
     </div>
   </div>
 
@@ -846,7 +846,7 @@ $('btnEdit').onclick = () => {
 };
 // rf87: Neon Future tour (SETTINGS > PREFERENCES > SHOW TIPS & TRICKS), same pages as rinkTour in ui.qml.in
 const TOUR = [
-  ["✦", "REFLOAT GLOW", "WELCOME", "Built on Refloat 1.2.3 by Lukáš Hrázký (lukash) and the Refloat community, reimagined with a Neon Future style theme and a bunch of extra features. Swipe through what's new; it takes a minute."],
+  ["✦", "REFLOAT GLOW", "WELCOME", "Built on Refloat 1.3.1 by Lukáš Hrázký (lukash) and the Refloat community, reimagined with a Neon Future style theme and a bunch of extra features. Swipe through what's new; it takes a minute."],
   ["◔", "HOME SCREEN", "MAIN VIEW", "Speed, duty and current on the neon speedo. The side and front views tilt with your board, the battery bar shows your real charge. TILT slider and MAX SPEED / DUTY right there (plus MAX AIR; turn it off in Settings › PREFERENCES)."],
   ["≡", "PULL-UP SHEET", "SWIPE UP", "Drag the sheet up for TUNES, CONTROL, MIXER, DATA, BOARD STYLE and LEDS. Tap anywhere on the main view (except HORN) to put it away."],
   ["♫", "HORN", "HOME + CONTROL", "Hold HORN to beep through the motor, no extra hardware. Sound and volume (10/10 = 4 V) in CONTROL › HORN SETTINGS. It stays well within safe, low motor current."],
@@ -862,7 +862,7 @@ const TOUR = [
   ["↻", "UPDATES", "LEDS › UPDATES", "NEW: update your light module (LCM) right from Refloat Glow over Bluetooth. No laptop, no cables, just a few taps. New Refloat Glow releases show up here too. (Your LCM needs the SLCM base firmware for Bluetooth updates.)", "updates"],
   ["⛨", "GHOSTING PROTECTION", "SETTINGS › WATCHDOG", "Refloat Glow watches both footpad sensors while your board is parked on its tail. A pad that keeps reading high with nobody on it gets a warning; both pads stuck = ghosting alert. One failed pad? WATCHDOG's emergency setting can switch it off until you replace the sensor."],
   ["★", "CREDIT WHERE IT'S DUE", "THE ORIGINAL", "Refloat Glow builds on Refloat by Lukáš Hrázký (lukash), which itself builds on the Float package by Mitch Lustig, Dado Mista and Nico Aleman. Their work made this project possible. Full credit and appreciation go to the original developers and community.", "credit"],
-  ["⚠", "SAME RIDE", "RIDE WITH CONFIDENCE", "Underneath the new interface, Refloat Glow retains Refloat 1.2.3's core riding behavior, including balance, pushback, footpad handling and alerts. Most additions focus on customization, lighting and sounds. Optional settings such as MAX SPEED can change how your board behaves, so review them carefully."]
+  ["⚠", "SAME RIDE", "RIDE WITH CONFIDENCE", "Underneath the new interface, Refloat Glow retains Refloat 1.3.1's core riding behavior, including balance, pushback, footpad handling and alerts. Most additions focus on customization, lighting and sounds. Optional settings such as MAX SPEED can change how your board behaves, so review them carefully."]
 ];
 let tourI = 0, tourX = null;
 // rf175: LIGHTS page: both kinds of boards, yours first (lightsText in ui.qml.in)
@@ -1004,7 +1004,7 @@ renderMs();
 // rf90: the tour opens once on first start (SKIP closes it)
 // rf93: disclaimer each time the UI opens (until "don't show again"), then the tour on first start
 function disclaimerOpen() {
-  modal('<h3>BEFORE YOU START</h3><div style="max-height:62vh;overflow:auto"><div style="font-size:13px;line-height:1.45;color:#39ff7a;font-style:italic;text-align:center;margin-bottom:10px;text-shadow:0 0 6px rgba(57,255,122,.45)">None of this would be possible without all the hard work Lukáš Hrázký (lukash) and the Refloat community have put into Refloat. Thank you!</div><div style="text-align:center;margin:0 0 12px"><div style="font-family:Orbitron,monospace;font-size:11px;letter-spacing:1px;color:#b14dff;margin-bottom:4px">SUPPORT REFLOAT DEVELOPMENT</div><div style="font-size:12px;line-height:1.45;color:#d6ffe4;margin-bottom:8px">Refloat is a community-driven project made possible by countless hours of work. If you\'d like to show your appreciation and support its continued development, you can donate directly to Lukáš. Completely optional.</div><a href="https://riddimrider.one/donate/" target="_blank" rel="noopener" style="display:inline-block;font-family:Orbitron,monospace;font-size:11px;color:#39ff7a;border:1px solid #39ff7a;border-radius:999px;padding:5px 14px;text-decoration:none">DONATE TO REFLOAT \u2197</a></div><div style="font-size:13px;line-height:1.45;color:#d6ffe4">Refloat Glow is an unofficial side project, built for fun, to make a few things simpler, like the LED controls. It\'s not an official Refloat release.<br><br>Everything in Refloat Glow works off your current Refloat settings: tunes, lights, sounds and the rest read and write Refloat\'s own configuration.<br><br>To use its features properly you need a working board that is set up and rides correctly on Refloat, and working LEDs for the light features.<br><br>Based on Refloat 1.2.3. Later Refloat versions are known to ride quite differently, so if you\'re coming back from a newer version your board will likely feel noticeably different.<br><br>All credit goes to Lukáš Hrázký (lukash), the author of Refloat, and to the original Float package authors (Mitch Lustig, Dado Mista, Nico Aleman). I take zero credit for any of it.<br><br>If something doesn\'t work, check the board and its Refloat settings in VESC Tool first. As always, ride at your own risk.</div>'
+  modal('<h3>BEFORE YOU START</h3><div style="max-height:62vh;overflow:auto"><div style="font-size:13px;line-height:1.45;color:#39ff7a;font-style:italic;text-align:center;margin-bottom:10px;text-shadow:0 0 6px rgba(57,255,122,.45)">None of this would be possible without all the hard work Lukáš Hrázký (lukash) and the Refloat community have put into Refloat. Thank you!</div><div style="text-align:center;margin:0 0 12px"><div style="font-family:Orbitron,monospace;font-size:11px;letter-spacing:1px;color:#b14dff;margin-bottom:4px">SUPPORT REFLOAT DEVELOPMENT</div><div style="font-size:12px;line-height:1.45;color:#d6ffe4;margin-bottom:8px">Refloat is a community-driven project made possible by countless hours of work. If you\'d like to show your appreciation and support its continued development, you can donate directly to Lukáš. Completely optional.</div><a href="https://riddimrider.one/donate/" target="_blank" rel="noopener" style="display:inline-block;font-family:Orbitron,monospace;font-size:11px;color:#39ff7a;border:1px solid #39ff7a;border-radius:999px;padding:5px 14px;text-decoration:none">DONATE TO REFLOAT \u2197</a></div><div style="font-size:13px;line-height:1.45;color:#d6ffe4">Refloat Glow is an unofficial side project, built for fun, to make a few things simpler, like the LED controls. It\'s not an official Refloat release.<br><br>Everything in Refloat Glow works off your current Refloat settings: tunes, lights, sounds and the rest read and write Refloat\'s own configuration.<br><br>To use its features properly you need a working board that is set up and rides correctly on Refloat, and working LEDs for the light features.<br><br>Based on Refloat 1.3.1 (riding code unchanged). Refloat 1.3 rides differently from 1.2.x, so if you\'re coming from Refloat Glow 1.2.3 or an older Refloat your board will likely feel noticeably different and your tune may need adjusting.<br><br>All credit goes to Lukáš Hrázký (lukash), the author of Refloat, and to the original Float package authors (Mitch Lustig, Dado Mista, Nico Aleman). I take zero credit for any of it.<br><br>If something doesn\'t work, check the board and its Refloat settings in VESC Tool first. As always, ride at your own risk.</div>'
     + '<label style="display:flex;gap:8px;align-items:center;margin-top:10px;color:#ead6ff;font-size:13px"><input type="checkbox" id="dcHide"> Don\'t show this again (until the next update)</label>'
     + '</div><div class="btns"><button class="pri" data-ok>CONTINUE \u203A</button></div>', () => { if ($('dcHide').checked) { P.hideDisclaimerVer = PKG_VER; save(); } setTimeout(tourOpen, 200); });  // rf178: the tour follows every start notice; rf177: one page (the AI-code page and BACK TO REFLOAT 1.2.3 removed)
 }
@@ -1383,7 +1383,7 @@ function springSlider(track, knob, vertical, setter) {
   return () => active;
 }
 const tiltActive = springSlider($('tiltTrack'), $('tiltKnob'), false, v => { S.tilt = v; });
-const moveActive = springSlider($('moveTrack'), $('moveKnob'), true, v => { S.move = v; });
+const moveActive = springSlider($('moveTrack'), $('moveKnob'), true, v => { S.move = running() ? 0 : v; });
 
 // ---------- horn (heat budget, same rules as the package) ----------
 const H_MAX = 3.0; let budget = H_MAX, hornPressed = false, hornExpired = false, hornBlocked = false, hornPressT = 0;
@@ -2219,7 +2219,7 @@ $('ledTestBeep').onclick = () => {
 };
 // simulated LCM firmware update (the real one: lcmFw in ui.qml.in)
 const FW = { active: false, p: 0, t: null, kind: 'vpbl', check: 0, unlocked: false };
-const FW_BUILD = 'r23 (4db43fd)', FW_OLD = 'r21 (3b9e0a2)', FW_NEW = 'r25 (c1f07d9)', PKG_VER = '1.2.3-rf181';
+const FW_BUILD = 'r23 (4db43fd)', FW_OLD = 'r21 (3b9e0a2)', FW_NEW = 'r25 (c1f07d9)', PKG_VER = '1.3.1-rf1';
 // simulated LCM -> version verdict (the real one: lcmFw.fit in ui.qml.in)
 const FW_FIT = {
   vpbl: ['UP TO DATE · BEST FIT', 'Your LCM runs SLCM ' + FW_BUILD + ', the exact LCM firmware built and tested with this package (Refloat Glow ' + PKG_VER + '). Nothing to update. You can still reflash it if you want.', 'REFLASH ANYWAY', 'up to date · best fit', FW_BUILD],
@@ -2519,7 +2519,7 @@ function updCheck() {
   setTimeout(() => {
     if (k === 'offline') return done(null, 'Couldn’t reach GitHub. Check the phone’s internet connection and try again.');
     if (k === 'none') return done(null, 'No rider release has been published yet.');
-    const v = k === 'newer' ? '1.2.3-rf143' : PKG_VER, sl = k === 'newer' ? 'r25-c1f07d9' : 'r23-4db43fd';
+    const v = k === 'newer' ? '1.3.1-rf2' : PKG_VER, sl = k === 'newer' ? 'r25-c1f07d9' : 'r23-4db43fd';
     done({ tag: 'v' + v, version: v, name: 'Refloat Glow ' + v + ' (PRETEND - simulator only, not a real release)', page: 'https://github.com/' + UPD_REPO + '/releases',
       pkgUrl: 'https://github.com/' + UPD_REPO + '/releases/download/v' + v + '/refloatglow.vescpkg', hexUrl: 'sim', slcm: sl,
       notes: 'Refloat Glow rider release (simulated). Tested on the bench checklist in RELEASING.md before it was tagged.' });
@@ -3162,6 +3162,7 @@ function updateDom() {
   g.style.background = budget >= 1 ? GREEN : ORANGE; g.style.opacity = budget < H_MAX ? 0.9 : 0.35;
   // control page
   $('moveKnob').style.top = ((1 - (S.move + 1) / 2) * 100) + '%';
+  $('moveBox').style.opacity = running() ? 0.4 : 1;  // RFG 1.3: Move only while not running
   $('fwdL').style.color = S.move > 0 ? GREEN : '#c98bff'; $('revL').style.color = S.move < 0 ? GREEN : '#c98bff';
   const fly = $('flyBtn');
   fly.classList.toggle('spin', S.mode === 'flywheel');

@@ -123,7 +123,7 @@ int main(void){
     /* rf195: SLCM r41+ get per-animation colors / speed + the duty bar start
        (after the CUSTOM block, which stays); "follow Refloat" -> battery */
     {
-        CfgLeds cl; memset(&cl, 0, sizeof cl); cl.status.duty_threshold = 0.5f;
+        CfgLeds cl; memset(&cl, 0, sizeof cl); cl.status.motor_utilization_threshold = 0.5f;
         lcm.leds_cfg = &cl;
         uint8_t n41[] = "VPBL-r41-abcdef0"; lcm_poll_request(&lcm, n41, sizeof n41 - 1);
         uint8_t sty[45]; memset(sty, 0, sizeof sty); memcpy(sty, cus, 20);
@@ -141,7 +141,7 @@ int main(void){
         assert(sent[36] == 0 && sent[37] == 0 && sent[38] == 0);   /* riding: built-in (no own colors) */
         assert(sent[45] == 170 && sent[46] == 0 && sent[47] == 50); /* shutdown row */
         assert(sent[48] == 50);                                     /* duty bar from 50 % */
-        cl.status.duty_threshold = 1.0f; lcm_poll_response(&lcm, &st, 0, &md, 0);
+        cl.status.motor_utilization_threshold = 1.0f; lcm_poll_response(&lcm, &st, 0, &md, 0);
         assert(sent[48] == 85);                                     /* capped below danger */
         /* EEPROM round trip */
         uint32_t w[LCM_VP_EEPROM_WORDS]; lcm_vp_pack(&lcm, w);

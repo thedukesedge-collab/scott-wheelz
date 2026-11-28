@@ -103,3 +103,17 @@ One-time setup in a clone:
   lukash/refloat (GitHub "Fork"), branch from upstream `main`, port one
   isolated change per pull request, open an issue first to ask if it's
   wanted, follow Refloat's CONTRIBUTING.md, and say it was AI-assisted.
+
+## Refloat Glow 1.3 line (branch `rfg-1.3`)
+- Based on upstream Refloat v1.3.1; version file `1.3.1-rfN`.
+- A push to `rfg-1.3` publishes `refloatglow13-dev.vescpkg` in the
+  `dev-build-1.3` pre-release (bench testing only). It never touches the
+  1.2.3 line's `dev-build`.
+- Rider release: tag `v1.3.x-rfN` (matching `version`) after review. CI
+  creates it with `--latest=false` and uploads `refloatglow13.vescpkg`, so
+  the 1.2.3 line keeps GitHub's "latest" release and `lcm-latest`. The 1.3
+  package's CHECK FOR UPDATES looks for the newest `v1.3.x-rfN` release.
+- Merging upstream into this line: git's merge base with upstream is
+  1.2.2-beta1, not v1.2.3, so check a merge per file with
+  `git merge-file <ours> <v1.2.3 version> <upstream version>` and confirm
+  that every file Refloat Glow doesn't change equals upstream exactly.

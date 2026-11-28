@@ -2426,3 +2426,52 @@ UI only (ui.qml.in + simulator); no firmware change.
 - Onboarding Tour: HOME SCREEN page now says MAX AIR is there and can be
   turned off in Settings › PREFERENCES (was "if you turn it on"); simulator
   tour the same.
+
+## Refloat Glow 1.3 line (branch `rfg-1.3`)
+
+A second line next to the 1.2.3 one (user, 2026-11-28: the Floatwheel Atom
+ships with stock Refloat 1.3.0). Same Refloat Glow features; the base is
+upstream Refloat **v1.3.1** (lukash/refloat tag v1.3.1). The 1.2.3 line on
+`main` stays maintained. Versions `1.3.1-rfN`; files
+`refloatglow13(-dev).vescpkg`; dev builds in the `dev-build-1.3` release;
+rider releases are tags `v1.3.x-rfN`, never marked "latest".
+
+### First port onto Refloat 1.3.1 (v1.3.1-rf1)
+- Merged upstream v1.3.1 into the Refloat Glow 1.2.3 code. The merge base git
+  found was 1.2.2-beta1 (upstream's 1.2.x and 1.3 branches split before
+  1.2.3), so every file was re-checked against a real three-way merge with
+  v1.2.3 as the base. Every file Refloat Glow never changed is now exactly
+  upstream 1.3.1 (`git diff v1.3.1` is empty for them), including
+  settings.xml (fault_pitch / fault_roll back to 1.3's integer type; the
+  1.2.3 values had come through the wrong merge base).
+- Riding code is pure upstream 1.3.1: balance_filter, motor_control, pid,
+  atr, torque_tilt, turn_tilt, brake_tilt, booster, footpad_sensor,
+  motor_data, imu, state have no diff against v1.3.1. The rf77 IMU timeout /
+  flywheel backports are dropped: 1.3.1 has them itself.
+- Kept: remote tilt hard cap of 4 deg (remote.c, now on 1.3's smoothed
+  remote setpoint), horn / haptics / melodies, LCM / SLCM link and OTA,
+  battery curve, LED riding / snooze animations, all EEPROM words 80-127
+  (1.3's config is 71 words, below them).
+- Adjusted to 1.3: Status bar duty threshold is now Refloat 1.3's
+  `leds.status.motor_utilization_threshold` (package, UI and SLCM duty bar
+  start); the horn's 60 % duty limit reads 1.3's filtered duty.
+- App UI: realtime data in 1.3's format (32-bit state flags, new item names
+  such as `speed`, `adc_left`), data recording status polled with 1.3's
+  command, 1.3's plot (scaling groups, decimation), alerts (IMU timeout),
+  tune conversion from 1.2 (torque-based tunes, "Convert from 1.2") and the
+  1.2 -> 1.3 tune migration, all from upstream 1.3.1. Refloat Glow's Neon
+  plot colors and tool button size kept.
+- Move slider: 1.3 removed RC Move; the slider now sends 1.3's remote command
+  and only while the board is not running (greyed out while riding), so it
+  can never act as tilt input. TILT stays as before (engaged and moving only).
+- WATCHDOG (ghosting protection): reads 1.3's adc_left / adc_right and maps
+  them back to ADC1 / ADC2 through `hardware.swap_footpad_adcs`, so the
+  emergency switch-voltage change always lands on the right pad.
+- CHECK FOR UPDATES looks for the newest `v1.3.x-rfN` rider release.
+- Text: BEFORE YOU START and the Onboarding Tour (WELCOME, SAME RIDE) say
+  Refloat 1.3.1; simulator the same. Tour otherwise checked: no change.
+- CI: stack / static analysis / settings signature compared with stock
+  1.3.1; dev and rider publishing for the 1.3 line (lcm.yml: 1.3 tags never
+  "latest" and don't move lcm-latest). Host test stubs follow 1.3's structs.
+- Not done yet: the FloPilot phone app still speaks the 1.2.3 realtime
+  format, so it won't show live data with a 1.3 board until it's updated.

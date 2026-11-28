@@ -111,11 +111,15 @@ jobs:
           fi
           F=lcm/alcm/gcc/build
           cp $F/ALCM_VP_BL_full.hex $F/SLCM.hex
+          # Refloat Glow 1.3 line (v1.3.x-rfN): never "latest" (that is the
+          # 1.2.3 line's), and lcm-latest stays with the 1.2.3 line
+          LATEST=""; TITLE="Refloat Glow"
+          case "$TAG" in v1.3.*) LATEST="--latest=false"; TITLE="Refloat Glow 1.3";; esac
           # the version release (ci.yml adds the .vescpkg; whichever comes first creates it)
           for i in 1 2 3 4 5; do
             gh release view "$TAG" >/dev/null 2>&1 || \
-              gh release create "$TAG" --verify-tag \
-                --title "Refloat Glow $VER" \
+              gh release create "$TAG" --verify-tag $LATEST \
+                --title "$TITLE $VER" \
                 --notes-file tools/release_notes.md && break
             sleep 15
           done
@@ -126,6 +130,7 @@ jobs:
           echo "$SV" > "slcm-$SV.txt"
           gh release upload "$TAG" "slcm-$SV.txt" --clobber
           # lcm-latest (linked from the app) = the SLCM of the latest rider release
+          case "$TAG" in v1.3.*) exit 0;; esac
           gh release view lcm-latest >/dev/null 2>&1 || gh release create lcm-latest --prerelease --latest=false \
             --title "LCM firmware (SLCM)" --notes "SLCM" --target "$GITHUB_SHA"
           gh release edit lcm-latest --notes "SLCM (ALCM v0.1.1 + VP light control) from Refloat Glow $VER (${GITHUB_SHA::7}). SLCM.hex = bootloader + light firmware: flash ONCE with the ST-Link (battery disconnected), after that update from the app (LEDS > LCM firmware tools). ALCM_VP.hex = the same light firmware without the bootloader (ST-Link only, not recommended). ALCM_VP_app.bin = the update image. See lcm/bootloader/README.md. Light firmware: ALCM by Mitchell White (GPL-3.0) with Refloat Glow changes; contains ARM CMSIS (BSD-3-Clause). Refloat Glow is an unofficial modification of Refloat by Lukas Hrazky, not affiliated with or endorsed by the Refloat developers. License: GPL-3.0-or-later (LICENSE); full source of this build: https://github.com/thedukesedge-collab/scott-wheelz/tree/${GITHUB_SHA}; third-party notices: THIRD_PARTY_NOTICES.md."

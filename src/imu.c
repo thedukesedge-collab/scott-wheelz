@@ -1,5 +1,4 @@
 // Copyright 2025 Lukas Hrazky
-// Modified by Refloat Glow, 2026. See FORK_NOTES.md.
 //
 // This file is part of the Refloat VESC package.
 //
@@ -18,16 +17,16 @@
 
 #include "imu.h"
 
-#include "utils.h"
+#include "lib/utils.h"
 
 #include "vesc_c_if.h"
 
-// rf77, ported from upstream v1.3: if no IMU data arrives for this long [s],
-// the IMU is considered dead. Reconfiguring the IMU can cause data gaps
-// longer than this, so the timeout is also expected on an App config write.
+// If no IMU data arrives for this long [s], the IMU is considered dead. Note
+// that reconfiguring the IMU can cause data gaps longer than this, so the
+// timeout is also expected to occur on an App config write.
 #define IMU_TIMEOUT 0.1f
 // After the data resumes, the attitude filter needs time to reconverge from
-// its stale pre-timeout state: only consider the data settled after this
+// its stale pre-timeout state, only consider the data settled after this
 // long [s] out of the timeout.
 #define IMU_RECOVERY_GRACE 0.2f
 
@@ -41,28 +40,14 @@ void imu_init(IMU *imu, const Time *time) {
     imu->flywheel_pitch_offset = 0.0f;
     imu->flywheel_roll_offset = 0.0f;
 
-    imu->data_timer = time->now;
+    timer_refresh(time, &imu->data_timer);
     timer_refresh(time, &imu->timeout_timer);
     imu->timeout = false;
 }
 
-void imu_data_received(IMU *imu, const Time *time) {
-    imu->data_timer = time->now;
-}
+void imu_update(IMU *imu, const BalanceFilterData *bf, const State *state, const Time *time) {
+    timer_refresh(time, &imu->data_timer);
 
-bool imu_check_timeout(IMU *imu, const Time *time) {
-    imu->timeout = timer_older(time, imu->data_timer, IMU_TIMEOUT);
-    if (imu->timeout) {
-        timer_refresh(time, &imu->timeout_timer);
-    }
-    return imu->timeout;
-}
-
-bool imu_data_settled(const IMU *imu, const Time *time) {
-    return !imu->timeout && timer_older(time, imu->timeout_timer, IMU_RECOVERY_GRACE);
-}
-
-void imu_update(IMU *imu, const BalanceFilterData *bf, const State *state) {
     float roll_rad = VESC_IF->imu_get_roll();  // in Radians
 
     imu->pitch = rad2deg(VESC_IF->imu_get_pitch());
@@ -98,4 +83,16 @@ void imu_update(IMU *imu, const BalanceFilterData *bf, const State *state) {
 void imu_set_flywheel_offsets(IMU *imu) {
     imu->flywheel_pitch_offset = imu->pitch;
     imu->flywheel_roll_offset = imu->roll;
+}
+
+bool imu_check_timeout(IMU *imu, const Time *time) {
+    imu->timeout = timer_older(time, imu->data_timer, IMU_TIMEOUT);
+    if (imu->timeout) {
+        timer_refresh(time, &imu->timeout_timer);
+    }
+    return imu->timeout;
+}
+
+bool imu_data_settled(const IMU *imu, const Time *time) {
+    return !imu->timeout && timer_older(time, imu->timeout_timer, IMU_RECOVERY_GRACE);
 }

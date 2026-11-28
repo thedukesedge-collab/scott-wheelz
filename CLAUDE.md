@@ -208,6 +208,13 @@ Do not begin changing safety-critical firmware behavior as part of this naming a
   (merge -s ours, rf144). Remote `upstream` = lukash/refloat with
   `tagOpt --no-tags`. NEVER push upstream tags (v1.2.3, v1.3.x...) here: they
   would trigger release workflows. See RELEASING.md "Working with upstream".
+- Refloat Glow 1.3 line (since 2026-11-28): branch `rfg-1.3`, base upstream
+  Refloat **v1.3.1** (lukash/refloat), version `1.3.1-rfN`, files
+  `refloatglow13(-dev).vescpkg`, dev release `dev-build-1.3`, rider tags
+  `v1.3.x-rfN` (never "latest"). Riding code = pure upstream 1.3.1 (verify
+  with `git diff v1.3.1 -- src/<file>`). Same SLCM firmware and link rules as
+  the 1.2.3 line. The 1.2.3 line on `main` stays maintained. FloPilot app
+  doesn't speak 1.3's realtime format yet.
 - Third-party code and its review status: THIRD_PARTY_NOTICES.md.
 - Changelog: FORK_NOTES.md (one entry per release, `v1.2.3-rfN`); version in
   `version`. Releases: RELEASING.md (tagged releases only after review).

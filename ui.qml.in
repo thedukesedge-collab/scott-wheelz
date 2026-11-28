@@ -172,8 +172,16 @@ Item {
                 commands.sendGetRtData();
             }
 
-            if (moveSlider.value != 0) {
-                commands.sendRcMove(moveSlider.value);
+            // Refloat Glow 1.3: the Move slider uses Refloat 1.3's remote
+            // command (speed-controlled move; upstream removed RC Move). Only
+            // while the board is not running, so it can never act as tilt
+            // input while riding; one final 0 after it springs back.
+            if (moveSlider.value != 0 && !mainItem.boardRunning) {
+                commands.sendRemote(moveSlider.value);
+                moveSlider.sentNonZero = true;
+            } else if (moveSlider.sentNonZero) {
+                commands.sendRemote(0);
+                moveSlider.sentNonZero = false;
             }
 
             // Refloat Glow: free-spin limiter, resent every second (the board
@@ -456,7 +464,7 @@ Item {
         // newer LED features are only for controller-driven LEDs
         readonly property bool slcmPresets: slcmDetect.present && !rfStatusAvail && !rgbAvail
         // Refloat's riding status bar: battery level, the duty bar above
-        // leds.status.duty_threshold (Refloat uses at least 15%; 100% = never),
+        // leds.status.motor_utilization_threshold (Refloat uses at least 15%; 100% = never),
         // footpad sensors (leds.status.show_sensors_while_running)
         property real rfDutyTh: 0.5
         property bool rfSensors: true
@@ -835,8 +843,8 @@ Item {
                 c.updateParamInt("leds.status.idle_timeout", rfTimeout);
                 dirty = true;
             }
-            if (rfLoaded && Math.abs(c.getParamDouble("leds.status.duty_threshold") - rfDutyTh) > 0.001) {
-                c.updateParamDouble("leds.status.duty_threshold", rfDutyTh);
+            if (rfLoaded && Math.abs(c.getParamDouble("leds.status.motor_utilization_threshold") - rfDutyTh) > 0.001) {
+                c.updateParamDouble("leds.status.motor_utilization_threshold", rfDutyTh);
                 dirty = true;
             }
             if (rfLoaded && c.getParamBool("is_beeper_enabled") !== ctrlBeep) {
@@ -893,7 +901,7 @@ Item {
             rfColor2 = c.getParamEnum("leds.status_idle.color2");
             rfSpeed = c.getParamDouble("leds.status_idle.speed");
             rfTimeout = c.getParamInt("leds.status.idle_timeout");  // the package reads these itself
-            rfDutyTh = c.getParamDouble("leds.status.duty_threshold");
+            rfDutyTh = c.getParamDouble("leds.status.motor_utilization_threshold");
             rfSensors = c.getParamBool("leds.status.show_sensors_while_running");
             ctrlBeep = c.getParamBool("is_beeper_enabled");
             fatalPersist = c.getParamBool("persistent_fatal_error");
@@ -1322,15 +1330,17 @@ Item {
 
     // Refloat Glow: CHECK FOR UPDATES (UPDATES tab). Asks GitHub for
     // the latest RIDER release (tagged, bench-tested; dev builds are never
-    // offered), compares its package version with this one and its SLCM
+    // offered) of this line (Refloat Glow 1.3: tags v1.3.x-rfN, published
+    // with --latest=false so the 1.2.3 line's "latest" stays its own), compares its package version with this one and its SLCM
     // version with the light module's, downloads SLCM.hex on request,
     // checks it (parseHex + the version must match what the release says)
     // and hands it to the normal LCM flash flow (CHECK LCM, confirm, FLASH).
     QtObject {
         id: updater
         readonly property string repo: "thedukesedge-collab/scott-wheelz"
-        readonly property string latestApi: "https://api.github.com/repos/" + repo + "/releases/latest"
-        readonly property string releasesPage: "https://github.com/" + repo + "/releases/latest"
+        readonly property string latestApi: "https://api.github.com/repos/" + repo + "/releases?per_page=40"
+        readonly property string releasesPage: "https://github.com/" + repo + "/releases"
+        readonly property var lineTag: /^v1\.3\.\d+-rf\d+$/  // Refloat Glow 1.3 rider releases
 
         property int phase: 0  // 0 not checked, 1 checking, 2 checked, 3 failed
         property int dlState: 0  // 0 -, 1 downloading, 2 downloaded, 3 failed
@@ -1431,11 +1441,24 @@ Item {
                         : "GitHub answered " + status + ". Try again later.");
                     return;
                 }
-                var j;
-                try { j = JSON.parse(text); } catch (e) { j = null; }
-                if (!j || !j.tag_name) {
+                var list;
+                try { list = JSON.parse(text); } catch (e) { list = null; }
+                if (!Array.isArray(list)) {
                     phase = 3;
                     message = "GitHub's answer couldn't be read. Try again later.";
+                    return;
+                }
+                // newest rider release of the 1.3 line (no drafts / pre-releases)
+                var j = null;
+                for (var k = 0; k < list.length; k++) {
+                    var c = list[k];
+                    if (!c || c.draft || c.prerelease || !lineTag.test(c.tag_name || "")) continue;
+                    var pc = parsePkg(c.tag_name), pj = j ? parsePkg(j.tag_name) : null;
+                    if (!pj || (cmpBase(pc.base, pj.base) || (pc.rf - pj.rf)) > 0) j = c;
+                }
+                if (!j) {
+                    phase = 3;
+                    message = "No Refloat Glow 1.3 rider release has been published yet.";
                     return;
                 }
                 var r = {tag: j.tag_name, version: j.tag_name.replace(/^v/, ""), name: j.name || j.tag_name,
@@ -1443,7 +1466,7 @@ Item {
                 var assets = j.assets || [];
                 for (var i = 0; i < assets.length; i++) {
                     var n = assets[i].name || "";
-                    if (n === "refloatglow.vescpkg" || (n === "refloatrm.vescpkg" && !r.pkgUrl)) r.pkgUrl = assets[i].browser_download_url;  // rf179: new name, old one as fallback
+                    if (n === "refloatglow13.vescpkg") r.pkgUrl = assets[i].browser_download_url;  // the 1.3 line's package
                     else if (n === "SLCM.hex") r.hexUrl = assets[i].browser_download_url;
                     else {
                         // CI adds "slcm-r<N>-<hash>.txt": the SLCM version, readable without a download
@@ -1821,6 +1844,18 @@ Item {
         }
     }
 
+    // 2Hz timer to poll for data record status if capability is available
+    // (Refloat 1.3: the status moved out of the realtime data)
+    Timer {
+        running: state.capDataRecord
+        repeat: true
+        interval: 500
+        triggeredOnStart: true
+        onTriggered: {
+            commands.sendDataRecordStatus();
+        }
+    }
+
     QtObject {
         id: board
 
@@ -1882,6 +1917,8 @@ Item {
         target: mcConfig
 
         property int batteryCells: mcConfig.getParamInt("si_battery_cells")
+        property int motorPoles: mcConfig.getParamInt("si_motor_poles")
+        property real fluxLinkage: mcConfig.getParamDouble("foc_motor_flux_linkage")
         property real tempMotorStart: mcConfig.getParamDouble("l_temp_motor_start")
         property real tempFetStart: mcConfig.getParamDouble("l_temp_fet_start")
         property real currentMin: mcConfig.getParamDouble("l_current_min")
@@ -1890,7 +1927,9 @@ Item {
         property real inCurrentMax: mcConfig.getParamDouble("l_in_current_max")
 
         function onParamChangedDouble(src, name, newParam) {
-            if (name === "l_temp_motor_start") {
+            if (name === "foc_motor_flux_linkage") {
+                fluxLinkage = newParam;
+            } else if (name === "l_temp_motor_start") {
                 tempMotorStart = newParam;
             } else if (name === "l_temp_fet_start") {
                 tempFetStart = newParam;
@@ -1908,6 +1947,8 @@ Item {
         function onParamChangedInt(src, name, newParam) {
             if (name === "si_battery_cells") {
                 batteryCells = newParam;
+            } else if (name === "si_motor_poles") {
+                motorPoles = newParam;
             }
         }
     }
@@ -2095,6 +2136,10 @@ Item {
             return pkgConfig.getParamEnumNames(name);
         }
 
+        function getParamDecimals(name) {
+            return pkgConfig.getParamDecimalsDouble(name);
+        }
+
         function paramIsTune(name) {
             var tuneBlacklist = [
                 "tiltback_return_speed",
@@ -2249,15 +2294,15 @@ Item {
         target: vescCommands
 
         readonly property int c_INFO: 0
-        readonly property int c_RC_MOVE: 7
         readonly property int c_HANDTEST: 13
+        readonly property int c_REMOTE: 15
         readonly property int c_LIGHTS_CONTROL: 20
         readonly property int c_FLYWHEEL: 22
-        readonly property int c_REALTIME_DATA: 31
-        readonly property int c_REALTIME_DATA_IDS: 32
+        readonly property int c_REALTIME_DATA_INTERNAL: 31
+        readonly property int c_REALTIME_DATA_INTERNAL_IDS: 32
         readonly property int c_ALERTS_LIST: 35
         readonly property int c_ALERTS_CONTROL: 36
-        readonly property int c_DATA_RECORD_REQUEST: 41
+        readonly property int c_DATA_RECORD: 41
         readonly property int c_DATA_RECORD_HEADER: 42
         readonly property int c_DATA_RECORD_DATA: 43
         readonly property int c_SW_HORN: 120  // Refloat Glow
@@ -2326,11 +2371,11 @@ Item {
         }
 
         function sendGetRtData() {
-            vescCommands.sendCustomAppData(createData(2, c_REALTIME_DATA).buffer);
+            vescCommands.sendCustomAppData(createData(2, c_REALTIME_DATA_INTERNAL).buffer);
         }
 
         function sendGetRtDataIds() {
-            vescCommands.sendCustomAppData(createData(2, c_REALTIME_DATA_IDS).buffer);
+            vescCommands.sendCustomAppData(createData(2, c_REALTIME_DATA_INTERNAL_IDS).buffer);
         }
 
         function sendLightsControl(on, headlightsOn) {
@@ -2376,15 +2421,9 @@ Item {
             vescCommands.sendCustomAppData(data.buffer);
         }
 
-        function sendRcMove(value) {
-            var data = createData(6, c_RC_MOVE);
-
-            var current = Math.abs(Math.round(value * 70)) + 10;
-
-            data.setUint8(2, value > 0 ? 1 : 0); // direction
-            data.setUint8(3, current); // current
-            data.setUint8(4, 1); // time
-            data.setUint8(5, current + 1); // sum = time + current
+        function sendRemote(value) {
+            var data = createData(3, c_REMOTE);
+            data.setUint8(2, value * 127);
 
             vescCommands.sendCustomAppData(data.buffer);
         }
@@ -2420,14 +2459,16 @@ Item {
             vescCommands.sendCustomAppData(data.buffer);
         }
 
+        readonly property int dr_STATUS: 0
         readonly property int dr_RECORD: 1
         readonly property int dr_AUTOSTART: 2
         readonly property int dr_AUTOSTOP: 3
+        readonly property int dr_DECIMATION: 4
 
         // @param key One of the above dr_ properties
         // @param value Value to set, true or false
         function sendDataRecordControl(key, value) {
-            var data = createData(5, c_DATA_RECORD_REQUEST);
+            var data = createData(5, c_DATA_RECORD);
             data.setUint8(2, 1); // control
             data.setUint8(3, key);
             data.setUint8(4, value);
@@ -2435,13 +2476,21 @@ Item {
             vescCommands.sendCustomAppData(data.buffer);
         }
 
+        function sendDataRecordStatus() {
+            var data = createData(4, c_DATA_RECORD);
+            data.setUint8(2, 1); // control
+            data.setUint8(3, dr_STATUS);
+
+            vescCommands.sendCustomAppData(data.buffer);
+        }
+
         function sendDataRecordRequest(header, offset) {
             if (header) {
-                var data = createData(4, c_DATA_RECORD_REQUEST);
+                var data = createData(4, c_DATA_RECORD);
                 data.setUint8(2, 2); // send
                 data.setUint8(3, 1); // header
             } else {
-                var data = createData(8, c_DATA_RECORD_REQUEST);
+                var data = createData(8, c_DATA_RECORD);
                 data.setUint8(2, 2); // send
                 data.setUint8(3, 2); // data
                 data.setUint32(4, offset);
@@ -2503,7 +2552,7 @@ Item {
                 lights.headlightsOn = values & 0b10;
             } else if (msgtype === c_ALERTS_LIST) {
                 alerts.receiveAlertsList(dv, ind);
-            } else if (msgtype === c_REALTIME_DATA) {
+            } else if (msgtype === c_REALTIME_DATA_INTERNAL) {
                 if (state.commsState !== state.comms_Initialized) {
                     // rt data came because another client app requested them,
                     // ignore until info is received
@@ -2517,33 +2566,29 @@ Item {
 
                 var extraFlags = dv.getUint8(ind++);
                 state.extraRecording = extraFlags & 0x1;
-                state.extraRecAutostart = extraFlags & 0x2;
-                state.extraRecAutostop = extraFlags & 0x4;
-                state.fatalError = extraFlags & 0x8;
 
                 var time = dv.getUint32(ind); ind += 4;
                 state.setTimeReference(time);
 
-                var modeAndState = dv.getUint8(ind++);
-                state.pkgMode = modeAndState >> 4;
-                var pkgState = modeAndState & 0xF;
-                state.pkgState = pkgState;
+                var stateFlags = dv.getUint32(ind); ind += 4;
+                state.pkgMode = (stateFlags >> 28) & 0b11;
+                state.pkgState = (stateFlags >> 24) & 0b11;
 
-                var sensorAndFlags = dv.getUint8(ind++);
-                var fpState = sensorAndFlags >> 6;
+                var fpState = (stateFlags >> 22) & 0b11;
                 state.fpState = fpState;
-                var wheelslip = sensorAndFlags & 0b00000001;
+                var flags = (stateFlags >> 16) & 0b111111;
+                var wheelslip = flags & 0b000001;
                 state.wheelslip = wheelslip;
-                state.darkride = sensorAndFlags & 0b00000010;
-                state.freespinLimiting = !!(sensorAndFlags & 0b00000100);
-                state.charging = sensorAndFlags & 0b00100000;
+                state.darkride = flags & 0b000010;
+                state.freespinLimiting = false;  // Refloat Glow: limiter removed (rf75)
+                state.charging = flags & 0b100000;
+                state.fatalError = flags & 0b010000;
 
-                var setpointAndStop = dv.getUint8(ind++);
-                var sat = setpointAndStop >> 4;
+                var sat = (stateFlags >> 12) & 0xF;
                 state.setpointAdjustmentType = sat;
-                state.stopCondition = setpointAndStop & 0xF;
+                state.stopCondition = (stateFlags >> 8) & 0xF;
 
-                state.beepReason = dv.getUint8(ind++);
+                state.beepReason = stateFlags & 0xFF;
 
                 var rtDataIdleIts = state.rtDataIdleItems;
                 var rtDataAllIts = state.rtDataAllItems;
@@ -2572,9 +2617,9 @@ Item {
                 //  - at least one footpad sensor pressed (a rider is on it)
                 //  - the motor is under real load (>= 4 A either way); a
                 //    tire spinning in the air hits high duty on almost no current
-                var pkSpeed = Math.abs(state.rtData["motor.speed"]);
-                var pkDuty = Math.abs(state.rtData["motor.duty_cycle"]);
-                var pkAmps = Math.abs(state.rtData["motor.current"]);
+                var pkSpeed = Math.abs(state.rtData["speed"]);
+                var pkDuty = Math.abs(state.rtData["duty_cycle"]);
+                var pkAmps = Math.abs(state.rtData["current"]);
                 var pkOk = state.pkgState === state.s_Running && !state.wheelslip && !state.darkride
                         && state.fpState !== state.fs_None
                         && (pkAmps !== pkAmps || pkAmps >= 4);  // NaN = not reported, don't block
@@ -2589,7 +2634,7 @@ Item {
                 }
                 // rf182: WATCHDOG data age, MAX AIR jump detector
                 watchdog.lastRt = pkNow;
-                airTime.feed(pkNow, state.pkgState === state.s_Running, state.fpState !== state.fs_None, !!state.wheelslip, state.rtData["motor.current"]);
+                airTime.feed(pkNow, state.pkgState === state.s_Running, state.fpState !== state.fs_None, !!state.wheelslip, state.rtData["current"]);
 
                 if (hasCharging) {
                     chargingInfo.current = getFloat16(dv, ind); ind += 2;
@@ -2603,7 +2648,7 @@ Item {
                 var running = +(state.pkgState === state.s_Running);
                 rtPlotData.addSample([time, running, wheelslip, sat, fpState].concat(newRt));
                 rtPlotData.makeReady();
-            } else if (msgtype === c_REALTIME_DATA_IDS) {
+            } else if (msgtype === c_REALTIME_DATA_INTERNAL_IDS) {
                 if (state.commsState !== state.comms_RTDataIDs) {
                     return;
                 }
@@ -2612,6 +2657,14 @@ Item {
                 state.rtDataAllItems = state.rtDataIdleItems.concat(state.rtDataRuntimeItems);
 
                 state.commsState = state.comms_Initialized;
+            } else if (msgtype === c_DATA_RECORD) {
+                var enabled = dv.getUint8(ind++);
+                var flags = dv.getUint8(ind++);
+                state.extraRecording = flags & 0x1;
+                state.extraRecAutostart = flags & 0x2;
+                state.extraRecAutostop = flags & 0x4;
+                state.extraRecDecimation = dv.getUint8(ind++);
+                state.extraRecDuration = dv.getUint16(ind) / 100; ind += 2;
             } else if (msgtype === c_DATA_RECORD_HEADER) {
                 recordedPlotData.receiveHeader(dv, ind);
             } else if (msgtype === c_DATA_RECORD_DATA) {
@@ -2824,9 +2877,12 @@ Item {
 
     component UIHint : Item {
         id: hint
-        // Workaround: Dynamically added SwipeView items are all visible at x=0
+        // Workaround: Dynamically added SwipeView items may be visible at x=0
         // until SwipeView preloads them. Only show when properly positioned.
         visible: SwipeView.view ? (SwipeView.isCurrentItem || SwipeView.isPreviousItem || SwipeView.isNextItem) : false
+        // Workaround 2: SwipeView may fail to position items added during
+        // Component.onCompleted. Use a binding to set x as a fallback.
+        x: SwipeView.view ? SwipeView.index * SwipeView.view.width : 0
 
         property var target
         property real targetX
@@ -2835,12 +2891,17 @@ Item {
         property real targetHeight
 
         property Settings settings
-        property string settingName
+        property string hintId
         property bool shown
 
         function updateTarget() {
             if (target !== null) {
-                var p = mapFromItem(target, 0, 0);
+                // Map relative to the SwipeView rather than this item, so that
+                // the result doesn't depend on our x offset within the content
+                // area. Falls back to mapping relative to ourselves when the
+                // SwipeView isn't available yet (x is 0 then, so equivalent).
+                var ref = SwipeView.view || hint;
+                var p = ref.mapFromItem(target, 0, 0);
                 targetX = p.x;
                 targetY = p.y;
             }
@@ -2875,11 +2936,11 @@ Item {
         }
 
         Component.onCompleted: {
-            shown = settings[settingName];
+            shown = settings[hintId];
         }
 
         onShownChanged: {
-            settings[settingName] = shown;
+            settings[hintId] = shown;
         }
 
         MouseArea {
@@ -2896,23 +2957,53 @@ Item {
         wrapMode: Text.WordWrap
     }
 
-    component UIHintFrame : Rectangle {
+    component UIHintFrame : Item {
         anchors.fill: parent
-        anchors.margins: -5
-        color: "transparent"
-        border.color: Utility.getAppHexColor("lightAccent")
-        border.width: 1
-        radius: 8
-        opacity: 0.7
+        anchors.margins: -3
+
+        Rectangle {
+            id: uiHintRect
+            anchors.fill: parent
+            color: "transparent"
+            border.color: Utility.getAppHexColor("lightAccent")
+            border.width: 2
+            radius: 8
+            opacity: 0.7
+        }
+
+        Glow {
+            anchors.fill: uiHintRect
+            radius: 4
+            samples: radius * 8 + 1
+            opacity: 0.4
+            color: Utility.getAppHexColor("lightAccent")
+            source: uiHintRect
+            spread: 0.9
+        }
     }
 
-    component UIHintUnderline : Rectangle {
+    component UIHintUnderline : Item {
         anchors.left: parent.left
         anchors.top: parent.top
-        width: unit * 0.8
-        height: 3
-        color: Utility.getAppHexColor("lightAccent")
-        opacity: 0.7
+        width: toolButtonSize
+        height: 2
+
+        Rectangle {
+            id: uiHintUnderline
+            anchors.fill: parent
+            color: Utility.getAppHexColor("lightAccent")
+            opacity: 0.7
+        }
+
+        Glow {
+            anchors.fill: uiHintUnderline
+            radius: 8
+            samples: radius * 8 + 1
+            opacity: 0.4
+            color: Utility.getAppHexColor("lightAccent")
+            source: uiHintUnderline
+            spread: 0.8
+        }
     }
 
     // Workaround for `state` getting resolved to all kinds of different things in different contexts
@@ -2948,8 +3039,6 @@ Item {
         UIHint {
             target: rtPlot
 
-            property int stage: settingName === "plotCursor" ? 0 : settingName === "drGeneral" ? 1 : settingName === "drStartStop" ? 2 : 3
-
             Plot {
                 id: subject
                 x: parent.targetX
@@ -2966,37 +3055,67 @@ Item {
                 }
 
                 Component.onCompleted: {
-                    pd.init(["motor.current"], 1);
+                    // Need to show the plot if any of the hints use it to get
+                    // it initialized, otherwise the layout randomly breaks
+                    if (hintId !== "statusText") {
+                        bottomStackTabs.currentIndex = 3;  // Refloat Glow: DATA tab in the SUW
+                        bottomSheet.open();
+                    }
+
+                    pd.init(["current"], 1);
                     subject.init(1);
                     pd.addSample([0, 0,0,0,0, 10], 0);
                     pd.addSample([2,0,0,0,0, 22], 1);
                     pd.addSample([4,0,0,0,0, 15], 2);
                     pd.addSample([9,0,0,0,0, 30], 3);
                     pd.makeReady();
-                    if (stage === 0) {
+                    if (hintId === "plotCursor") {
                         subject.spawnCursor(4);
+                    } else if (hintId === "plotScaling") {
+                        subject.showMenu();
+                        subject.selectSeries("current");
+                        scalingPanelHintFrame.createObject(subject.getMenuFrame());
                     }
                 }
 
-                UIHintFrame {}
+                onVisibleChanged: {
+                    if (visible && hintId !== "statusText") {
+                        bottomStackTabs.currentIndex = 3;  // Refloat Glow: DATA tab in the SUW
+                    }
+                    if (hintId === "plotScaling") {
+                        subject.showMenu();
+                        subject.selectSeries("current");
+                    }
+                }
 
-                UIHintUnderline {
-                    anchors.topMargin: unit
-                    anchors.leftMargin: unit
-                    width: unit * 1.7
-                    visible: stage === 1
+                UIHintFrame {
+                    visible: hintId !== "plotScaling"
+                }
+
+                Component {
+                    id: scalingPanelHintFrame
+                    UIHintFrame {
+                        anchors.margins: -1
+                    }
                 }
 
                 UIHintUnderline {
-                    anchors.topMargin: unit
-                    anchors.leftMargin: 1.9 * unit
-                    visible: stage === 2
+                    anchors.topMargin: toolButtonSize * 1.2
+                    anchors.leftMargin: toolButtonSize * 1.2
+                    width: toolButtonSize * 2.1
+                    visible: hintId === "drGeneral"
                 }
 
                 UIHintUnderline {
-                    anchors.topMargin: unit
-                    anchors.leftMargin: unit
-                    visible: stage === 3
+                    anchors.topMargin: toolButtonSize * 1.2
+                    anchors.leftMargin: toolButtonSize * 2.3
+                    visible: hintId === "drStartStop"
+                }
+
+                UIHintUnderline {
+                    anchors.topMargin: toolButtonSize * 1.2
+                    anchors.leftMargin: toolButtonSize * 1.2
+                    visible: hintId === "drDownload"
                 }
             }
 
@@ -3004,28 +3123,35 @@ Item {
                 anchors.horizontalCenter: subject.horizontalCenter
                 anchors.bottom: subject.top
                 text: "View a plot of realtime data (log) from the package on the Data tab.\n\nLong press anywhere in the plot area to spawn a cursor.\n\nYou can dismiss the cursor by a swipe up gesture on it."
-                visible: stage === 0
+                visible: hintId === "plotCursor"
             }
 
             UIHintText {
                 anchors.horizontalCenter: subject.horizontalCenter
                 anchors.bottom: subject.top
-                text: "Congratulations, you have the Data Record firmware installed. You are now part of the secret Data Recording society.\n\nYour board has the ability to store a short detailed data \"log\" by itself, you don't need to be connected.\n\nIt's controlled by these two buttons."
-                visible: stage === 1
+                text: "Use the plot series (hamburger) menu to toggle series visibility.\n\nLong press on a series to open the scaling panel.\n\nUse the \"A\" checkbox to toggle automatic scaling.\n\nThe slider can then be used to zoom in on the data."
+                visible: hintId === "plotScaling"
             }
 
             UIHintText {
                 anchors.horizontalCenter: subject.horizontalCenter
                 anchors.bottom: subject.top
-                text: "This button indicates whether the board is recording. You can use it to start and stop the recording manually.\n\nThe board automatically starts recording when engaged and stops recording on disengage. You can disable the autostart and autostop functionality by long-pressing the button.\n\nIf you nosedive, check the recording before engaging again!"
-                visible: stage == 2
+                text: "You have the Data Record firmware installed.\n\nYour board has the ability to store a short detailed data \"log\" by itself, you don't need to be connected.\n\nIt's controlled by these two buttons."
+                visible: hintId === "drGeneral"
+            }
+
+            UIHintText {
+                anchors.horizontalCenter: subject.horizontalCenter
+                anchors.bottom: subject.top
+                text: "This button indicates whether the board is recording. You can use it to start and stop the recording manually.\n\nThe board automatically starts recording when engaged and stops recording on disengage. Control this and the recording duration by long-pressing the button.\n\nIf you nosedive, check the recording before engaging again!"
+                visible: hintId === "drStartStop"
             }
 
             UIHintText {
                 anchors.horizontalCenter: subject.horizontalCenter
                 anchors.bottom: subject.top
                 text: "You can download the stored data using this button. It automatically stops recording. Do not start it while you're downloading, or you'll corrupt your data."
-                visible: stage == 3
+                visible: hintId === "drDownload"
             }
         }
     }
@@ -3039,6 +3165,7 @@ Item {
 
             property bool statusText
             property bool plotCursor
+            property bool plotScaling
 
             property bool drGeneral
             property bool drStartStop
@@ -3048,6 +3175,7 @@ Item {
         readonly property var hints: new Map([
             ["statusText", statusTextComp],
             ["plotCursor", plotComp],
+            ["plotScaling", plotComp],
         ])
 
         readonly property var dataRecordHints: new Map([
@@ -3059,11 +3187,7 @@ Item {
         function fill(container) {
             for (let [key, value] of hints) {
                 if (!uiHintsSettings[key]) {
-                    if (key == "plotCursor") {
-                        bottomStackTabs.currentIndex = 3;
-                        bottomSheet.open();
-                    }
-                    value.createObject(container, {settings: uiHintsSettings, settingName: key});
+                    value.createObject(container, {settings: uiHintsSettings, hintId: key});
                 }
             }
         }
@@ -3072,9 +3196,7 @@ Item {
             if (state.capDataRecord) {
                 for (let [key, value] of dataRecordHints) {
                     if (!uiHintsSettings[key]) {
-                        bottomStackTabs.currentIndex = 3;
-                        bottomSheet.open();
-                        value.createObject(container, {settings: uiHintsSettings, settingName: key});
+                        value.createObject(container, {settings: uiHintsSettings, hintId: key});
                     }
                 }
             }
@@ -3130,22 +3252,102 @@ Item {
             return tunes;
         }
 
+        function replaceProperty(tune, oldName, newName) {
+            if (tune.settings.hasOwnProperty(oldName)) {
+                tune.settings[newName] = tune.settings[oldName];
+                delete tune.settings[oldName];
+            }
+        }
+
+        function updatePackageDataInTune(tune) {
+            tune.package = {"name": packageName, "version": packageVersion};
+        }
+
         // Major package versions require a migration, minor don't.
         // Migration functions should return: [tuneObject, [newMajor, newMinor]]
         property var migrations: {
             "1.1": function(tune) {
                 var [fwMajor, fwMinor] = board.getFwVersion();
-                if (fwMajor > 6 || (fwMajor == 6 && fwMinor >= 5) && motorConfig.batteryCells > 0) {
+                if ((fwMajor > 6 || (fwMajor == 6 && fwMinor >= 5)) && motorConfig.batteryCells > 0) {
                     if (tune.settings["tiltback_hv"] > 10) {
-                        tune.settings["tiltback_hv"] /= motorConfig.batteryCells;
+                        tune.settings["tiltback_hv"] = roundParam("tiltback_hv", tune.settings["tiltback_hv"] / motorConfig.batteryCells);
                     }
                     if (tune.settings["tiltback_lv"] > 10) {
-                        tune.settings["tiltback_lv"] /= motorConfig.batteryCells;
+                        tune.settings["tiltback_lv"] = roundParam("tiltback_lv", tune.settings["tiltback_lv"] / motorConfig.batteryCells);
                     }
                 }
 
                 return [tune, [1, 2]];
             },
+            "1.2": function(tune) {
+                replaceProperty(tune, "leds.status.duty_threshold", "leds.status.motor_utilization_threshold");
+
+                return [tune, [1, 3]];
+            },
+        }
+
+        // In 1.3, current-based options became torque-based, interpreted as
+        // currents on a reference motor (30 poles, 27mWb flux linkage). To
+        // retain the behavior of older tunes, these options are rescaled by
+        // the ratio of the motor torque constant to the reference one.
+        readonly property var torqueConversionMultiply: [
+            "kp", "kp2", "ki", "ki_limit",
+            "booster_current", "brkbooster_current",
+            "torquetilt_start_current",
+            "atr_amps_accel_ratio", "atr_amps_decel_ratio",
+        ]
+        readonly property var torqueConversionDivide: [
+            "torquetilt_strength", "torquetilt_strength_regen",
+        ]
+
+        // Returns 0 for FW < 6.06, where the package doesn't have access to
+        // Flux Linkage and Motor Poles and no compensation occurs, so we
+        // shouldn't convert either.
+        function torqueConstantRatio() {
+            var [fwMajor, fwMinor] = board.getFwVersion();
+            if (fwMajor < 6 || (fwMajor === 6 && fwMinor < 6)) {
+                return 0;
+            }
+            if (motorConfig.fluxLinkage <= 0.001 || motorConfig.motorPoles <= 0) {
+                return 0;
+            }
+            return motorConfig.motorPoles * motorConfig.fluxLinkage / (30 * 0.027);
+        }
+
+        function roundParam(name, value) {
+            return Number(value.toFixed(packageConfig.getParamDecimals(name)));
+        }
+
+        // Returns the conversion as [{name, oldValue, newValue}]
+        function torqueConversionDiff(tune, ratio) {
+            var diff = [];
+            for (let name of torqueConversionMultiply) {
+                if (tune.settings.hasOwnProperty(name)) {
+                    diff.push({
+                        "name": name,
+                        "oldValue": tune.settings[name],
+                        "newValue": roundParam(name, tune.settings[name] * ratio)
+                    });
+                }
+            }
+            for (let name of torqueConversionDivide) {
+                if (tune.settings.hasOwnProperty(name)) {
+                    diff.push({
+                        "name": name,
+                        "oldValue": tune.settings[name],
+                        "newValue": roundParam(name, tune.settings[name] / ratio)
+                    });
+                }
+            }
+            return diff;
+        }
+
+        function applyTorqueConversion(tune, diff) {
+            for (let row of diff) {
+                tune.settings[row.name] = row.newValue;
+            }
+            updatePackageDataInTune(tune);
+            tune.date = new Date();
         }
 
         function onUpdate() {
@@ -3162,6 +3364,12 @@ Item {
             }
 
             var res = Object.assign({}, tune);
+            // underscore-prefixed members are transient and aren't stored
+            for (let key in res) {
+                if (key.startsWith("_")) {
+                    delete res[key];
+                }
+            }
             res.settings = [];
             for (let [name, value] of Object.entries(tune.settings)) {
                 res.settings.push({
@@ -3195,15 +3403,12 @@ Item {
                 "version": formatVersion,
                 "name": name,
                 "date": new Date(),
-                "package": {
-                    "name": packageName,
-                    "version": packageVersion
-                },
                 "board": {
                     "id": board.getId(),
                 },
                 "settings": settings
             };
+            updatePackageDataInTune(tune);
 
             var boardName = board.getName();
             if (boardName) {
@@ -3229,6 +3434,7 @@ Item {
             if (settings) {
                 tune.settings = settings;
                 tune.date = new Date();
+                updatePackageDataInTune(tune);
             }
             tune.version = formatVersion;
 
@@ -3248,6 +3454,7 @@ Item {
                 var versionKey = [major, minor].join(".");
                 if (migrations.hasOwnProperty(versionKey)) {
                     [tune, [major, minor]] = migrations[versionKey](tune);
+                    tune._migrated = true;
                 } else {
                     minor++;
                 }
@@ -3348,6 +3555,12 @@ Item {
 
         function saveTune(slot, tune) {
             var id = tuneId(slot);
+
+            // settings migrated on load are recorded under the current package on save
+            if (tune._migrated) {
+                updatePackageDataInTune(tune);
+            }
+
             tuneStorage.setValue(id, JSON.stringify(convertToOldFormat(tune)));
 
             tunes[slot] = tune;
@@ -3460,7 +3673,7 @@ Item {
     // for components (inside one, "state" is the item's own state property)
     readonly property bool boardRunning: state.pkgState === state.s_Running
     // rf108: the TILT sliders only work while the board is engaged and moving (> ~2 mph)
-    readonly property bool tiltUsable: boardRunning && Math.abs(state.rtData["motor.speed"] || 0) > 0.9
+    readonly property bool tiltUsable: boardRunning && Math.abs(state.rtData["speed"] || 0) > 0.9
     // remote tilt input must be UART: set once while the board is idle (READY),
     // never mid-ride (only writes the config if it isn't already)
     Connections {
@@ -3488,6 +3701,8 @@ Item {
         property bool extraRecording: false
         property bool extraRecAutostart: false
         property bool extraRecAutostop: false
+        property int extraRecDecimation: 1
+        property real extraRecDuration: 0
 
         property int ticksPerSecond
 
@@ -3737,22 +3952,28 @@ Item {
         }
 
         readonly property int alert_fwFault: 1
+        readonly property int alert_imuTimeout: 2
 
         readonly property var alertData: new Map([
             [0, {
                 "name": "None",
-                "severity": "WARNING",
+                "severity": "INFO",
             }],
             [alert_fwFault, {
                 "name": "Fault",
                 "severity": "FATAL",
             }],
+            [alert_imuTimeout, {
+                "name": "IMU Timeout",
+                "severity": "ERROR",
+            }],
         ])
 
         readonly property var severityColors: new Map([
             ["FATAL", Utility.getAppHexColor("red")],
-            ["ERROR", Utility.getAppHexColor("orange")],
-            ["WARNING", Utility.getAppHexColor("lightText")],
+            ["ERROR", Utility.getAppHexColor("red")],
+            ["WARNING", Utility.getAppHexColor("orange")],
+            ["INFO", Utility.getAppHexColor("lightText")],
         ])
 
         property Timer alertsListPollTimer: Timer {
@@ -3780,19 +4001,26 @@ Item {
         }
 
         function updateActiveAlerts() {
-            if (activeAlertsMask & alert_fwFault) {
-                activeAlertHighlight = alert_fwFault;
-                activeAlertCount = 1;
-                isFatalActive = true;
-                activeAlerts = [
-                    alert_fwFault,
-                ];
-            } else {
-                activeAlertHighlight = 0;
-                activeAlertCount = 0;
-                isFatalActive = false;
-                activeAlerts = [];
-            }
+            var active = [];
+            var highlight = 0;
+            var fatal = false;
+            alertData.forEach(function(data, id) {
+                if (id === 0 || !(activeAlertsMask & (1 << (id - 1)))) {
+                    return;
+                }
+                active.push(id);
+                // highlight the first active alert, but prefer a fatal one
+                if (!highlight || (data.severity === "FATAL" && !fatal)) {
+                    highlight = id;
+                }
+                if (data.severity === "FATAL") {
+                    fatal = true;
+                }
+            });
+            activeAlertHighlight = highlight;
+            activeAlertCount = active.length;
+            isFatalActive = fatal;
+            activeAlerts = active;
         }
 
         function receiveAlertsList(dv, ind) {
@@ -3917,36 +4145,41 @@ Item {
     // "#788554",
     // "#734828"
     property var plotSeriesMetaData: [
-        ["motor.erpm", {"name": "ERPM", "color": "#469138", "visible": true}],
-        ["motor.duty_cycle", {"name": "Duty Cycle", "color": "#e3ac34", "visible": true}],
-        ["motor.current", {"name": "Motor Current", "color": "#e33421", "visible": true}],
-        ["motor.dir_current", {"name": "Directional Current", "color": "#cc686b", "visible": false}],
-        ["motor.filt_current", {"name": "Filtered Current", "color": "#734828", "visible": false}],
+        ["erpm", {"name": "ERPM", "color": "#469138", "visible": true}],
+        ["duty_cycle", {"name": "Duty Cycle", "color": "#e3ac34", "visible": true}],
+        ["current", {"name": "Motor Current", "color": "#e33421", "visible": true, "scalingGroup": "current"}],
+        ["dir_current", {"name": "Directional Current", "color": "#cc686b", "visible": false, "scalingGroup": "current"}],
+        ["filt_current", {"name": "Filtered Current", "color": "#734828", "visible": false, "scalingGroup": "current"}],
 
-        ["imu.pitch", {"name": "Pitch", "color": "#b1b277", "visible": true}],
-        ["imu.balance_pitch", {"name": "Balance Pitch", "color": "#53b3bf", "visible": true}],
+        ["pitch", {"name": "Pitch", "color": "#b1b277", "visible": true, "scalingGroup": "pitch"}],
+        ["balance_pitch", {"name": "Balance Pitch", "color": "#53b3bf", "visible": true, "scalingGroup": "pitch"}],
 
-        ["torque_tilt.setpoint", {"name": "Torque Tilt Setpoint", "color": "#df4a98", "visible": true}],
-        ["atr.setpoint", {"name": "ATR Setpoint", "color": "#7640d6", "visible": true}],
-        ["brake_tilt.setpoint", {"name": "Brake Tilt Setpoint", "color": "#b29ad7", "visible": false}],
-        ["turn_tilt.setpoint", {"name": "Turn Tilt Setpoint", "color": "#e095af", "visible": false}],
-        ["remote.setpoint", {"name": "Remote Setpoint", "color": "#803a4d", "visible": false}],
-        ["setpoint", {"name": "Setpoint", "color": "#e57e20", "visible": true}],
+        ["torque_tilt.setpoint", {"name": "Torque Tilt Setpoint", "color": "#df4a98", "visible": true, "scalingGroup": "pitch"}],
+        ["atr.setpoint", {"name": "ATR Setpoint", "color": "#7640d6", "visible": true, "scalingGroup": "pitch"}],
+        ["brake_tilt.setpoint", {"name": "Brake Tilt Setpoint", "color": "#b29ad7", "visible": false, "scalingGroup": "pitch"}],
+        ["turn_tilt.setpoint", {"name": "Turn Tilt Setpoint", "color": "#e095af", "visible": false, "scalingGroup": "pitch"}],
+        ["remote.setpoint", {"name": "Remote Setpoint", "color": "#803a4d", "visible": false, "scalingGroup": "pitch"}],
+        ["setpoint", {"name": "Setpoint", "color": "#e57e20", "visible": true, "scalingGroup": "pitch"}],
 
-        ["motor.speed", {"name": "Speed", "color": "#3f9469", "visible": false}],
-        ["motor.batt_voltage", {"name": "Battery Voltage", "color": "#6e6ee0", "visible": false}],
-        ["motor.batt_current", {"name": "Battery Current", "color": "#cf44cd", "visible": false}],
-        ["motor.mosfet_temp", {"name": "Controller Temp", "color": "#ddae68", "visible": false}],
-        ["motor.motor_temp", {"name": "Motor Temp", "color": "#88bb93", "visible": false}],
-        ["imu.roll", {"name": "Roll", "color": "#c68f7e", "visible": false}],
-        ["imu.yaw", {"name": "Yaw", "color": "#5e88d8", "visible": false}],
-        ["footpad.adc1", {"name": "ADC1 Voltage", "color": "#69aad7", "visible": false}],
-        ["footpad.adc2", {"name": "ADC2 Voltage", "color": "#4a8772", "visible": false}],
-        ["balance_current", {"name": "Balance Current", "color": "#36738b", "visible": false}],
-        ["booster.current", {"name": "Booster Current", "color": "#8f2f26", "visible": false}],
+        ["speed", {"name": "Speed", "color": "#3f9469", "visible": false}],
+        ["batt_voltage", {"name": "Battery Voltage", "color": "#6e6ee0", "visible": false}],
+        ["batt_current", {"name": "Battery Current", "color": "#cf44cd", "visible": false}],
+        ["mosfet_temp", {"name": "Controller Temp", "color": "#ddae68", "visible": false}],
+        ["motor_temp", {"name": "Motor Temp", "color": "#88bb93", "visible": false}],
+        ["roll", {"name": "Roll", "color": "#c68f7e", "visible": false}],
+        ["yaw", {"name": "Yaw", "color": "#5e88d8", "visible": false}],  // Refloat Glow
+        ["adc_left", {"name": "Left ADC Voltage", "color": "#69aad7", "visible": false}],
+        ["adc_right", {"name": "Right ADC Voltage", "color": "#4a8772", "visible": false}],
+        ["balance_current", {"name": "Balance Current", "color": "#36738b", "visible": false, "scalingGroup": "current"}],
+        ["booster.torque", {"name": "Booster Torque", "color": "#8f2f26", "visible": false}],
         ["atr.accel_diff", {"name": "ATR Accel Diff", "color": "#4f5984", "visible": false}],
         ["atr.speed_boost", {"name": "ATR Speed Boost", "color": "#34633c", "visible": false}],
+        ["atr.transition_boost", {"name": "ATR Transition Boost", "color": "#827029", "visible": false}],
         ["remote.input", {"name": "Remote Throttle", "color": "#525023", "visible": false}],
+
+        ["control.dt", {"name": "Control Loop dt", "color": "#e95314", "visible": false}],
+        ["control.freq", {"name": "Control Loop Frequency", "color": "#69c180", "visible": false}],
+        ["control.latency", {"name": "Control Loop Latency", "color": "#ce77d2", "visible": false}],
 
         ["state.running", {"name": "Running", "color": "#3f6620", "visible": false}],
         ["state.wheelslip", {"name": "Wheelslip", "color": "#893075", "visible": false}],
@@ -3964,10 +4197,6 @@ Item {
         "#4bc6af",
         "#a15622",
         "#254f3a",
-        "#827029",
-        "#e95314",
-        "#69c180",
-        "#ce77d2",
         "#859b3b",
         "#dd4044",
         "#b58527",
@@ -5150,11 +5379,12 @@ Item {
         }
     }
 
+    property real toolButtonSize: unit  // Refloat Glow: as before (upstream 1.3: 36)
     component FloatingToolButton : RoundButton {
         id: button
-        anchors.margins: 4
-        width: unit
-        height: unit
+        anchors.margins: toolButtonSize / 10
+        width: size
+        height: size
         padding: 0
         leftInset: 0
         rightInset: 0
@@ -5163,7 +5393,8 @@ Item {
 
         property Path iconPath
         property Path fillIconPath
-        property real iconSize: width * 0.7
+        property real size: toolButtonSize
+        property real iconSize: size * 0.7
         property color strokeColor: Utility.getAppHexColor("normalText")
         property color fillColor: Utility.getAppHexColor("normalText")
         property color bgColor: Utility.getAppHexColor("darkBackground")
@@ -5295,6 +5526,12 @@ Item {
             if (autonomous) {
                 value = !value;
             }
+        }
+    }
+
+    component CloseToolButton : FloatingToolButton {
+        iconPath: Path {
+            PathSvg {path: "M 15 15 L 35 35 M 15 35 L 35 15"}
         }
     }
 
@@ -5747,9 +5984,24 @@ Item {
         // arrive, to ensure time is always increasing
         property real timeOffset: 0
 
-        property var mins: []
-        property var maxs: []
         property var scales: []
+
+        // { key: { min: value, max: value } } - key is scalingGroup name or series index
+        // Updated as samples arrive
+        property var minMaxes: ({})
+
+        // Custom scaling: { key: bound } - absence means auto scaling
+        property var customScaling: ({})
+
+        // Minimum range threshold to avoid numerical instability with very small scales
+        property real minScaleRange: 0.001
+
+        // Threshold which auto-scale is clamped to and below which values don't affect top/bottom plot ratio
+        property real smallValueThreshold: 1
+
+        function getMinMaxKey(seriesMd, index) {
+            return seriesMd.scalingGroup ?? index;
+        }
 
         property real timeStart
         property real timeEnd
@@ -5789,9 +6041,8 @@ Item {
         function initSeries(ids, allVisible) {
             var smplSize = ids.length + extraFlags.length;
             sampleSize = smplSize;
-            mins = Array(smplSize).fill(0);
-            maxs = Array(smplSize).fill(0);
             scales = Array(smplSize).fill(1);
+            minMaxes = {};
 
             if (arraysEqual(ids, seriesIds)) {
                 initialized = true;
@@ -5823,6 +6074,7 @@ Item {
                 if (visible) {
                     seriesMd.visible = visible;
                 }
+                seriesMd.id = id;
                 seriesMd.dataOrder = i;
                 srs.push(seriesMd);
                 srsSorted.push(seriesMd);
@@ -5852,7 +6104,14 @@ Item {
             // also don't push if the timestamp is the same as that of the last
             // record, this can happen if two clients are connected to the same
             // VESC (they both poll for data and the messages get sent twice)
-            if ((offset !== undefined && offset !== data.length) || lastTime === sampleTime) {
+            if (offset !== undefined) {
+                // recorded data download path: rely solely on the offset for ordering/dedup.
+                // (timestamps may not be unique at high IMU rates)
+                if (offset !== data.length) {
+                    return;
+                }
+            } else if (lastTime === sampleTime) {
+                // realtime plot path (no offset): drop duplicate-timestamp points
                 return;
             }
 
@@ -5873,13 +6132,35 @@ Item {
 
             data.push(sample);
 
+            var mm = minMaxes;
+            var mmChanged = false;
             for (var i = 0; i < sampleSize; i++) {
-                if (sample[i + 1] > maxs[i]) {
-                    maxs[i] = sample[i + 1];
+                var val = sample[i + 1];
+                // optimization: NaN check
+                if (val !== val) {
+                    continue;
                 }
-                if (sample[i + 1] < mins[i]) {
-                    mins[i] = sample[i + 1];
+
+                var add = (key) => {
+                    var m = mm[key];
+                    if (!m) {
+                        mm[key] = { min: val, max: val };
+                        mmChanged = true;
+                    } else {
+                        if (val < m.min) { m.min = val; mmChanged = true; }
+                        if (val > m.max) { m.max = val; mmChanged = true; }
+                    }
                 }
+
+                var ser = series[i];
+                if (ser.scalingGroup) {
+                    add(ser.scalingGroup);
+                }
+
+                add(i);
+            }
+            if (mmChanged) {
+                minMaxes = mm;
             }
 
             sampleNr = data.length;
@@ -5896,58 +6177,132 @@ Item {
                 return;
             }
 
+            var srs = series;
+            var cs = customScaling;
+            var mm = minMaxes;
+            var minRange = minScaleRange;
+            var smallValThr = smallValueThreshold;
+
+            var hasRatioContrib = false;
             var lowestRatio = 1;
             var highestRatio = 0;
-            var lMins = mins;
-            var lMaxs = maxs;
-            var srs = series;
+            var smallLowestRatio = 1;
+            var smallHighestRatio = 0;
+            // Group min/max from visible series only, so hiding the largest
+            // series in a group rescales the remaining ones
+            var groupMm = {};
+
             for (var i = 0; i < sampleSize; i++) {
                 if (!srs[i].visible) {
                     continue;
                 }
 
-                if (lMaxs[i] > 1 || lMins[i] < -1) {
-                    var ratio = clamp(lMaxs[i] / (lMaxs[i] - lMins[i]), 0, 1);
-                    lowestRatio = Math.min(lowestRatio, ratio);
-                    highestRatio = Math.max(highestRatio, ratio);
+                var m = mm[i];
+                if (m) {
+                    var group = srs[i].scalingGroup;
+                    if (group) {
+                        var gm = groupMm[group];
+                        if (!gm) {
+                            groupMm[group] = { min: m.min, max: m.max };
+                        } else {
+                            gm.min = Math.min(gm.min, m.min);
+                            gm.max = Math.max(gm.max, m.max);
+                        }
+                    }
+
+                    var eMax = m.max;
+                    var eMin = m.min;
+
+                    // Custom-scaled dual-sided: clamp effective range by bound
+                    // so the ratio gradually moves toward 0.5 as user zooms in
+                    var key = getMinMaxKey(srs[i], i);
+                    var bound = cs[key];
+                    if (bound !== undefined && m.max > 0 && m.min < 0) {
+                        eMax = Math.min(eMax, bound);
+                        eMin = Math.max(eMin, -bound);
+                    }
+
+                    if (m.max >= smallValThr || m.min <= -smallValThr) {
+                        // Large values: always contribute to main ratio
+                        hasRatioContrib = true;
+                        var ratio = clamp(eMax / (eMax - eMin), 0, 1);
+                        lowestRatio = Math.min(lowestRatio, ratio);
+                        highestRatio = Math.max(highestRatio, ratio);
+                    } else if (bound !== undefined && eMax > 0 && eMin < 0) {
+                        // Custom-scaled small dual-sided: bound-based ratio to
+                        // main (gradual transition when large series present),
+                        // raw data ratio to fallback (matches auto-scale, used
+                        // when no large series). Don't set hasRatioContrib so
+                        // the fallback takes priority when alone.
+                        var ratio = clamp(bound / (bound - eMin), 0, 1);
+                        lowestRatio = Math.min(lowestRatio, ratio);
+                        highestRatio = Math.max(highestRatio, ratio);
+                        var dataRatio = clamp(m.max / (m.max - m.min), 0, 1);
+                        smallLowestRatio = Math.min(smallLowestRatio, dataRatio);
+                        smallHighestRatio = Math.max(smallHighestRatio, dataRatio);
+                    } else if (eMax > 0 || eMin < 0) {
+                        // Small series: fallback only, used when no large series
+                        var ratio = clamp(eMax / (eMax - eMin), 0, 1);
+                        smallLowestRatio = Math.min(smallLowestRatio, ratio);
+                        smallHighestRatio = Math.max(smallHighestRatio, ratio);
+                    }
                 }
+            }
+
+            // Fall back to small series ratios when no large series contributed
+            if (!hasRatioContrib && smallLowestRatio <= smallHighestRatio) {
+                lowestRatio = smallLowestRatio;
+                highestRatio = smallHighestRatio;
+                hasRatioContrib = true;
             }
 
             var newRatio;
-            if (lowestRatio < 0.5) {
-                if (highestRatio > 0.5) {
-                    newRatio = 0.5;
-                } else {
-                    newRatio = highestRatio;
-                }
+            if (!hasRatioContrib) {
+                newRatio = 0.5;
+            } else if (lowestRatio <= 0.5) {
+                newRatio = Math.min(highestRatio, 0.5);
             } else {
                 newRatio = lowestRatio;
             }
-
             positiveRatio = clamp(newRatio, 0.15, 0.85);
 
-            var setScale = function(i, s) {
-                if (s != scales[i]) {
-                    scalesUpdate();
+            var scalesChanged = false;
+
+            for (var i = 0; i < sampleSize; i++) {
+                if (!srs[i].visible) {
+                    continue;
                 }
-                scales[i] = s;
+
+                var key = getMinMaxKey(srs[i], i);
+                var m = (srs[i].scalingGroup ? groupMm[srs[i].scalingGroup] : mm[i]) ?? { min: 0, max: 0 };
+                var scale;
+                var bound = cs[key] !== undefined ? Math.max(cs[key], minRange) : null;
+
+                if (bound !== null) {
+                    scale = (m.max > -m.min ? positiveRatio : (1 - positiveRatio)) / bound;
+                } else {
+                    var minRatio = (1 - positiveRatio) / Math.max(-m.min, smallValThr);
+                    var maxRatio = positiveRatio / Math.max(m.max, smallValThr);
+
+                    if (m.max > 0 && m.min < 0) {
+                        var posScale = Math.min(maxRatio, (1 - positiveRatio) / -m.min);
+                        var negScale = Math.min(minRatio, positiveRatio / m.max);
+                        scale = Math.max(posScale, negScale);
+                    } else if (m.min < 0) {
+                        scale = minRatio;
+                    } else {
+                        scale = maxRatio;
+                    }
+                }
+
+                if (scale !== scales[i]) {
+                    scales[i] = scale;
+                    scalesChanged = true;
+                }
             }
 
-            var newScale;
-            for (var i = 0; i < sampleSize; i++) {
-                var minRatio = (1 - positiveRatio) / lMins[i];
-                var maxRatio = positiveRatio / lMaxs[i];
-                if (lMaxs[i] > 0) {
-                    if (lMins[i] < 0) {
-                        newScale = Math.min(maxRatio, -minRatio);
-                    } else {
-                        newScale = isFinite(maxRatio) ? maxRatio : 1;
-                    }
-                } else {
-                    newScale = isFinite(minRatio) ? -minRatio : 1;
-                }
-                var rns = Math.min(newScale, srs[i].maxScale ?? 1);
-                setScale(i, rns);
+            if (scalesChanged) {
+                scalesUpdate();
             }
 
             timeStart = data[0][0];
@@ -6062,6 +6417,108 @@ Item {
         }
     }
 
+    // A slider that changes position when tapped (Android slider requires a move)
+    component TapSlider : Item {
+        id: tapSlider
+        property int orientation: Qt.Horizontal
+        property real from: 0
+        property real to: 1
+        property real value: 0
+        property real stepSize: 0
+        property bool sliderEnabled: true
+
+        signal moved()
+
+        onValueChanged: if (slider.value !== value) slider.value = value
+
+        Slider {
+            id: slider
+            anchors.fill: parent
+            orientation: tapSlider.orientation
+            from: tapSlider.from
+            to: tapSlider.to
+            stepSize: tapSlider.stepSize
+            enabled: tapSlider.sliderEnabled
+            onMoved: tapSlider.moved()
+            onValueChanged: if (tapSlider.value !== value) tapSlider.value = value
+            onToChanged: if (value !== tapSlider.value) value = tapSlider.value
+        }
+
+        MouseArea {
+            anchors.fill: parent
+            preventStealing: true
+
+            function valueFromPos(mouseX, mouseY) {
+                var handleSize = slider.handle ? (tapSlider.orientation === Qt.Vertical ? slider.handle.height : slider.handle.width) : 0;
+                var padding = handleSize / 2;
+                var trackSize = (tapSlider.orientation === Qt.Vertical ? height : width) - 2 * padding;
+                var pos = tapSlider.orientation === Qt.Vertical
+                    ? (height - padding - mouseY) / trackSize
+                    : (mouseX - padding) / trackSize;
+                pos = clamp(pos, 0, 1);
+                var val = tapSlider.from + pos * (tapSlider.to - tapSlider.from);
+                if (tapSlider.stepSize > 0)
+                    val = Math.round(val / tapSlider.stepSize) * tapSlider.stepSize;
+                return clamp(val, tapSlider.from, tapSlider.to);
+            }
+
+            function applyValue(mouseX, mouseY) {
+                tapSlider.value = valueFromPos(mouseX, mouseY);
+                tapSlider.moved();
+            }
+
+            onPressed: (mouse) => {
+                applyValue(mouse.x, mouse.y);
+            }
+
+            onPositionChanged: (mouse) => {
+                applyValue(mouse.x, mouse.y);
+            }
+        }
+    }
+
+    component MenuCheckBox : CheckBox {
+        id: cb
+        property string markerText
+        property real size
+
+        width: size
+        height: size
+
+        indicator: Rectangle {
+            implicitHeight: cb.height * 0.9
+            implicitWidth: implicitHeight
+            y: cb.height / 2 - height / 2
+            radius: 2
+            color: "transparent"
+            border.color: cb.enabled ? cb.checked ? getDarkThemeColor("lightText") : getDarkThemeColor("normalText") : getDarkThemeColor("disabledText")
+
+            Rectangle {
+                height: parent.height * 0.5
+                width: height
+                x: parent.width / 2 - width / 2
+                y: parent.height / 2 - height / 2
+                radius: 1
+                color: parent.border.color
+                visible: cb.checked && !cb.markerText
+            }
+
+            Text {
+                height: parent.height
+                width: height
+                x: parent.width / 2 - width / 2
+                y: parent.height / 2 - height / 2
+                text: cb.markerText
+                color: parent.border.color
+                font.bold: true
+                fontSizeMode: Text.Fit
+                horizontalAlignment: TextInput.AlignHCenter
+                verticalAlignment: TextInput.AlignVCenter
+                visible: cb.checked && cb.markerText
+            }
+        }
+    }
+
     component Plot : Rectangle {
         id: plot
         color: neon ? swTheme.background : "#0b0b0b"
@@ -6078,7 +6535,7 @@ Item {
         property bool followEnd: false
         property real startWindow: 10
 
-        property real toolbarOffset: 0
+        property int toolbarOffset: 0
 
         property bool showRecordDownload: false
         property int maxWindowMinutes
@@ -6103,23 +6560,48 @@ Item {
             plotCanvas.fadeCursor();
         }
 
+        function showMenu() {
+            menu.visible = true;
+        }
+
+        function hideMenu() {
+            menu.visible = false;
+            menu.deselectSeries();
+        }
+
+        function selectSeries(seriesId) {
+            for (var i = 0; i < plotData.series.length; i++) {
+                var s = plotData.series[i];
+                if (s.id === seriesId) {
+                    menu.selectedSeries = s;
+                    menu.selectedIndex = s.dataOrder;
+                    return;
+                }
+            }
+        }
+
+        function getMenuFrame() {
+            return menu;
+        }
+
         onVisibleChanged: {
             if (!visible) {
-                menu.visible = false;
+                hideMenu();
             }
         }
 
         Row {
+            id: toolbar
             anchors.left: parent.left
             anchors.top: parent.top
-            anchors.leftMargin: toolbarOffset * unit + 0.1 * unit
-            anchors.topMargin: 0.1 * unit
-            spacing: 0.1 * unit
+            anchors.leftMargin: toolbarOffset * (menuButton.size + spacing) + spacing
+            anchors.topMargin: spacing
+            spacing: toolButtonSize / 10
+            height: menuButton.size + 2 * spacing
             z: parent.z + 5
 
             FloatingToolButton {
-                width: 0.8 * unit
-                height: 0.8 * unit
+                id: menuButton
                 visible: plotData.initialized
 
                 iconPath: Path {
@@ -6127,13 +6609,15 @@ Item {
                 }
 
                 onClicked: {
-                    menu.visible = !menu.visible;
+                    if (menu.visible) {
+                        hideMenu();
+                    } else {
+                        showMenu();
+                    }
                 }
             }
 
             FloatingToolButton {
-                width: 0.8 * unit
-                height: 0.8 * unit
                 visible: plot.showRecordDownload
 
                 iconPath: Path {
@@ -6146,8 +6630,6 @@ Item {
             }
 
             ToggleFloatingToolButton {
-                width: 0.8 * unit
-                height: 0.8 * unit
                 visible: plot.showRecordDownload
 
                 autonomous: false
@@ -6175,6 +6657,14 @@ Item {
                 Menu {
                     id: recMenu
 
+                    property real recordDuration
+
+                    onVisibleChanged: {
+                        if (visible) {
+                            recordDuration = mainItem.state.extraRecDuration;
+                        }
+                    }
+
                     CheckBox {
                         text: "Autostart"
                         checkable: true
@@ -6192,13 +6682,39 @@ Item {
                             commands.sendDataRecordControl(commands.dr_AUTOSTOP, checked);
                         }
                     }
+
+                    ColumnLayout {
+                    NText {
+                        Layout.fillWidth: true
+                        horizontalAlignment: TextInput.AlignHCenter
+                        text: "Decimation"
+                    }
+
+                    LText {
+                        Layout.fillWidth: true
+                        Layout.topMargin: 2
+                        Layout.bottomMargin: -5
+                        horizontalAlignment: TextInput.AlignHCenter
+                        text: Math.round(decimationSlider.value) + " (" + (recMenu.recordDuration * decimationSlider.value).toFixed(1) + "s)"
+                    }
+
+                    Slider {
+                        id: decimationSlider
+                        from: 1
+                        to: recMenu.recordDuration > 0 ? Math.floor(120 / recMenu.recordDuration) : 100
+                        value: mainItem.state.extraRecDecimation
+                        stepSize: 1
+                        snapMode: Slider.SnapAlways
+
+                        onMoved: {
+                            commands.sendDataRecordControl(commands.dr_DECIMATION, value);
+                        }
+                    }
+                }
                 }
             }
 
 //            FloatingToolButton {
-//                width: 0.8 * unit
-//                height: 0.8 * unit
-//
 //                iconPath: Path {
 //                    PathAngleArc {centerX: 25; centerY: 25; radiusX: 12; radiusY: 12; startAngle: 45; sweepAngle: 270;}
 //                }
@@ -6217,15 +6733,31 @@ Item {
             anchors.topMargin: topMargin
             anchors.leftMargin: sideMargin
             height: menuScrollView.height
-            width: menuScrollView.width
+            width: menuScrollView.width + (selectedSeries ? scalingPanel.width + 4 : 0)
             visible: false
 
-            property real topMargin: unit
-            property real sideMargin: 0.2 * unit
+            color: plot.themeColor("darkBackground");
+
+            property real topMargin: toolbar.height
+            property real sideMargin: toolbar.spacing
             property real hPadding: 8
             property real vPadding: 4
 
-            color: plot.themeColor("darkBackground");
+            property var selectedSeries: null
+            property int selectedIndex: -1
+
+            function deselectSeries() {
+                selectedSeries = null;
+                selectedIndex = -1;
+            }
+
+            MouseArea {
+                anchors.fill: parent
+                z: -1
+                preventStealing: true
+                onClicked: function(mouse) { mouse.accepted = true; }
+                onPressed: function(mouse) { mouse.accepted = true; }
+            }
 
             ScrollView {
                 id: menuScrollView
@@ -6251,12 +6783,35 @@ Item {
                             width: menuRow.width
                             height: label.height + 2 * menu.vPadding
 
+                            Rectangle {
+                                anchors.left: parent.left
+                                anchors.top: parent.top
+                                anchors.bottom: parent.bottom
+                                width: menuColumn.width
+                                color: {
+                                    var sel = menu.selectedSeries;
+                                    if (!sel) {
+                                        return "transparent";
+                                    }
+
+                                    var match = sel.scalingGroup ? sel.scalingGroup === modelData.scalingGroup : sel.dataOrder === modelData.dataOrder;
+                                    return match ? plot.themeColor("normalBackground") : "transparent";
+                                }
+                            }
+
                             MouseArea {
                                 anchors.top: parent.top
                                 anchors.left: parent.left
                                 width: menuColumn.width
                                 height: parent.height
-                                onClicked: itemCheckBox.toggle()
+                                onClicked: {
+                                    itemCheckBox.toggle();
+                                    menu.deselectSeries();
+                                }
+                                onPressAndHold: {
+                                    menu.selectedSeries = modelData;
+                                    menu.selectedIndex = modelData.dataOrder;
+                                }
                             }
 
                             Row {
@@ -6266,36 +6821,15 @@ Item {
                                 anchors.leftMargin: menu.hPadding
                                 spacing: 4
 
-                                CheckBox {
+                                MenuCheckBox {
                                     id: itemCheckBox
-                                    height: label.height
-                                    width: height
-
+                                    size: label.height
                                     checked: modelData.visible
 
                                     onCheckedChanged: {
                                         plot.plotData.seriesSorted[index].visible = checked;
                                         plot.plotData.calculateRanges();
                                         plotCanvas.requestPaint();
-                                    }
-
-                                    indicator: Rectangle {
-                                        implicitHeight: parent.height * 0.9
-                                        implicitWidth: implicitHeight
-                                        y: parent.height / 2 - height / 2
-                                        radius: 2
-                                        color: "transparent"
-                                        border.color: parent.checked ? plot.themeColor("lightText") : plot.themeColor("normalText")
-
-                                        Rectangle {
-                                            height: parent.height * 0.5
-                                            width: height
-                                            x: parent.width / 2 - width / 2
-                                            y: parent.height / 2 - height / 2
-                                            radius: 1
-                                            color: parent.border.color
-                                            visible: parent.parent.checked
-                                        }
                                     }
                                 }
 
@@ -6306,6 +6840,100 @@ Item {
                                     color: modelData.color
                                 }
                             }
+                        }
+                    }
+                }
+            }
+
+            // Scaling panel - appears to the right of menu when long-pressing a series
+            Rectangle {
+                id: scalingPanel
+                visible: menu.selectedSeries !== null
+                anchors.left: menuScrollView.right
+                anchors.top: parent.top
+                anchors.bottom: parent.bottom
+                width: 50
+                color: plot.themeColor("darkBackground")
+
+                property var seriesKey: menu.selectedSeries ? plot.plotData.getMinMaxKey(menu.selectedSeries, menu.selectedIndex) : null
+                property var customBound: seriesKey !== null ? plot.plotData.customScaling[seriesKey] : undefined
+                property bool isAuto: customBound === undefined
+                property bool hasData: seriesKey !== null && plot.plotData.minMaxes[seriesKey] !== undefined
+                property real maxBound: {
+                    if (!hasData) return 0;
+                    var mm = plot.plotData.minMaxes[seriesKey];
+                    return Math.max(Math.abs(mm.max), Math.abs(mm.min), plot.plotData.smallValueThreshold);
+                }
+
+                Column {
+                    id: scalingColumn
+                    anchors.fill: parent
+                    anchors.topMargin: 8
+                    anchors.bottomMargin: 8
+                    spacing: 6
+
+                    Text {
+                        id: boundLabel
+                        width: parent.width
+                        horizontalAlignment: Text.AlignHCenter
+                        color: !autoCheckBox.checked ? plot.themeColor("lightText") : plot.themeColor("disabledText")
+                        fontSizeMode: Text.HorizontalFit
+                        minimumPointSize: 8
+                        font.pointSize: 16
+                        text: scaleSlider.realValue.toFixed(scaleSlider.realValue < 10 ? scaleSlider.realValue < 1 ? 3 : 2 : 1)
+                    }
+
+                    TapSlider {
+                        id: scaleSlider
+                        property real realValue: Math.exp(value)
+                        orientation: Qt.Vertical
+                        width: parent.width
+                        height: scalingColumn.height - boundLabel.height - autoCheckBox.height - 2 * scalingColumn.spacing
+                        from: Math.log(plot.plotData.minScaleRange)
+                        to: Math.log(Math.ceil(scalingPanel.maxBound / plot.plotData.minScaleRange) * plot.plotData.minScaleRange)
+                        sliderEnabled: !autoCheckBox.checked
+
+                        Connections {
+                            target: scalingPanel
+                            function onSeriesKeyChanged() { scaleSlider.resetValue(); }
+                            function onIsAutoChanged() { scaleSlider.resetValue(); }
+                            function onMaxBoundChanged() { if (scalingPanel.isAuto) scaleSlider.resetValue(); }
+                        }
+
+                        function resetValue() {
+                            var bound = scalingPanel.customBound;
+                            if (bound !== undefined) {
+                                value = Math.log(bound);
+                            } else {
+                                value = to;
+                            }
+                        }
+
+                        onMoved: {
+                            var cs = plot.plotData.customScaling;
+                            cs[scalingPanel.seriesKey] = realValue;
+                            plot.plotData.customScaling = cs;
+                            plot.plotData.calculateRanges();
+                        }
+                    }
+
+                    MenuCheckBox {
+                        id: autoCheckBox
+                        size: 20
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        checked: scalingPanel.isAuto
+                        enabled: scalingPanel.hasData || !checked
+                        markerText: "A"
+
+                        onClicked: {
+                            var cs = plot.plotData.customScaling;
+                            if (checked) {
+                                delete cs[scalingPanel.seriesKey];
+                            } else {
+                                cs[scalingPanel.seriesKey] = scaleSlider.realValue;
+                            }
+                            plot.plotData.customScaling = cs;
+                            plot.plotData.calculateRanges();
                         }
                     }
                 }
@@ -6378,7 +7006,7 @@ Item {
                 }
 
                 onPressed: {
-                    menu.visible = false;
+                    hideMenu();
 
                     initialX = x(mouse);
                     initialY = mouse.y;
@@ -6458,7 +7086,7 @@ Item {
                 property real window
 
                 property int padding: 8
-                property int toolbarHeight: unit
+                property int toolbarHeight: toolbar.height
                 property int bottomHeight: 20
 
                 property real length: width
@@ -7058,6 +7686,10 @@ Item {
                     var xLen = xLength;
                     var dotsEnbld = plot.dotsEnabled;
 
+                    // bounds for clipping with a small epsilon to avoid precision issues
+                    var yBoundsTop = -yMax - 0.001;
+                    var yBoundsBottom = -yMin + 0.001;
+
                     // calculate start and end indices according to window
                     var start = 0;
                     var end = data.length;
@@ -7185,8 +7817,13 @@ Item {
                                         maxy -= offset;
                                     }
 
-                                    ctx.moveTo(lastX, miny);
-                                    ctx.lineTo(lastX, maxy);
+                                    // only draw if range intersects with visible bounds, then clamp
+                                    if (miny >= yBoundsTop && maxy <= yBoundsBottom) {
+                                        var clampedMiny = Math.min(yBoundsBottom, miny);
+                                        var clampedMaxy = Math.max(yBoundsTop, maxy);
+                                        ctx.moveTo(lastX, clampedMiny);
+                                        ctx.lineTo(lastX, clampedMaxy);
+                                    }
 
                                     var tmp = min;
                                     min = max;
@@ -7205,11 +7842,32 @@ Item {
                                 max = y < max ? y : max;
                             }
 
+                            // check if points are within vertical bounds
+                            var yInBounds = y >= yBoundsTop && y <= yBoundsBottom;
+                            var lastYInBounds = lastY >= yBoundsTop && lastY <= yBoundsBottom;
+
                             if (!minMaxMode) {
-                                if (dotsEnbld && origX - lastX > halfASecondPixels) {
+                                var shouldGap = dotsEnbld && origX - lastX > halfASecondPixels;
+
+                                // check if line segment intersects visible area
+                                if ((yInBounds || lastYInBounds) || (lastY < yBoundsTop) !== (y < yBoundsTop)) {
+                                    var drawY = yInBounds ? y : (y < yBoundsTop ? yBoundsTop : yBoundsBottom);
+                                    var drawX = yInBounds ? x : lastX + (drawY - lastY) / (y - lastY) * (x - lastX);
+
+                                    if (!lastYInBounds && !shouldGap) {
+                                        var startY = lastY < yBoundsTop ? yBoundsTop : yBoundsBottom;
+                                        var startX = lastX + (startY - lastY) / (y - lastY) * (x - lastX);
+                                        ctx.moveTo(startX, startY);
+                                    }
+
+                                    if (shouldGap) {
+                                        ctx.moveTo(drawX, drawY);
+                                    } else {
+                                        ctx.lineTo(drawX, drawY);
+                                    }
+                                }
+                                if (!yInBounds) {
                                     ctx.moveTo(x, y);
-                                } else {
-                                    ctx.lineTo(x, y);
                                 }
 
                                 min = y;
@@ -7221,10 +7879,10 @@ Item {
                             if (dotsEnbld && i > start && origX >= 0 && (paintDots || x - lastSampleX > dotDistThreshold || origX - lastSampleX > halfASecondPixels)) {
                                 ctx.stroke();
                                 ctx.beginPath();
-                                if (!drawnLastDot && lastX >= 0) {
+                                if (!drawnLastDot && lastX >= 0 && lastYInBounds) {
                                     ctx.arc(lastX, lastY, 2.5, 0, 2 * Math.PI, false);
                                 }
-                                if (origX <= xLen + 0.001) {
+                                if (origX <= xLen + 0.001 && yInBounds) {
                                     ctx.arc(x, y, 2.5, 0, 2 * Math.PI, false);
                                 }
                                 ctx.fill();
@@ -7290,17 +7948,11 @@ Item {
         property bool vertical: parent.height > parent.width
 
         showRecordDownload: parent.state.capDataRecord
-        toolbarOffset: 0.9
+        toolbarOffset: 1
 
-        FloatingToolButton {
+        CloseToolButton {
             anchors.top: parent.top
             anchors.left: parent.left
-            width: 0.8 * unit
-            height: 0.8 * unit
-
-            iconPath: Path {
-                PathSvg {path: "M 15 15 L 35 35 M 15 35 L 35 15"}
-            }
 
             onClicked: {
                 parent.visible = false;
@@ -8727,7 +9379,7 @@ Item {
                 text: "Refloat Glow is an unofficial side project, built for fun, to make a few things simpler, like the LED controls. It's not an official Refloat release.\n\n"
                     + "Everything in Refloat Glow works off your current Refloat settings: tunes, lights, sounds and the rest read and write Refloat's own configuration.\n\n"
                     + "To use its features properly you need a working board that is set up and rides correctly on Refloat, and working LEDs for the light features.\n\n"
-                    + "Based on Refloat 1.2.3. Later Refloat versions are known to ride quite differently, so if you're coming back from a newer version your board will likely feel noticeably different.\n\n"
+                    + "Based on Refloat 1.3.1 (riding code unchanged). Refloat 1.3 rides differently from 1.2.x, so if you're coming from Refloat Glow 1.2.3 or an older Refloat your board will likely feel noticeably different and your tune may need adjusting.\n\n"
                     + "All credit goes to Lukáš Hrázký (lukash), the author of Refloat, and to the original Float package authors (Mitch Lustig, Dado Mista, Nico Aleman). I take zero credit for any of it.\n\n"
                     + "If something doesn't work, check the board and its Refloat settings in VESC Tool first. As always, ride at your own risk."
             }
@@ -9223,8 +9875,9 @@ Item {
     // Refuses unless stopped, the good pad reads normal and is on, and the bad
     // pad reads under 4 V; read back after saving; originals kept for RESTORE;
     // tunes / config restores can't put the footpad settings back meanwhile.
-    // Refloat 1.2.3 footpad logic (src/footpad_sensor.c): pressed = volts >
-    // switch voltage; one pad at 0 V = ignored; BOTH at 0 V = always pressed.
+    // Refloat footpad logic (src/footpad_sensor.c, same in 1.2.3 and 1.3):
+    // pressed = volts > switch voltage; one pad at 0 V = ignored; BOTH at 0 V =
+    // always pressed. 1.3 only adds hardware.swap_footpad_adcs (see volts()).
     QtObject {
         id: watchdog
         readonly property real emergV: 5.0
@@ -9254,14 +9907,16 @@ Item {
             if (v > swSettings.wdEarly) return "early";
             return "ok";
         }
-        function volts(i) { return state.rtData["footpad.adc" + i]; }
+        // Refloat 1.3: realtime data is adc_left / adc_right, swapped when
+        // hardware.swap_footpad_adcs is on; i is the physical ADC (fault_adc<i>)
+        function volts(i) { return state.rtData[(i === 1) !== !!cfg("hardware.swap_footpad_adcs") ? "adc_left" : "adc_right"]; }
         function fresh() { return VescIf.isPortConnected() && Date.now() - lastRt < 2500 && volts(1) === volts(1); }
 
         function tick() {
             var now = Date.now(), i;
             protect();
             if (!fresh()) { status = "nodata"; for (i = 0; i < 2; i++) { pads[i].cand = pads[i].level; pads[i].since = now; } rev++; return; }
-            var spd = Math.abs(state.rtData["motor.speed"]), pitch = Math.abs(state.rtData["imu.pitch"]);
+            var spd = Math.abs(state.rtData["speed"]), pitch = Math.abs(state.rtData["pitch"]);
             var unloaded = state.pkgState !== state.s_Running && !(spd >= 0.8) && pitch >= swSettings.wdTail;
             if (!unloaded) { status = "wait"; for (i = 0; i < 2; i++) { pads[i].cand = pads[i].level; pads[i].since = now; } rev++; testStep(); return; }
             status = "check";
@@ -9360,7 +10015,7 @@ Item {
             if (bad !== 1 && bad !== 2) return {"err": "Pick the faulty pad"};
             if (!packageConfig.checkConfig()) return {"err": "Refloat's settings aren't loaded yet"};
             if (!fresh()) return {"err": "No live footpad readings"};
-            var spd = Math.abs(state.rtData["motor.speed"]);
+            var spd = Math.abs(state.rtData["speed"]);
             if (mainItem.boardRunning || spd >= 0.8) return {"err": "Stop the board first (not balancing, not rolling)"};
             var good = bad === 1 ? 2 : 1, gv = volts(good), bv = volts(bad), gsw = cfg("fault_adc" + good);
             if (!(gsw > 0)) return {"err": "ADC" + good + " is switched off in Refloat (0 V): the board would have no working pad"};
@@ -9485,7 +10140,7 @@ Item {
                     visible: wdAlert.critical
                     label: "DISABLE PACKAGE"; minWidth: 2.4 * unit; litColor: "#ff2b4f"
                     onClicked: {
-                        if (mainItem.boardRunning || Math.abs(state.rtData["motor.speed"]) >= 0.8) { VescIf.emitStatusMessage("The board is balancing or rolling: only when stopped", false); return; }
+                        if (mainItem.boardRunning || Math.abs(state.rtData["speed"]) >= 0.8) { VescIf.emitStatusMessage("The board is balancing or rolling: only when stopped", false); return; }
                         wdAlert.close(); wdDisableConfirm.open();
                     }
                 }
@@ -9646,7 +10301,7 @@ Item {
         }
     }
 
-    // rf167: Settings › RIDE › PUSHBACK - Refloat 1.2.3's own pushback /
+    // rf167: Settings › RIDE › PUSHBACK - Refloat's own pushback /
     // tiltback settings (Refloat Cfg), with Refloat's ranges and steps. Read
     // from the board's config when the window opens, written only while the
     // board is stopped, then read back to confirm. No new behaviour.
@@ -11281,7 +11936,7 @@ Item {
                             color: Qt.hsla(swSettings.ledColor / 360, 1.0, 0.5, 1.0)
                         }
 
-                        // rf195: Refloat's own leds.status.duty_threshold (written when
+                        // rf195: Refloat's own leds.status.motor_utilization_threshold (written when
                         // stopped, like every Refloat setting); the SLCM caps it at 85 %
                         SwStepper {
                             visible: swSettings.slcmAdvanced
@@ -12735,10 +13390,12 @@ Item {
 
         property var tuneSlot
         property var tune: null
+        property real convertRatio: 0
 
         function show(slot) {
             tuneSlot = slot;
             tune = tuneManager.loadTune(slot);
+            convertRatio = tuneManager.torqueConstantRatio();
             editTuneDiff.setModel(packageConfig.diffConfig(tune, true).differs);
             editTuneDiff.reset();
 
@@ -12826,6 +13483,21 @@ Item {
                 isTune: true
             }
 
+            Button {
+                Layout.alignment: Qt.AlignHCenter
+
+                visible: !!editTuneDialog.tune && editTuneDialog.convertRatio > 0
+                text: "Convert from 1.2"
+
+                onClicked: {
+                    convertTuneDialog.show(editTuneDialog.tune, editTuneDialog.convertRatio, function(tune) {
+                        tuneManager.saveTune(editTuneDialog.tuneSlot, tune);
+                        VescIf.emitStatusMessage(tune.name + " converted and saved", true);
+                        editTuneDialog.close();
+                    });
+                }
+            }
+
             CheckBox {
                 id: saveTuneOverwrite
 
@@ -12880,6 +13552,104 @@ Item {
                         MouseArea {
                             anchors.fill: parent
                             onClicked: swTheme.setTuneColor(editTuneDialog.tuneSlot, index)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    BaseDialog {
+        id: convertTuneDialog
+        parent: ApplicationWindow.overlay
+
+        title: "Convert Tune"
+        standardButtons: Dialog.Ok | Dialog.Cancel
+
+        readonly property real valueColumnWidth: 65
+
+        property var tune: null
+        property real ratio: 0
+        // called with the converted tune on confirmation
+        property var acceptAction
+
+        readonly property var conversion: tune && ratio ? tuneManager.torqueConversionDiff(tune, ratio) : []
+
+        function show(tune, ratio, acceptAction) {
+            convertTuneDialog.tune = tune;
+            convertTuneDialog.ratio = ratio;
+            convertTuneDialog.acceptAction = acceptAction;
+            open();
+        }
+
+        Component.onCompleted: {
+            standardButton(Dialog.Ok).text = "Convert";
+        }
+
+        onAccepted: {
+            tuneManager.applyTorqueConversion(tune, conversion);
+            acceptAction(tune);
+        }
+
+        ColumnLayout {
+            width: convertTuneDialog.availableWidth
+            spacing: 10
+
+            NText {
+                Layout.fillWidth: true
+                font.pointSize: 12
+                wrapMode: TextEdit.WordWrap
+                text: "Tune \"%1\" will be converted from version 1.2 or lower to 1.3.\n\nThe conversion uses the motor parameters of the connected board. Make sure this is the board the tune is made for.".arg(convertTuneDialog.tune ? convertTuneDialog.tune.name : "")
+            }
+
+            Column {
+                Layout.fillWidth: true
+
+                Row {
+                    width: parent.width
+
+                    NText {
+                        width: parent.width - 2 * convertTuneDialog.valueColumnWidth - 10
+                        text: "Option"
+                    }
+
+                    NText {
+                        width: convertTuneDialog.valueColumnWidth
+                        horizontalAlignment: Text.AlignRight
+                        text: "Old"
+                    }
+
+                    NText {
+                        width: convertTuneDialog.valueColumnWidth
+                        horizontalAlignment: Text.AlignRight
+                        text: "New"
+                    }
+                }
+
+                Repeater {
+                    model: convertTuneDialog.conversion
+
+                    Row {
+                        width: parent.width
+
+                        NText {
+                            width: parent.width - 2 * convertTuneDialog.valueColumnWidth - 10
+                            wrapMode: Text.WordWrap
+                            text: packageConfig.getDisplayName(modelData.name)
+                            color: Utility.getAppHexColor("lightText")
+                        }
+
+                        NText {
+                            width: convertTuneDialog.valueColumnWidth
+                            horizontalAlignment: Text.AlignRight
+                            text: modelData.oldValue
+                        }
+
+                        NText {
+                            width: convertTuneDialog.valueColumnWidth
+                            horizontalAlignment: Text.AlignRight
+                            text: modelData.newValue
+                            color: Utility.getAppHexColor("lightAccent")
                         }
                     }
                 }
@@ -13532,6 +14302,7 @@ Item {
         property var config
         property bool automatic: false
         property bool isTune: false
+        property real convertRatio: 0
 
         property var name: config ? config.name : "(Unknown)"
         property var date: config && config.date ? Qt.formatDateTime(new Date(config.date)) : ""
@@ -13547,17 +14318,26 @@ Item {
             config = cfg;
             automatic = !!auto;
             isTune = !!tune;
+            convertRatio = tuneManager.torqueConstantRatio();
             applyConfigDiff.reset();
             applyConfigDiff.isTune = isTune;
             if (!applyConfigDiff.isEmpty && !isTune) {
                 standardButton(Dialog.Apply).text = "Restore";
+            }
+            if (automatic) {
+                // Roles are chosen for correct button ordering on Android:
+                // Restore (Apply) | Keep Defaults (Close/Reject) | Skip (Discard/Destructive)
+                standardButton(Dialog.Close).text = "Keep Defaults";
+                standardButton(Dialog.Discard).text = "Skip";
             }
             open();
         }
 
         // workaround: the buttons sometimes wouldn't appear if declared via `standardButtons` only
         footer: DialogButtonBox {
-            standardButtons: applyConfigDiff.isEmpty ? Dialog.Close : Dialog.Apply | Dialog.Close
+            standardButtons: (applyConfigDiff.isEmpty ? 0 : Dialog.Apply)
+                | (applyConfigDialog.automatic ? Dialog.Discard : 0)
+                | Dialog.Close
         }
 
         function set(cfg) {
@@ -13568,6 +14348,19 @@ Item {
             packageConfig.applyConfig(config, isTune);
             close();
             tuneArchiveDialog.close();
+        }
+
+        // "Keep Defaults" — uses RejectRole for middle position on Android
+        onRejected: {
+            if (automatic) {
+                packageConfig.writeConfig();
+            }
+            close();
+        }
+
+        // "Skip" — uses DestructiveRole for right position on Android
+        onDiscarded: {
+            close();
         }
 
         ColumnLayout {
@@ -13626,6 +14419,21 @@ Item {
                 id: applyConfigDiff
                 Layout.fillWidth: true
                 dialog: applyConfigDialog
+            }
+
+            Button {
+                Layout.alignment: Qt.AlignHCenter
+
+                visible: !!applyConfigDialog.config && applyConfigDialog.convertRatio > 0
+                text: "Convert from 1.2"
+
+                onClicked: {
+                    convertTuneDialog.show(applyConfigDialog.config, applyConfigDialog.convertRatio, function(tune) {
+                        // reassign to recompute the diff
+                        applyConfigDialog.set(tune);
+                        VescIf.emitStatusMessage(tune.name + " converted", true);
+                    });
+                }
             }
 
             LText {
@@ -13957,7 +14765,7 @@ Item {
         // non-interactive picture of the real UPDATES section, "credit" = a
         // quiet attribution line); nothing in the tour touches the board
         readonly property var pages: [
-            ["✦", "REFLOAT GLOW", "WELCOME", "Built on Refloat 1.2.3 by Lukáš Hrázký (lukash) and the Refloat community, reimagined with a Neon Future style theme and a bunch of extra features. Swipe through what's new; it takes a minute."],
+            ["✦", "REFLOAT GLOW", "WELCOME", "Built on Refloat 1.3.1 by Lukáš Hrázký (lukash) and the Refloat community, reimagined with a Neon Future style theme and a bunch of extra features. Swipe through what's new; it takes a minute."],
             ["◔", "HOME SCREEN", "MAIN VIEW", "Speed, duty and current on the neon speedo. The side and front views tilt with your board, the battery bar shows your real charge. TILT slider and MAX SPEED / DUTY right there (plus MAX AIR; turn it off in Settings › PREFERENCES)."],
             ["≡", "PULL-UP SHEET", "SWIPE UP", "Drag the sheet up for TUNES, CONTROL, MIXER, DATA, BOARD STYLE and LEDS. Tap anywhere on the main view (except HORN) to put it away."],
             ["♫", "HORN", "HOME + CONTROL", "Hold HORN to beep through the motor, no extra hardware. Sound and volume (10/10 = 4 V) in CONTROL › HORN SETTINGS. It stays well within safe, low motor current."],
@@ -13973,7 +14781,7 @@ Item {
             ["↻", "UPDATES", "LEDS › UPDATES", "NEW: update your light module (LCM) right from Refloat Glow over Bluetooth. No laptop, no cables, just a few taps. New Refloat Glow releases show up here too. (Your LCM needs the SLCM base firmware for Bluetooth updates.)", "updates"],
             ["⛨", "GHOSTING PROTECTION", "SETTINGS › WATCHDOG", "Refloat Glow watches both footpad sensors while your board is parked on its tail. A pad that keeps reading high with nobody on it gets a warning; both pads stuck = ghosting alert. One failed pad? WATCHDOG's emergency setting can switch it off until you replace the sensor."],
             ["★", "CREDIT WHERE IT'S DUE", "THE ORIGINAL", "Refloat Glow builds on Refloat by Lukáš Hrázký (lukash), which itself builds on the Float package by Mitch Lustig, Dado Mista and Nico Aleman. Their work made this project possible. Full credit and appreciation go to the original developers and community.", "credit"],
-            ["⚠", "SAME RIDE", "RIDE WITH CONFIDENCE", "Underneath the new interface, Refloat Glow retains Refloat 1.2.3's core riding behavior, including balance, pushback, footpad handling and alerts. Most additions focus on customization, lighting and sounds. Optional settings such as MAX SPEED can change how your board behaves, so review them carefully."]
+            ["⚠", "SAME RIDE", "RIDE WITH CONFIDENCE", "Underneath the new interface, Refloat Glow retains Refloat 1.3.1's core riding behavior, including balance, pushback, footpad handling and alerts. Most additions focus on customization, lighting and sounds. Optional settings such as MAX SPEED can change how your board behaves, so review them carefully."]
         ]
 
         MouseArea { anchors.fill: parent }  // block the screen behind (spotlight included)
@@ -14429,8 +15237,6 @@ Item {
 //        FloatingToolButton {
 //            anchors.bottom: parent.bottom
 //            anchors.right: parent.right
-//            width: 0.6 * unit
-//            height: 0.6 * unit
 //
 //            iconPath: Path {
 //                PathSvg {path: "M 15 15 L 35 35 M 15 35 L 35 15"}
@@ -14581,7 +15387,7 @@ Item {
 
                 color: swTheme.color("lightBackground")
 
-                property real voltage: state.rtData["motor.batt_voltage"]
+                property real voltage: state.rtData["batt_voltage"]
                 property int value: 0
 
                 // rf197: the simulator's battery font: "RFG Battery Digits", a
@@ -14833,9 +15639,9 @@ Item {
 
                 maxValue: preferences.speedDialMax
                 unitText: vescConfig.speedUnit
-                value: Math.abs(state.rtData["motor.speed"]) * vescConfig.imperialFactor
-                duty: Math.abs(state.rtData["motor.duty_cycle"])
-                erpm: Math.abs(state.rtData["motor.erpm"])
+                value: Math.abs(state.rtData["speed"]) * vescConfig.imperialFactor
+                duty: Math.abs(state.rtData["duty_cycle"])
+                erpm: Math.abs(state.rtData["erpm"])
                 wheelslip: state.wheelslip
                 spinLimiting: state.freespinLimiting
 
@@ -15090,7 +15896,7 @@ Item {
                         width: parent.height
                         height: width
 
-                        value: state.rtData["motor.current"]
+                        value: state.rtData["current"]
 
                         allowNegative: true
                         minValue: motorConfig.currentMin;
@@ -15114,7 +15920,7 @@ Item {
                         width: parent.height
                         height: width
 
-                        value: state.rtData["motor.duty_cycle"] * 100
+                        value: state.rtData["duty_cycle"] * 100
 
                         maxValue: 100
                         warnThresholdAbs: 80
@@ -15159,8 +15965,8 @@ Item {
                             width: parent.height
                             height: width
 
-                            property real leftVoltage: state.rtData["footpad.adc1"]
-                            property real rightVoltage: state.rtData["footpad.adc2"]
+                            property real leftVoltage: state.rtData["adc_left"]
+                            property real rightVoltage: state.rtData["adc_right"]
 
                             // Refloat Glow: breathing glow while either half is engaged
                             property real pulse: 0
@@ -15328,7 +16134,7 @@ Item {
                             width: parent.height
                             height: width
 
-                            property real newValue: state.rtData["imu.roll"]
+                            property real newValue: state.rtData["roll"]
                             property real preValue: newValue
                             onNewValueChanged: {
                                 if (Math.abs(newValue - preValue) > 180) {
@@ -15343,7 +16149,7 @@ Item {
                             onValueChanged: rollCanvas.requestPaint();
 
                             // Refloat Glow: + = nose up (same sign as the side view)
-                            property real noseUp: state.rtData["imu.pitch"]
+                            property real noseUp: state.rtData["pitch"]
                             onNoseUpChanged: rollCanvas.requestPaint();
                             property int tireStyle: swSettings.tireStyle
                             onTireStyleChanged: rollCanvas.requestPaint();
@@ -15540,7 +16346,7 @@ Item {
                     Item {
                         id: batteryCurrent
 
-                        property var value: state.rtData["motor.batt_current"]
+                        property var value: state.rtData["batt_current"]
                         property var minValue: preferences.battCurrentLog ? -Math.log(-motorConfig.inCurrentMin + 1) : motorConfig.inCurrentMin
                         property var maxValue: preferences.battCurrentLog ? Math.log(motorConfig.inCurrentMax + 1) : motorConfig.inCurrentMax
 
@@ -15644,8 +16450,8 @@ Item {
 
                         property real textWidth: 1.4 * unit
 
-                        property real pitchValue: state.rtData["imu.pitch"]
-                        property real balancePitchValue: state.rtData["imu.balance_pitch"]
+                        property real pitchValue: state.rtData["pitch"]
+                        property real balancePitchValue: state.rtData["balance_pitch"]
                         property real setpointValue: state.rtData["setpoint"]
 
                         property real runtimeOpacity: 0
@@ -16164,7 +16970,7 @@ Item {
                         onClicked: swSettings.tempF = !swSettings.tempF
                     }
                     warningThreshold: motorConfig.tempMotorStart - preferences.tempWarningOffset
-                    value: state.rtData["motor.motor_temp"]
+                    value: state.rtData["motor_temp"]
                 }
 
                 SwStat {
@@ -16175,7 +16981,7 @@ Item {
                     fahrenheit: swSettings.tempF
                     unitText: swSettings.tempF ? "°F" : "°C"
                     warningThreshold: motorConfig.tempFetStart - preferences.tempWarningOffset
-                    value: state.rtData["motor.mosfet_temp"]
+                    value: state.rtData["mosfet_temp"]
                 }
 
                 StatusText {
@@ -17089,6 +17895,9 @@ Item {
                             width: 1.2 * unit
                             height: 3.2 * unit
                             orientation: Qt.Vertical
+                            enabled: !mainItem.boardRunning
+                            opacity: enabled ? 1 : 0.4
+                            property bool sentNonZero: false
 
                             from: -1
                             to: 1
@@ -18113,14 +18922,14 @@ Item {
                                     spacing: 5
                                     clip: true
 
-                                    Value {label: "Speed"; unit: " " + vescConfig.speedUnit; value: toFixed1Zero(Math.abs(state.rtData["motor.speed"]) * vescConfig.imperialFactor);}
-                                    Value {label: "ERPM"; value: round(state.rtData["motor.erpm"]);}
-                                    Value {label: "Duty"; unit: "%"; value: toFixed1Zero(state.rtData["motor.duty_cycle"] * 100);}
-                                    Value {label: "Motor current"; unit: "A"; value: toFixed1Zero(state.rtData["motor.current"]);}
-                                    Value {label: "Battery current"; unit: "A"; value: toFixed1Zero(state.rtData["motor.batt_current"]);}
-                                    Value {label: "Battery voltage"; unit: "V"; value: toFixed1Zero(state.rtData["motor.batt_voltage"]);}
-                                    Value {label: "Motor temp"; unit: swSettings.tempF ? "°F" : "°C"; value: toFixed1Zero(swSettings.tempF ? state.rtData["motor.motor_temp"] * 1.8 + 32 : state.rtData["motor.motor_temp"]);}
-                                    Value {label: "ESC temp"; unit: swSettings.tempF ? "°F" : "°C"; value: toFixed1Zero(swSettings.tempF ? state.rtData["motor.mosfet_temp"] * 1.8 + 32 : state.rtData["motor.mosfet_temp"]);}
+                                    Value {label: "Speed"; unit: " " + vescConfig.speedUnit; value: toFixed1Zero(Math.abs(state.rtData["speed"]) * vescConfig.imperialFactor);}
+                                    Value {label: "ERPM"; value: round(state.rtData["erpm"]);}
+                                    Value {label: "Duty"; unit: "%"; value: toFixed1Zero(state.rtData["duty_cycle"] * 100);}
+                                    Value {label: "Motor current"; unit: "A"; value: toFixed1Zero(state.rtData["current"]);}
+                                    Value {label: "Battery current"; unit: "A"; value: toFixed1Zero(state.rtData["batt_current"]);}
+                                    Value {label: "Battery voltage"; unit: "V"; value: toFixed1Zero(state.rtData["batt_voltage"]);}
+                                    Value {label: "Motor temp"; unit: swSettings.tempF ? "°F" : "°C"; value: toFixed1Zero(swSettings.tempF ? state.rtData["motor_temp"] * 1.8 + 32 : state.rtData["motor_temp"]);}
+                                    Value {label: "ESC temp"; unit: swSettings.tempF ? "°F" : "°C"; value: toFixed1Zero(swSettings.tempF ? state.rtData["mosfet_temp"] * 1.8 + 32 : state.rtData["mosfet_temp"]);}
                                 }
 
                                 Column {
@@ -18128,12 +18937,12 @@ Item {
                                     spacing: 5
                                     clip: true
 
-                                    Value {label: "Pitch"; unit: "°"; value: toFixed1Zero(state.rtData["imu.pitch"]);}
-                                    Value {label: "Balance pitch"; unit: "°"; value: toFixed1Zero(state.rtData["imu.balance_pitch"]);}
-                                    Value {label: "Roll"; unit: "°"; value: toFixed1Zero(state.rtData["imu.roll"]);}
+                                    Value {label: "Pitch"; unit: "°"; value: toFixed1Zero(state.rtData["pitch"]);}
+                                    Value {label: "Balance pitch"; unit: "°"; value: toFixed1Zero(state.rtData["balance_pitch"]);}
+                                    Value {label: "Roll"; unit: "°"; value: toFixed1Zero(state.rtData["roll"]);}
                                     Value {label: "Setpoint"; unit: "°"; value: toFixed1Zero(state.rtData["setpoint"]);}
-                                    Value {label: "ADC1"; unit: "V"; value: toFixed2Zero(state.rtData["footpad.adc1"]);}
-                                    Value {label: "ADC2"; unit: "V"; value: toFixed2Zero(state.rtData["footpad.adc2"]);}
+                                    Value {label: "ADC1"; unit: "V"; value: toFixed2Zero(state.rtData["adc_left"]);}
+                                    Value {label: "ADC2"; unit: "V"; value: toFixed2Zero(state.rtData["adc_right"]);}
                                     Value {label: "Wheelslip"; value: state.wheelslip ? "YES" : "no";}
                                 }
                             }
@@ -18154,10 +18963,10 @@ Item {
                                     clip: true
 
                                     Value {label: "Requested current"; unit: "A"; value: toFixed2Zero(state.rtData["balance_current"]);}
-                                    Value {label: "Filtered current"; unit: "A"; value: toFixed2Zero(state.rtData["motor.filt_current"]);}
+                                    Value {label: "Filtered current"; unit: "A"; value: toFixed2Zero(state.rtData["filt_current"]);}
                                     Value {label: "ATR Accel. diff."; value: toFixed2Zero(state.rtData["atr.accel_diff"]);}
                                     Value {label: "ATR Speed Boost"; unit: "%"; value: round(state.rtData["atr.speed_boost"] * 100);}
-                                    Value {label: "Booster current"; unit: "A"; value: toFixed2Zero(state.rtData["booster.current"]);}
+                                    Value {label: "Booster torque"; unit: "Nm"; value: toFixed2Zero(state.rtData["booster.torque"]);}
                                     Value {label: "Remote input"; unit: "%"; value: round(state.rtData["remote.input"] * 100);}
                                 }
 

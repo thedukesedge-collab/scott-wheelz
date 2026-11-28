@@ -1,5 +1,4 @@
 // Copyright 2024 Lukas Hrazky
-// Modified by Refloat Glow, 2026. See FORK_NOTES.md.
 //
 // This file is part of the Refloat VESC package.
 //
@@ -42,7 +41,7 @@ typedef enum {
     STOP_SWITCH_FULL = 4,
     STOP_REVERSE_STOP = 5,
     STOP_QUICKSTOP = 6,
-    STOP_IMU_TIMEOUT = 7  // rf77: ported from upstream v1.3
+    STOP_IMU_TIMEOUT = 7
 } StopCondition;
 
 // leaving gaps for more states inbetween the different "classes" of the types
@@ -75,6 +74,10 @@ void state_stop(State *state, StopCondition stop_condition);
 
 void state_engage(State *state);
 
+/**
+ * Doesn't actually turn off the Flywheel mode, it's being done separately due
+ * to legacy logic.
+ */
 void state_flywheel_off(State *state);
 
 void state_set_disabled(State *state, bool disabled);

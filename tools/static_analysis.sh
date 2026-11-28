@@ -14,7 +14,9 @@ set -e
 UP=$1
 LIB=$(pwd)/vesc_pkg_lib
 CHECKS='-*,clang-analyzer-*,bugprone-*,-bugprone-easily-swappable-parameters,-bugprone-narrowing-conversions,-bugprone-implicit-widening-of-multiplication-result,-bugprone-reserved-identifier,-bugprone-assignment-in-if-condition,-clang-analyzer-security.insecureAPI.*'
-FLAGS="-std=gnu99 -DIS_VESC_LIB -Isrc -Isrc/conf -I$LIB -I$LIB/utils -I$LIB/stdperiph_stm32f4/CMSIS/include -I$LIB/stdperiph_stm32f4/CMSIS/ST -I$LIB/stdperiph_stm32f4/inc -Wno-unknown-attributes"
+# -D__time_t_defined: Refloat 1.3's src/time.h has its own 32-bit time_t;
+# keep glibc's (host-only) typedef out so the host build matches the target
+FLAGS="-std=gnu99 -DIS_VESC_LIB -D__time_t_defined -Isrc -Isrc/conf -I$LIB -I$LIB/utils -I$LIB/stdperiph_stm32f4/CMSIS/include -I$LIB/stdperiph_stm32f4/CMSIS/ST -I$LIB/stdperiph_stm32f4/inc -Wno-unknown-attributes"
 
 for f in src/*.c; do
     name=$(basename "$f")

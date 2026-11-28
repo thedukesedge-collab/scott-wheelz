@@ -1,5 +1,4 @@
 // Copyright 2024 Lukas Hrazky
-// Modified by Refloat Glow, 2026. See FORK_NOTES.md.
 //
 // This file is part of the Refloat VESC package.
 //
@@ -40,7 +39,6 @@ void state_engage(State *state) {
     state->stop_condition = STOP_NONE;
 }
 
-// rf77, from upstream v1.3: leaving flywheel mode stops the board first
 void state_flywheel_off(State *state) {
     if (state->mode == MODE_FLYWHEEL) {
         state->state = STATE_READY;
