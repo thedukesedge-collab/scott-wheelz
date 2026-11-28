@@ -8,7 +8,9 @@ Same steps as ALCM's flash.bat (pyocd erase -c, then pyocd load), plus a
 read-back verify, with:
   - the flashing done in a separate process, so a stuck ST-Link can never
     freeze the window: it can be cancelled, and it is stopped by a timeout;
-  - an ST-Link check before flashing;
+  - a connection check (CHECK CONNECTION, also at start): ST-Link on USB,
+    then the LCM through it (attaches without halting, only reads) and what
+    firmware it has;
   - a check of the chosen .hex (refuses update images and files that don't
     fit the LCM, says whether it contains the bootloader);
   - plain-language errors, with the pyocd log under "Details";
@@ -33,7 +35,7 @@ import time
 import traceback
 
 APP_NAME = "LCM Flasher"
-APP_VERSION = "2.1"
+APP_VERSION = "2.2"
 TARGET = "hk32f030mf4p6"
 
 FROZEN = getattr(sys, "frozen", False)
@@ -162,7 +164,8 @@ def classify(data):
 # Runs in a child process (multiprocessing), so it can be stopped if the
 # ST-Link hangs. Talks to the window through a Pipe:
 #   ("log", text) ("phase", name) ("progress", 0..1)
-#   ("probes", [names]) ("done", ok, kind, message)
+#   ("probes", [names]) ("lcm", ok, info or error kind, firmware / message)
+#   ("done", ok, kind, message)
 
 
 class PipeWriter(object):
@@ -211,15 +214,62 @@ def error_kind(text):
     return "other"
 
 
-def probe_job(conn):
+def describe_flash(read32):
+    """What's on the LCM, from a few words of its flash."""
+    sp = read32(FLASH_BASE)
+    if sp == 0xFFFFFFFF:
+        return "empty (no firmware)"
+    entry = read32(UPDATE_ENTRY_SLOT)
+    if (entry & 1) and FLASH_BASE < (entry & ~1) < BL_APP_BASE:
+        app_sp = read32(BL_APP_BASE)
+        if 0x20000000 < app_sp <= 0x20000800:
+            return "SLCM: bootloader + light firmware"
+        return "SLCM bootloader, no light firmware (waiting for an app update)"
+    if 0x20000000 < sp <= 0x20000800:
+        return "LCM firmware without bootloader"
+    return "unknown contents"
+
+
+def check_job(conn, pack):
+    """Connection check: is there an ST-Link on USB, and can it reach the LCM?
+    Attaches without halting or resetting the chip and only reads."""
     _child_setup(conn)
     try:
         from pyocd.core.helpers import ConnectHelper
         probes = ConnectHelper.get_all_connected_probes(blocking=False, print_wait_message=False)
         conn.send(("probes", ["%s (%s)" % (p.description, p.unique_id) for p in probes]))
+        if not probes:
+            conn.send(("lcm", False, "noprobe", ""))
+            return
+        if not pack:
+            conn.send(("lcm", False, "pack", ""))
+            return
+        session = ConnectHelper.session_with_chosen_probe(
+            blocking=False, return_first=True, pack=pack, target_override=TARGET,
+            connect_mode="attach")
+        if session is None:
+            conn.send(("lcm", False, "noprobe", ""))
+            return
+        with session:
+            target = session.board.target
+            cpuid = target.read32(0xE000ED00)
+            core = "Cortex-M0" if (cpuid >> 4) & 0xFFF == 0xC20 else "CPUID %08X" % cpuid
+            try:
+                fw = describe_flash(target.read32)
+            except Exception:
+                fw = "flash can't be read (protected?)"
+            info = "HK32F030M (%s)" % core
+            try:  # ST-Link's own target voltage reading (clones may not have it)
+                volts = getattr(getattr(session.probe, "_link", None), "target_voltage", None)
+                if volts and 1.5 < volts < 4.0:
+                    info += ", %.1f V" % volts
+            except Exception:
+                pass
+            conn.send(("lcm", True, info, fw))
     except Exception as e:
-        traceback.print_exc()
-        conn.send(("probes_error", str(e)))
+        text = traceback.format_exc()
+        sys.stderr.write(text)
+        conn.send(("lcm", False, error_kind(text + str(e)), str(e)))
 
 
 def flash_job(conn, hex_path, pack):
@@ -707,6 +757,19 @@ def run_gui(initial_file=None, test=None):
             self.root.after(40, self.animate)
 
         # ---- layout helpers
+        def status_row(self, parent, name):
+            row = tk.Frame(parent, bg=PANEL)
+            row.pack(fill="x", pady=1)
+            dot = tk.Label(row, text="\u25a0", bg=PANEL, fg=MUTED, font=(MONO, 12))
+            dot.pack(side="left")
+            tk.Label(row, text="%-8s" % name, bg=PANEL, fg=CYAN, font=(MONO, 10, "bold"),
+                     anchor="w").pack(side="left", padx=(6, 0))
+            var = tk.StringVar(value="...")
+            lbl = tk.Label(row, textvariable=var, bg=PANEL, fg=TEXT, anchor="w",
+                           font=(MONO, 10))
+            lbl.pack(side="left", fill="x", expand=True)
+            return dot, var, lbl
+
         def panel(self, parent, num, title):
             frame = tk.Frame(parent, bg=PANEL, padx=14, pady=10, highlightthickness=1,
                              highlightbackground=EDGE)
@@ -831,11 +894,20 @@ def run_gui(initial_file=None, test=None):
             self.dot.configure(fg=color)
             self.probe_var.set(text)
 
+        def lcm_state(self, color, text, fw=""):
+            self.lcm_dot.configure(fg=color)
+            self.lcm_var.set(text)
+            self.fw_var.set(("ON THE LCM: " + fw) if fw else "")
+
         def check_probe(self):
             if self.job is not None:
                 return
-            self.probe_state(MUTED, "SCANNING FOR AN ST-LINK...")
-            self.start_job("probe", probe_job)
+            self.sound.effect("click")
+            self.probe_state(MUTED, "scanning USB...")
+            self.lcm_state(MUTED, "waiting...")
+            if not self.pack_path and self.hex_path:
+                self.pack_path = find_pack([os.path.dirname(self.hex_path)])
+            self.start_job("probe", check_job, self.pack_path)
 
         def flash_or_cancel(self):
             if self.job == "flash":
@@ -878,16 +950,29 @@ def run_gui(initial_file=None, test=None):
                     self.set_status("%s %d%%" % (label[:-3], pct), YELLOW,
                                     "don't unplug anything")
             elif kind == "probes":
-                self.stop_job()
                 names = msg[1]
                 if names:
-                    self.probe_state(GREEN, "CONNECTED: " + names[0] + (
+                    self.probe_state(GREEN, "DETECTED  " + names[0].split(" (")[0] + (
                         "" if len(names) == 1 else "  (+%d more)" % (len(names) - 1)))
+                    self.lcm_state(YELLOW, "connecting...")
                 else:
-                    self.probe_state(RED, "NO ST-LINK FOUND - plug it in (driver: STSW-LINK009)")
-            elif kind == "probes_error":
+                    self.probe_state(RED, "NOT FOUND - plug it in (driver: STSW-LINK009)")
+            elif kind == "lcm":
                 self.stop_job()
-                self.probe_state(RED, "COULDN'T CHECK FOR AN ST-LINK (see details)")
+                ok, what, fw = msg[1], msg[2], msg[3]
+                if ok:
+                    self.lcm_state(GREEN, "CONNECTED  " + what, fw)
+                    self.write("LCM: %s | %s\n" % (what, fw))
+                elif what == "noprobe":
+                    self.lcm_state(MUTED, "no ST-Link")
+                elif what == "wiring":
+                    self.lcm_state(RED, "NO RESPONSE - check the 4 wires and pads")
+                elif what == "busy":
+                    self.lcm_state(RED, "ST-Link in use by another program")
+                elif what == "pack":
+                    self.lcm_state(RED, "chip pack missing (see details)")
+                else:
+                    self.lcm_state(RED, "CAN'T CONNECT (see details)")
             elif kind == "done":
                 self.stop_job()
                 self.finish(msg[1], msg[2], msg[3])
@@ -901,6 +986,8 @@ def run_gui(initial_file=None, test=None):
                                 "Disconnect the ST-Link, reconnect the battery and power on.")
                 self.write("=== OK ===\n")
                 self.dot.configure(fg=GREEN)
+                self.lcm_state(GREEN, "CONNECTED  flashed + verified",
+                               self.kind_var.get().split(" - ")[0])
                 self.sound.effect("ok")
             else:
                 self.progress.set(0)
@@ -911,7 +998,10 @@ def run_gui(initial_file=None, test=None):
                                 hint)
                 self.write("=== FAILED: %s %s ===\n" % (kind, detail))
                 if kind == "noprobe":
-                    self.probe_state(RED, "NO ST-LINK FOUND")
+                    self.probe_state(RED, "NOT FOUND - plug it in (driver: STSW-LINK009)")
+                    self.lcm_state(MUTED, "no ST-Link")
+                elif kind == "wiring":
+                    self.lcm_state(RED, "NO RESPONSE - check the 4 wires and pads")
                 if kind != "cancel":
                     self.sound.effect("fail")
             self.update_buttons()
@@ -936,10 +1026,10 @@ def run_gui(initial_file=None, test=None):
                         if job == "flash":
                             self.finish(False, "crash", "")
                         else:
-                            self.probe_state(RED, "COULDN'T CHECK FOR AN ST-LINK")
+                            self.lcm_state(RED, "check stopped unexpectedly (see details)")
                     elif self.job == "probe" and now - self.job_started > PROBE_CHECK_TIMEOUT_S:
                         self.stop_job()
-                        self.probe_state(RED, "ST-LINK NOT RESPONDING - unplug and replug it")
+                        self.lcm_state(RED, "ST-LINK NOT RESPONDING - unplug and replug it")
                     elif self.job == "flash" and (now - self.job_started > FLASH_TIMEOUT_S or
                                                   now - self.last_msg > QUIET_TIMEOUT_S):
                         self.write("\n--- no response, stopped ---\n")
@@ -1026,7 +1116,7 @@ def selftest(out_path):
         say(traceback.format_exc())
         rc = 1
 
-    for name, job, args in (("probe", probe_job, ()),
+    for name, job, args in (("check", check_job, (pack,)),
                             ("flash", flash_job, (os.devnull, pack))):
         parent, child = multiprocessing.Pipe(duplex=False)
         p = multiprocessing.Process(target=job, args=(child,) + args, daemon=True)
@@ -1037,14 +1127,12 @@ def selftest(out_path):
         while time.time() < end and result is None:
             if parent.poll(0.5):
                 msg = parent.recv()
-                if msg[0] in ("probes", "probes_error", "done"):
+                if msg[0] in ("lcm", "done"):
                     result = msg
         if p.is_alive():
             p.terminate()
         say("%s job: %r" % (name, result))
-        if result is None or result[0] == "probes_error":
-            rc = 1
-        if name == "flash" and (result is None or result[2] != "noprobe"):
+        if result is None or result[2] != "noprobe":
             rc = 1
 
     try:
