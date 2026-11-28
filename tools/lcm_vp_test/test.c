@@ -128,6 +128,7 @@ int main(void){
         uint8_t n41[] = "VPBL-r41-abcdef0"; lcm_poll_request(&lcm, n41, sizeof n41 - 1);
         uint8_t sty[45]; memset(sty, 0, sizeof sty); memcpy(sty, cus, 20);
         sty[4] = LCM_VP_ANIM_REFLOAT;
+        sty[5] = 1;                                                 /* riding: RAINBOW SCAN */
         sty[30] = COLOR_RED; sty[31] = COLOR_BLUE; sty[32] = 20;   /* idle: red..blue, 2.0x */
         sty[42] = 99; sty[43] = 0; sty[44] = 60;                    /* clamped: 31, 50 */
         assert(lcm_vp_set(&lcm, sty, 45));
@@ -137,7 +138,7 @@ int main(void){
         assert(sent[17] == 13);                                     /* battery gauge */
         assert(sent[25] == 0x13);                                   /* CUSTOM block still there */
         assert(sent[33] == 0 && sent[34] == 120 && sent[35] == 20); /* idle row as hues / 2 */
-        assert(sent[36] == 0 && sent[38] == 0);                     /* riding: built-in */
+        assert(sent[36] == 0 && sent[37] == 180 && sent[38] == 0); /* rainbow: whole rainbow (rf200) */
         assert(sent[45] == 170 && sent[46] == 0 && sent[47] == 50); /* shutdown row */
         assert(sent[48] == 50);                                     /* duty bar from 50 % */
         cl.status.duty_threshold = 1.0f; lcm_poll_response(&lcm, &st, 0, &md, 0);

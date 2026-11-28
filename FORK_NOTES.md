@@ -2400,3 +2400,17 @@ UI only (ui.qml.in + simulator); no firmware change.
   a saved melody keeps its own length (the timeline clips a longer one).
   The board still allows up to 8 s (rf198). Simulator the same (P.melLen).
 - Onboarding Tour checked: RECORD A MELODY doesn't state a length; no change.
+
+### SLCM ADVANCED: rainbows always whole; one COLOR for one-color animations (v1.2.3-rf200)
+- User: RAINBOW SCAN shouldn't have color options. The rainbows (RAINBOW
+  SCAN / MIRROR / BAR) now always run the whole rainbow: the package sends
+  hue 0-360 for their rows to SLCM r41+ (same layout, no SLCM change); in
+  ADVANCED they show SPEED only.
+- Also fixed: KNIGHT RIDER, CLASSIC and COLOR SCAN use one color, so they
+  show a single COLOR row (COLOR 2 did nothing for them). COLOR 1 / COLOR 2
+  stay for THE FUZZ, the pulses, 120 SCROLL and COMP. WAVE. App and
+  simulator; host test covers the rainbow row.
+- RAINBOW SCAN vs COLOR SCAN (user question): both sweep a light across the
+  bar; RAINBOW SCAN changes color through the rainbow, COLOR SCAN is one
+  color.
+- Onboarding Tour checked: no change.

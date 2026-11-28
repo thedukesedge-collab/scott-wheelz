@@ -380,8 +380,11 @@ Item {
             }
             return cur;
         }
-        // which rows' animations use colors / speed
-        function animHasColors(v) { return v > 0 && v !== 6 && v !== 13; }
+        // which rows' animations use colors / speed. rf200: colors 0 = none (off,
+        // rainbows: always the whole rainbow - the package sends it -, fire,
+        // battery), 1 = one COLOR (knight rider, classic, color scan), 2 = a
+        // COLOR 1 -> COLOR 2 range (fuzz, pulses, 120 scroll, wave)
+        function animColors(v) { return [0, 0, 0, 1, 0, 2, 0, 2, 2, 2, 2, 1, 1, 0][v] || 0; }
         function animHasSpeed(v) { return v > 0 && v !== 13; }
 
         // CUSTOM animation (SLCM r19+): 8 bytes, see the SLCM's status_leds.c
@@ -11229,8 +11232,8 @@ Item {
                                     onMoved: { swSettings[modelData[1]] = newValue; ledSender.changed(); }
                                 }
                                 SwStepper {
-                                    visible: animRow.adv && ledSender.animHasColors(animRow.anim)
-                                    label: "  COLOR 1"
+                                    visible: animRow.adv && ledSender.animColors(animRow.anim) > 0
+                                    label: ledSender.animColors(animRow.anim) === 1 ? "  COLOR" : "  COLOR 1"
                                     valueWidth: 3.2 * unit
                                     value: animRow.st[3 * index]
                                     from: 4; to: 31; step: 1
@@ -11240,7 +11243,7 @@ Item {
                                     onMoved: ledSender.setSlcmStyle(3 * index, ledSender.slcmColorNext(value, newValue > value ? 1 : -1))
                                 }
                                 SwStepper {
-                                    visible: animRow.adv && ledSender.animHasColors(animRow.anim)
+                                    visible: animRow.adv && ledSender.animColors(animRow.anim) === 2
                                     label: "  COLOR 2"
                                     valueWidth: 3.2 * unit
                                     value: animRow.st[3 * index + 1]
@@ -11293,7 +11296,7 @@ Item {
                             wrapMode: Text.WordWrap
                             font.pixelSize: fontSizeSmall
                             text: swSettings.slcmAdvanced
-                                ? "COLOR 1 = the color of one-color animations; COLOR 1 to COLOR 2 = the color range of the others. "
+                                ? "COLOR: one-color animations; COLOR 1 to COLOR 2: the color range of the others; rainbows always use the whole rainbow. "
                                     + "SPEED 1.0x = normal. DUTY BAR FROM: riding shows the duty bar from this duty. Needs SLCM r41 or newer."
                                 : "OFF = nothing (riding still warns on low battery). STANDARD = battery, footpad sensors when stepped on. "
                                     + "BATTERY LEVEL: the battery gauge (live when riding). COLOR: for CLASSIC, COLOR SCAN, PULSE and WAVE."

@@ -184,6 +184,7 @@ void lcm_poll_response(
             uint8_t custom[LCM_VP_CUSTOM_LENGTH];
             memcpy(custom, vp->custom, sizeof(custom));
             const int rev = lcm_slcm_rev(lcm);
+            const int anims_at = ind;  // rf200: where the 5 animations go
             for (int i = 0; i < LCM_VP_ANIMATIONS; ++i) {
                 uint8_t anim = vp->animations[i];
                 if (anim == LCM_VP_ANIM_REFLOAT && rev >= LCM_SLCM_STYLE_REV) {
@@ -216,6 +217,14 @@ void lcm_poll_response(
                 for (int i = 0; i < LCM_VP_STYLE_LENGTH; i += 3) {
                     uint8_t a = refloat_hue((LedColor) vp->style[i]);
                     uint8_t b = refloat_hue((LedColor) vp->style[i + 1]);
+                    // rf200 (user): the rainbows (1 scan, 2 mirror, 4 bar) always
+                    // run the whole rainbow (hue 0-360); only their speed is the
+                    // rider's. Same layout, no SLCM change.
+                    uint8_t anim = buffer[anims_at + i / 3];
+                    if (anim == 1 || anim == 2 || anim == 4) {
+                        a = 0;
+                        b = 180;  // 360 degrees
+                    }
                     buffer[ind++] = a == 0xFF ? 0 : a;  // black / white: red
                     buffer[ind++] = b == 0xFF ? 0 : b;
                     buffer[ind++] = vp->style[i + 2];

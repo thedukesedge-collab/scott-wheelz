@@ -1717,7 +1717,8 @@ const animLabel = (k, v) => v === 0 ? ANIM_ZERO[k] : (LED_ANIMS[v] || LED_ANIMS[
 // CUSTOM (14, removed) = the row's default (as animVal in ui.qml.in)
 const ANIM_DEF = { ledAnimIdle: 13, ledAnimRide: 0, ledAnimDoze: 3, ledAnimBoot: 11, ledAnimShut: 0 };
 const animVal = k => { const v = P[k]; return v === 15 || v === 128 ? 13 : v === 14 || !(v >= 0 && v <= 13) ? ANIM_DEF[k] : v; };
-const animHasColors = v => v > 0 && v !== 6 && v !== 13, animHasSpeed = v => v > 0 && v !== 13;
+// rf200: 0 none (rainbows: always the whole rainbow), 1 one COLOR, 2 COLOR 1 -> COLOR 2
+const animColors = v => [0, 0, 0, 1, 0, 2, 0, 2, 2, 2, 2, 1, 1, 0][v] || 0, animHasSpeed = v => v > 0 && v !== 13;
 // rf195: SLCM ADVANCED own colors / speed per row (as ledSender.slcmStyle() in ui.qml.in)
 const slcmStyle = () => (Array.isArray(P.slcmStyle) && P.slcmStyle.length === 15) ? P.slcmStyle : [4, 25, 10, 4, 25, 10, 4, 25, 10, 4, 25, 10, 4, 25, 10];
 const slcmNext = (cur, v) => { const l = RF_SET.filter(x => RF_HUE[x] >= 0); return v > cur ? (l.find(x => x > cur) ?? cur) : v < cur ? ([...l].reverse().find(x => x < cur) ?? cur) : cur; };
@@ -1938,8 +1939,9 @@ function renderLeds() {
     .forEach(([k, l], r) => {
       ledStep($('ledAnimSteps'), k, l, 0, LED_ANIMS.length - 1, 1, v => animLabel(k, v), true);
       const v = P[k], set = (i, x) => { const st = slcmStyle().slice(); st[i] = x; P.slcmStyle = st; P.ledCfg = true; save(); renderLeds(); };
-      if (adv && animHasColors(v)) {
-        cuStep('ledAnimSteps', '&nbsp;&nbsp;COLOR 1', () => slcmStyle()[3 * r], 4, 31, 1, x => RF_COLORS[x], x => set(3 * r, slcmNext(slcmStyle()[3 * r], x)), rfTxt);
+      if (adv && animColors(v) > 0)
+        cuStep('ledAnimSteps', animColors(v) === 1 ? '&nbsp;&nbsp;COLOR' : '&nbsp;&nbsp;COLOR 1', () => slcmStyle()[3 * r], 4, 31, 1, x => RF_COLORS[x], x => set(3 * r, slcmNext(slcmStyle()[3 * r], x)), rfTxt);
+      if (adv && animColors(v) === 2) {
         cuStep('ledAnimSteps', '&nbsp;&nbsp;COLOR 2', () => slcmStyle()[3 * r + 1], 4, 31, 1, x => RF_COLORS[x], x => set(3 * r + 1, slcmNext(slcmStyle()[3 * r + 1], x)), rfTxt);
       }
       if (adv && animHasSpeed(v)) cuStep('ledAnimSteps', '&nbsp;&nbsp;SPEED', () => slcmStyle()[3 * r + 2] / 10, 0.1, 5, 0.1, x => x.toFixed(1) + 'x', x => set(3 * r + 2, Math.round(x * 10)));
@@ -1949,7 +1951,7 @@ function renderLeds() {
   if (P.rfDutyTh === undefined) { P.rfDutyTh = 50; P.rfSens = true; }
   if (adv) cuStep('slcmDutySteps', 'DUTY BAR FROM', () => Math.min(85, Math.max(15, P.rfDutyTh)), 15, 85, 5, v => v + '%', v => { P.rfDutyTh = v; save(); renderLeds(); });
   $('slcmAnimHint').textContent = adv
-    ? 'COLOR 1 = the color of one-color animations; COLOR 1 to COLOR 2 = the color range of the others. SPEED 1.0x = normal. DUTY BAR FROM: riding shows the duty bar from this duty. Needs SLCM r41 or newer.'
+    ? 'COLOR: one-color animations; COLOR 1 to COLOR 2: the color range of the others; rainbows always use the whole rainbow. SPEED 1.0x = normal. DUTY BAR FROM: riding shows the duty bar from this duty. Needs SLCM r41 or newer.'
     : 'OFF = nothing (riding still warns on low battery). STANDARD = battery, footpad sensors when stepped on. BATTERY LEVEL: the battery gauge (live when riding). COLOR: for CLASSIC, COLOR SCAN, PULSE and WAVE.';
   renderRf();
   renderBattery();
