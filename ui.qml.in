@@ -2658,6 +2658,7 @@ Item {
         property bool hornAdvanced: false
         property bool hornBootMelody: true    // 3 rising notes at power-up
         property bool hornBootCustom: false   // play the custom melody at boot instead
+        property int melodyLenS: 4  // rf199: recording window 3-8 s (user; MIXER > REC > LENGTH)
         property string melodyRec: "[[1,500],[2,500],[3,500]]"  // custom melody: [pitch 1-10 (11 = controller beep), ms]
         property string savedMelodies: "[]"  // saved melodies: [{name, notes}]
         // light module (SLCM build) - defaults match ALCM's own
@@ -17526,7 +17527,8 @@ Item {
                     property bool recording: false  // REC mode
                     property bool armed: false  // REC: waiting for the first tap
                     property bool capturing: false  // REC: a take is running
-                    readonly property int windowMs: 8000  // rf198: 4000 before (= MELODY_MAX_LENGTH)
+                    // rf199: the rider's LENGTH, 3-8 s (8 s = MELODY_MAX_LENGTH on the board)
+                    readonly property int windowMs: Math.max(3, Math.min(8, swSettings.melodyLenS)) * 1000
                     readonly property int maxNoteMs: 2000
                     readonly property int maxEntries: 64  // notes + rests the board holds
                     property var notes: hornSettingsSender.notes()
@@ -17798,11 +17800,24 @@ Item {
                             }
                         }
 
-                        // timeline: 8 s wide (rf198); notes sit where they were played, a
+                        // rf199: recording length, 3-8 s (the next take; a saved melody
+                        // keeps its own length)
+                        SwStepper {
+                            visible: melodyPad.recording && !melodyPad.capturing
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: 0.8 * unit
+                            label: "LENGTH"
+                            value: melodyPad.windowMs / 1000
+                            from: 3; to: 8; step: 1; suffix: " s"
+                            onMoved: swSettings.melodyLenS = newValue
+                        }
+
+                        // timeline: LENGTH wide (rf199); notes sit where they were played, a
                         // playhead moves across while recording / playing
                         Rectangle {
                             id: timelineBox
                             visible: melodyPad.recording
+                            clip: true  // rf199: a longer saved melody than LENGTH runs off the end
                             Layout.fillWidth: true
                             Layout.preferredHeight: 0.6 * unit
                             color: "#140a26"
@@ -17979,9 +17994,9 @@ Item {
                             font.pixelSize: fontSizeSmall
                             wrapMode: Text.WordWrap
                             text: (melodyPad.capturing
-                                ? "Recording... tap the tiles. It stops by itself at 8 s."
+                                ? "Recording... tap the tiles. It stops by itself at %1 s.".arg(melodyPad.windowMs / 1000)
                                 : melodyPad.armed
-                                ? "Your first tap starts an 8 s recording. Gaps between taps are kept; each note stops at 2 s."
+                                ? "Your first tap starts a %1 s recording (LENGTH: 3-8 s). Gaps between taps are kept; each note stops at 2 s.".arg(melodyPad.windowMs / 1000)
                                 : "PLAY to hear it, SAVE to keep it, DONE to use it at boot. CLEAR to record again.")
                                 + (state.pkgState === state.s_Ready ? "" : " (The board plays notes only when idle.)")
                         }

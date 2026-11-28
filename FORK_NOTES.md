@@ -2391,3 +2391,12 @@ UI only (ui.qml.in + simulator); no firmware change.
 - Onboarding Tour checked: RECORD A MELODY doesn't state a length; no change.
 - Hardware: NOT VERIFIED (play an 8 s melody, a melody with a 5-6 s pause,
   boot melody, horn).
+
+### Melody LENGTH 3-8 s (v1.2.3-rf199)
+- User: choose the melody length when recording. MIXER › REC gets a
+  LENGTH row (3-8 s, 1 s steps, default 4 s; saved in the app as
+  melodyLenS), shown in REC while no take is running. It sets the
+  recording window, the timeline (1 s marks) and the REC counter / hints;
+  a saved melody keeps its own length (the timeline clips a longer one).
+  The board still allows up to 8 s (rf198). Simulator the same (P.melLen).
+- Onboarding Tour checked: RECORD A MELODY doesn't state a length; no change.
