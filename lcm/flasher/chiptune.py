@@ -3,7 +3,8 @@
 """
 Original 8-bit style music and sound effects for the LCM Flasher, made in
 code (square waves + noise, like old sound chips). Nothing is sampled or
-copied: the tune ("Glow Loader") was written for this tool.
+copied: the tune ("Glow Loader", 16 bars, about 27 s, loops seamlessly)
+was written for this tool.
 
     song_wav() -> bytes   the looping tune, as a WAV file
     sfx_wav(name)         "ok" (success jingle), "fail" (error buzz),
@@ -19,7 +20,9 @@ SR = 22050
 BPM = 140
 STEP = int(SR * 60.0 / BPM / 4)  # one 16th note
 
-# A minor, 8 bars: Am F C G | Am F G E
+# A minor, 16 bars:
+#   A: Am F C G  | Am F G E
+#   B: F G Em Am | F G E E   (then back to A: the loop repeats seamlessly)
 CHORDS = [
     (45, (57, 60, 64)),  # Am
     (41, (57, 60, 65)),  # F
@@ -28,6 +31,14 @@ CHORDS = [
     (45, (57, 60, 64)),  # Am
     (41, (57, 60, 65)),  # F
     (43, (55, 59, 62)),  # G
+    (40, (56, 59, 64)),  # E
+    (41, (57, 60, 65)),  # F
+    (43, (55, 59, 62)),  # G
+    (40, (55, 59, 64)),  # Em
+    (45, (57, 60, 64)),  # Am
+    (41, (57, 60, 65)),  # F
+    (43, (55, 59, 62)),  # G
+    (40, (56, 59, 64)),  # E
     (40, (56, 59, 64)),  # E
 ]
 
@@ -49,11 +60,31 @@ LEAD = [
     (2, 83), (2, 86), (4, 91), (2, 86), (2, 83), (2, 79), (2, 83),
     # E
     (4, 80), (4, 83), (4, 88), (2, 80), (2, 83),
+    # --- B section
+    # F
+    (4, 84), (2, 81), (2, 77), (4, 84), (4, 89),
+    # G
+    (6, 86), (2, 83), (4, 79), (4, 83),
+    # Em
+    (2, 79), (2, 83), (2, 88), (2, 91), (4, 88), (2, 83), (2, 79),
+    # Am
+    (8, 81), (2, 84), (2, 88), (4, 93),
+    # F
+    (2, 89), (2, 88), (2, 84), (2, 81), (4, 84), (4, 89),
+    # G
+    (2, 91), (2, 89), (2, 86), (2, 83), (4, 86), (4, 91),
+    # E
+    (4, 92), (4, 88), (4, 83), (4, 80),
+    # E: run up, breath, back to the top
+    (2, 76), (2, 80), (2, 83), (2, 88), (2, 92), (2, 95), (4, None),
 ]
 
 BASS = [0, None, 12, None, 0, 0, 12, None, 0, None, 12, None, 0, 12, 0, 12]
+BASS_B = [0, None, 0, 12, 0, None, 0, 12, 0, None, 0, 12, 0, 12, 0, 12]  # drives harder
 KICK = {0, 6, 8}
+KICK_B = {0, 6, 8, 10}
 SNARE = {4, 12}
+SNARE_FILL = {4, 10, 12, 13, 14, 15}  # last bar: roll back into the top
 
 
 def _freq(note):
@@ -107,12 +138,16 @@ def _to_wav(buf, gain=0.8):
 
 def song_wav():
     bars = len(CHORDS)
-    buf = [0.0] * (bars * 16 * STEP)
+    total = bars * 16 * STEP
+    # rendered with room for the last notes' tails (echo, decay); the tail is
+    # then folded onto the start so the loop has no seam or cut-off notes
+    buf = [0.0] * (total + 8 * STEP)
 
     for bar, (root, chord) in enumerate(CHORDS):
         b0 = bar * 16 * STEP
-        # bass: octave bounce
-        for s, off in enumerate(BASS):
+        section_b = bar >= 8
+        # bass: octave bounce (A), driving 8ths (B)
+        for s, off in enumerate(BASS_B if section_b else BASS):
             if off is not None:
                 _square(buf, b0 + s * STEP, STEP - 200, _freq(root + off), 0.20, 0.5,
                         decay=0.0004, sustain=0.6)
@@ -123,13 +158,15 @@ def song_wav():
             _square(buf, i, arp_len, _freq(chord[n % 3] + 12), 0.055, 0.25)
             n += 1
         # drums
+        kick = KICK_B if section_b else KICK
+        snare = SNARE_FILL if bar == bars - 1 else SNARE
         for s in range(16):
             at = b0 + s * STEP
-            if s in KICK:
+            if s in kick:
                 _square(buf, at, int(STEP * 0.9), 110.0, 0.30, 0.5, decay=0.0009,
                         sustain=0.0, slide=-0.7)
-            if s in SNARE:
-                _noise(buf, at, STEP, 0.16, 0.0007)
+            if s in snare:
+                _noise(buf, at, STEP, 0.16 if s in SNARE else 0.11, 0.0007)
             if s % 2 == 1:
                 _noise(buf, at, STEP // 4, 0.06, 0.003)
 
@@ -141,7 +178,11 @@ def song_wav():
             _square(buf, at, ln, f, 0.16, 0.125, decay=0.00025, sustain=0.55)
             _square(buf, at + 3 * STEP, ln, f, 0.05, 0.125, decay=0.0004, sustain=0.3)
         pos += length
-    return _to_wav(buf, 0.6)
+    assert pos == bars * 16, "lead is %d steps, song is %d" % (pos, bars * 16)
+
+    for i in range(total, len(buf)):  # wrap the tails around to the start
+        buf[i - total] += buf[i]
+    return _to_wav(buf[:total], 0.6)
 
 
 def sfx_wav(name):

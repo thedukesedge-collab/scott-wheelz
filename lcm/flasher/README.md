@@ -17,6 +17,10 @@ Script use: `LCM_Flasher.pyw` with Python + `pyocd~=0.34.0` and the HK32
 
 ## Changes
 
+- **2.3** (2026-11-28): "Glow Loader" twice as long (16 bars, ~27 s): new
+  B section (F G Em Am | F G E E) with its own melody, a driving bass line
+  and a drum fill back into the top. The loop is seamless: note tails at
+  the end are folded onto the start.
 - **2.2** (2026-11-28): CONNECTION panel: ST-LINK row (found on USB) and
   LCM row (the ST-Link reached the chip), plus what's on the LCM now (SLCM
   with bootloader / without bootloader / bootloader only / empty). Runs at
