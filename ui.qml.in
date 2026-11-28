@@ -380,11 +380,11 @@ Item {
             }
             return cur;
         }
-        // which rows' animations use colors / speed. rf200: colors 0 = none (off,
-        // rainbows: always the whole rainbow - the package sends it -, fire,
-        // battery), 1 = one COLOR (knight rider, classic, color scan), 2 = a
-        // COLOR 1 -> COLOR 2 range (fuzz, pulses, 120 scroll, wave)
-        function animColors(v) { return [0, 0, 0, 1, 0, 2, 0, 2, 2, 2, 2, 1, 1, 0][v] || 0; }
+        // which rows' animations use colors / speed. rf200/201: colors 0 = none
+        // (off, fire, battery), 1 = one COLOR (knight rider, classic, color
+        // scan), 2 = a COLOR 1 -> COLOR 2 range (rainbows: the slice of the
+        // rainbow; fuzz, pulses, 120 scroll, wave)
+        function animColors(v) { return [0, 2, 2, 1, 2, 2, 0, 2, 2, 2, 2, 1, 1, 0][v] || 0; }
         function animHasSpeed(v) { return v > 0 && v !== 13; }
 
         // CUSTOM animation (SLCM r19+): 8 bytes, see the SLCM's status_leds.c
@@ -2731,7 +2731,7 @@ Item {
         property real peakDuty: 0      // 0..1
         property real peakTach: -1     // trip counter when last seen, to spot a reset
         // rf182: ported from FloPilot
-        property bool airShow: false      // MAX AIR badge on the home screen
+        property bool airShow: true       // MAX AIR badge on the home screen (rf201: on by default, user)
         property string airRecords: "{}"  // per board (BLE address): this trip, last 50 trips, best
         property bool sheetOverlap: false // swipe-up window overlaps the home screen (false = shrink it)
         property real wdEarly: 0.2        // WATCHDOG: EARLY above (V)
@@ -11296,7 +11296,7 @@ Item {
                             wrapMode: Text.WordWrap
                             font.pixelSize: fontSizeSmall
                             text: swSettings.slcmAdvanced
-                                ? "COLOR: one-color animations; COLOR 1 to COLOR 2: the color range of the others; rainbows always use the whole rainbow. "
+                                ? "COLOR: one-color animations; COLOR 1 to COLOR 2: the color range of the others (rainbows: that part of the rainbow). "
                                     + "SPEED 1.0x = normal. DUTY BAR FROM: riding shows the duty bar from this duty. Needs SLCM r41 or newer."
                                 : "OFF = nothing (riding still warns on low battery). STANDARD = battery, footpad sensors when stepped on. "
                                     + "BATTERY LEVEL: the battery gauge (live when riding). COLOR: for CLASSIC, COLOR SCAN, PULSE and WAVE."
@@ -13958,7 +13958,7 @@ Item {
         // quiet attribution line); nothing in the tour touches the board
         readonly property var pages: [
             ["✦", "REFLOAT GLOW", "WELCOME", "Built on Refloat 1.2.3 by Lukáš Hrázký (lukash) and the Refloat community, reimagined with a Neon Future style theme and a bunch of extra features. Swipe through what's new; it takes a minute."],
-            ["◔", "HOME SCREEN", "MAIN VIEW", "Speed, duty and current on the neon speedo. The side and front views tilt with your board, the battery bar shows your real charge. TILT slider and MAX SPEED / DUTY right there (plus MAX AIR, if you turn it on in Settings › PREFERENCES)."],
+            ["◔", "HOME SCREEN", "MAIN VIEW", "Speed, duty and current on the neon speedo. The side and front views tilt with your board, the battery bar shows your real charge. TILT slider and MAX SPEED / DUTY right there (plus MAX AIR; turn it off in Settings › PREFERENCES)."],
             ["≡", "PULL-UP SHEET", "SWIPE UP", "Drag the sheet up for TUNES, CONTROL, MIXER, DATA, BOARD STYLE and LEDS. Tap anywhere on the main view (except HORN) to put it away."],
             ["♫", "HORN", "HOME + CONTROL", "Hold HORN to beep through the motor, no extra hardware. Sound and volume (10/10 = 4 V) in CONTROL › HORN SETTINGS. It stays well within safe, low motor current."],
             ["⚙", "RIDE SETTINGS", "SETTINGS › RIDE", "Tap the gear, then RIDE. HAPTIC FEEDBACK: the warning tone at your duty or speed. PUSHBACK: when and how much the nose lifts (duty, speed, battery voltage). Both are Refloat's own settings and only save while the board is stopped.", "ride"],

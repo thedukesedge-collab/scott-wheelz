@@ -847,7 +847,7 @@ $('btnEdit').onclick = () => {
 // rf87: Neon Future tour (SETTINGS > PREFERENCES > SHOW TIPS & TRICKS), same pages as rinkTour in ui.qml.in
 const TOUR = [
   ["✦", "REFLOAT GLOW", "WELCOME", "Built on Refloat 1.2.3 by Lukáš Hrázký (lukash) and the Refloat community, reimagined with a Neon Future style theme and a bunch of extra features. Swipe through what's new; it takes a minute."],
-  ["◔", "HOME SCREEN", "MAIN VIEW", "Speed, duty and current on the neon speedo. The side and front views tilt with your board, the battery bar shows your real charge. TILT slider and MAX SPEED / DUTY right there (plus MAX AIR, if you turn it on in Settings › PREFERENCES)."],
+  ["◔", "HOME SCREEN", "MAIN VIEW", "Speed, duty and current on the neon speedo. The side and front views tilt with your board, the battery bar shows your real charge. TILT slider and MAX SPEED / DUTY right there (plus MAX AIR; turn it off in Settings › PREFERENCES)."],
   ["≡", "PULL-UP SHEET", "SWIPE UP", "Drag the sheet up for TUNES, CONTROL, MIXER, DATA, BOARD STYLE and LEDS. Tap anywhere on the main view (except HORN) to put it away."],
   ["♫", "HORN", "HOME + CONTROL", "Hold HORN to beep through the motor, no extra hardware. Sound and volume (10/10 = 4 V) in CONTROL › HORN SETTINGS. It stays well within safe, low motor current."],
   ["⚙", "RIDE SETTINGS", "SETTINGS › RIDE", "Tap the gear, then RIDE. HAPTIC FEEDBACK: the warning tone at your duty or speed. PUSHBACK: when and how much the nose lifts (duty, speed, battery voltage). Both are Refloat's own settings and only save while the board is stopped.", "ride"],
@@ -1717,8 +1717,8 @@ const animLabel = (k, v) => v === 0 ? ANIM_ZERO[k] : (LED_ANIMS[v] || LED_ANIMS[
 // CUSTOM (14, removed) = the row's default (as animVal in ui.qml.in)
 const ANIM_DEF = { ledAnimIdle: 13, ledAnimRide: 0, ledAnimDoze: 3, ledAnimBoot: 11, ledAnimShut: 0 };
 const animVal = k => { const v = P[k]; return v === 15 || v === 128 ? 13 : v === 14 || !(v >= 0 && v <= 13) ? ANIM_DEF[k] : v; };
-// rf200: 0 none (rainbows: always the whole rainbow), 1 one COLOR, 2 COLOR 1 -> COLOR 2
-const animColors = v => [0, 0, 0, 1, 0, 2, 0, 2, 2, 2, 2, 1, 1, 0][v] || 0, animHasSpeed = v => v > 0 && v !== 13;
+// rf200/201: 0 none, 1 one COLOR, 2 COLOR 1 -> COLOR 2 (rainbows: that slice of the rainbow)
+const animColors = v => [0, 2, 2, 1, 2, 2, 0, 2, 2, 2, 2, 1, 1, 0][v] || 0, animHasSpeed = v => v > 0 && v !== 13;
 // rf195: SLCM ADVANCED own colors / speed per row (as ledSender.slcmStyle() in ui.qml.in)
 const slcmStyle = () => (Array.isArray(P.slcmStyle) && P.slcmStyle.length === 15) ? P.slcmStyle : [4, 25, 10, 4, 25, 10, 4, 25, 10, 4, 25, 10, 4, 25, 10];
 const slcmNext = (cur, v) => { const l = RF_SET.filter(x => RF_HUE[x] >= 0); return v > cur ? (l.find(x => x > cur) ?? cur) : v < cur ? ([...l].reverse().find(x => x < cur) ?? cur) : cur; };
@@ -1951,7 +1951,7 @@ function renderLeds() {
   if (P.rfDutyTh === undefined) { P.rfDutyTh = 50; P.rfSens = true; }
   if (adv) cuStep('slcmDutySteps', 'DUTY BAR FROM', () => Math.min(85, Math.max(15, P.rfDutyTh)), 15, 85, 5, v => v + '%', v => { P.rfDutyTh = v; save(); renderLeds(); });
   $('slcmAnimHint').textContent = adv
-    ? 'COLOR: one-color animations; COLOR 1 to COLOR 2: the color range of the others; rainbows always use the whole rainbow. SPEED 1.0x = normal. DUTY BAR FROM: riding shows the duty bar from this duty. Needs SLCM r41 or newer.'
+    ? 'COLOR: one-color animations; COLOR 1 to COLOR 2: the color range of the others (rainbows: that part of the rainbow). SPEED 1.0x = normal. DUTY BAR FROM: riding shows the duty bar from this duty. Needs SLCM r41 or newer.'
     : 'OFF = nothing (riding still warns on low battery). STANDARD = battery, footpad sensors when stepped on. BATTERY LEVEL: the battery gauge (live when riding). COLOR: for CLASSIC, COLOR SCAN, PULSE and WAVE.';
   renderRf();
   renderBattery();
@@ -3211,7 +3211,7 @@ renderDmf();
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const fmtT = t => new Date(t).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
   const day = t => { const d = new Date(t); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); };
-  if (P.airShow === undefined) P.airShow = false;
+  if (P.airShow === undefined) P.airShow = true;  // rf201: on by default (user)
   if (!P.air) P.air = { cur: { max: 0, total: 0, jumps: 0, start: Date.now() }, trips: [], best: 0 };
   if (P.sheetOverlap === undefined) P.sheetOverlap = false;
   if (!P.wd) P.wd = { early: 0.2, high: 1.0, dur: 10, tail: 10, hist: [], days: {}, emerg: null };

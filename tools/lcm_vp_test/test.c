@@ -138,7 +138,7 @@ int main(void){
         assert(sent[17] == 13);                                     /* battery gauge */
         assert(sent[25] == 0x13);                                   /* CUSTOM block still there */
         assert(sent[33] == 0 && sent[34] == 120 && sent[35] == 20); /* idle row as hues / 2 */
-        assert(sent[36] == 0 && sent[37] == 180 && sent[38] == 0); /* rainbow: whole rainbow (rf200) */
+        assert(sent[36] == 0 && sent[37] == 0 && sent[38] == 0);   /* riding: built-in (no own colors) */
         assert(sent[45] == 170 && sent[46] == 0 && sent[47] == 50); /* shutdown row */
         assert(sent[48] == 50);                                     /* duty bar from 50 % */
         cl.status.duty_threshold = 1.0f; lcm_poll_response(&lcm, &st, 0, &md, 0);

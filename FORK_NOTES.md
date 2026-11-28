@@ -2414,3 +2414,15 @@ UI only (ui.qml.in + simulator); no firmware change.
   bar; RAINBOW SCAN changes color through the rainbow, COLOR SCAN is one
   color.
 - Onboarding Tour checked: no change.
+
+### Rainbows keep COLOR 1 / COLOR 2; MAX AIR on by default (v1.2.3-rf201)
+- User changed their mind on rf200: in ADVANCED the rainbows (RAINBOW
+  SCAN / MIRROR / BAR) keep COLOR 1 -> COLOR 2, which picks the part of the
+  rainbow they run through (SIMPLE: always the whole rainbow). The package
+  override from rf200 is removed (same as rf195-rf199 again). Kept from
+  rf200: KNIGHT RIDER, CLASSIC and COLOR SCAN show one COLOR row.
+- MAX AIR badge on by default (airShow true; riders who switched it off
+  keep their choice). Simulator the same.
+- Onboarding Tour: HOME SCREEN page now says MAX AIR is there and can be
+  turned off in Settings › PREFERENCES (was "if you turn it on"); simulator
+  tour the same.
