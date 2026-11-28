@@ -35,7 +35,7 @@ import time
 import traceback
 
 APP_NAME = "LCM Flasher"
-APP_VERSION = "2.4"
+APP_VERSION = "2.5"
 TARGET = "hk32f030mf4p6"
 
 FROZEN = getattr(sys, "frozen", False)
@@ -54,6 +54,11 @@ FLASH_BASE = 0x08000000
 FLASH_END = 0x08004000
 BL_APP_BASE = 0x08000600  # SLCM: bootloader 0x08000000-0x080005FF, app after
 UPDATE_ENTRY_SLOT = 0x0800001C  # bootloader update entry (vector slot 7)
+# HK32F030M FLASH->INT_VEC_OFFSET. Besides moving the vector table it also
+# moves READS of the first flash bytes (see vp_enter_bootloader() in the SLCM,
+# r40): while an SLCM app runs (offset 0x600), 0x08000000.. reads back the
+# app's own vectors, not the bootloader's.
+FLASH_INT_VEC_OFFSET = 0x40022074
 
 PROBE_CHECK_TIMEOUT_S = 25
 FLASH_TIMEOUT_S = 180  # whole job
@@ -214,8 +219,17 @@ def error_kind(text):
     return "other"
 
 
-def describe_flash(read32):
-    """What's on the LCM, from a few words of its flash."""
+def describe_flash(read32, vec_offset=0):
+    """What's on the LCM, from a few words of its flash. vec_offset is
+    FLASH->INT_VEC_OFFSET as read from the running chip."""
+    if vec_offset:
+        # an app linked after a bootloader is running: the bootloader is there
+        # (nothing else starts an app at this offset). Its vectors are read
+        # past the remapped window, at their real address.
+        app_sp = read32(FLASH_BASE + vec_offset)
+        if 0x20000000 < app_sp <= 0x20000800:
+            return "SLCM: bootloader + light firmware (running)"
+        return "bootloader + app at 0x%08X (running)" % (FLASH_BASE + vec_offset)
     sp = read32(FLASH_BASE)
     if sp == 0xFFFFFFFF:
         return "empty (no firmware)"
@@ -255,7 +269,7 @@ def check_job(conn, pack):
             cpuid = target.read32(0xE000ED00)
             core = "Cortex-M0" if (cpuid >> 4) & 0xFFF == 0xC20 else "CPUID %08X" % cpuid
             try:
-                fw = describe_flash(target.read32)
+                fw = describe_flash(target.read32, target.read32(FLASH_INT_VEC_OFFSET) & 0x3FFF)
             except Exception:
                 fw = "flash can't be read (protected?)"
             info = "HK32F030M (%s)" % core
@@ -308,6 +322,10 @@ def flash_job(conn, hex_path, pack):
             FileProgrammer(session, progress=progress).program(hex_path, file_format="hex")
 
             conn.send(("phase", "verify"))
+            if target.read32(FLASH_INT_VEC_OFFSET) & 0x3FFF:
+                # vector offset active: the first flash bytes would read back
+                # moved. A reset clears it; halted, nothing sets it again.
+                target.reset_and_halt()
             data = read_hex(hex_path)
             segs = segments(data)
             total = sum(len(b) for _, b in segs)

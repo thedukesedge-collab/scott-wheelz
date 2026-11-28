@@ -17,6 +17,13 @@ Script use: `LCM_Flasher.pyw` with Python + `pyocd~=0.34.0` and the HK32
 
 ## Changes
 
+- **2.5** (2026-11-28): fix: CHECK CONNECTION said "LCM firmware without
+  bootloader" on a running SLCM. On the HK32F030M the vector table offset
+  (FLASH->INT_VEC_OFFSET, 0x600 while the SLCM app runs) also moves reads of
+  the first flash bytes (same as noted in the SLCM's vp_enter_bootloader(),
+  r40), so the bootloader's slot read back as the app's. The check now reads
+  the offset first (still read only). Verify resets the chip first if the
+  offset is active, so the read-back can't be fooled the same way.
 - **2.4** (2026-11-28): 8-bit loading bar: chunky beveled blocks in a pixel
   frame, blinking block at the front, percentage in the middle, caption
   (CONNECTING / ERASING CHIP / LOADING / VERIFYING / COMPLETE) and a KB
