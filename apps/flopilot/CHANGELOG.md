@@ -265,3 +265,17 @@ the board's own settings and features the way RF Glow's screen does.
     sends it nothing.
   - Tests: 1.3 protocol, tilt, move, footpad swap, settings layout and
     release picking. Not bench-tested yet.
+
+**HORN**
+- Build 61: HORN under the swipe-up window again (user, Atom). Cause: on
+  the iPhone the safe-area insets can reach the page after its first
+  layout, without a window resize, so the Home Screen and HORN were laid
+  out for a screen ~90 px taller and the HORN ended up under the swipe-up
+  window (TILT right on top of it). The app now lays out again whenever the
+  screen area changes size. Reproduced in a browser test (insets applied
+  late) before the fix; fixed after; the earlier sizes / extra-row checks
+  still pass.
+- The Atom screenshot (build 59, before 1.3 support) also showed TOP SPEED
+  50 mph / MAX DUTY 100 %, ADC 0 V and ROLL 0: Refloat 1.3's data read with
+  the 1.2 format. Build 60 reads it right; hold TOP SPEED or MAX DUTY to
+  clear the wrong peaks.

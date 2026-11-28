@@ -477,7 +477,22 @@ function addUi() {
     paint();
     pg.insertBefore(card, pg.firstChild);
   }, 0));
-  // HORN above the swipe-up window: done in the simulator's applySheet()
+  // HORN above the swipe-up window: done in the simulator's applySheet().
+  // Its layout measures the screen once per window resize, but on the iPhone
+  // the safe-area insets (#phone's margin / height) can arrive after the first
+  // layout without a resize: the Home Screen and HORN were then laid out for a
+  // screen ~90 px taller, the HORN ending up under the swipe-up window. Lay
+  // out again whenever the screen area itself changes size.
+  const phoneEl = document.getElementById('phone');
+  if (phoneEl && typeof ResizeObserver === 'function' && typeof window.simLayout === 'function') {
+    let lastW = phoneEl.clientWidth, lastH = phoneEl.clientHeight;
+    new ResizeObserver(() => {
+      const w = phoneEl.clientWidth, h = phoneEl.clientHeight;
+      if (w === lastW && h === lastH) return;
+      lastW = w; lastH = h;
+      window.simLayout();
+    }).observe(phoneEl);
+  }
   initDataTab();
   reconnectSaved().then(ok => ok || (link.snap && scheduleRetry()));
 }
