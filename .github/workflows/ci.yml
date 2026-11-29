@@ -86,11 +86,9 @@ jobs:
           # the old "Latest build" (main builds for riders) is retired
           gh release delete latest-build --yes --cleanup-tag || true
           gh release delete dev-build --yes --cleanup-tag || true
-          # rf179: refloatglow-dev.vescpkg; refloatrm-dev.vescpkg (the old name)
           # is the same file, kept so links already shared keep working
           cp refloatglow.vescpkg refloatglow-dev.vescpkg
-          cp refloatglow.vescpkg refloatrm-dev.vescpkg
-          gh release create dev-build refloatglow-dev.vescpkg refloatrm-dev.vescpkg \
+          gh release create dev-build refloatglow-dev.vescpkg \
             --prerelease --latest=false \
             --title "DEV build $(cat version) (${GITHUB_SHA::7}) - bench testing only, NOT for riding" \
             --notes "Untested development build of Refloat Glow $(cat version) from commit ${GITHUB_SHA::7}. For bench testing with the wheel off the ground only. Riders: use the latest release (Releases > Latest). Refloat Glow is an unofficial modification of Refloat by Lukas Hrazky, not affiliated with or endorsed by the Refloat developers. License: GPL-3.0-or-later (LICENSE); full source of this build: https://github.com/thedukesedge-collab/scott-wheelz/tree/${GITHUB_SHA}; third-party notices: THIRD_PARTY_NOTICES.md." \
@@ -115,7 +113,5 @@ jobs:
                 --notes-file tools/release_notes.md && break
             sleep 15
           done
-          # rf179: also under the old name: packages up to rf178 look for refloatrm.vescpkg
-          cp refloatglow.vescpkg refloatrm.vescpkg
-          gh release upload "$TAG" refloatglow.vescpkg refloatrm.vescpkg --clobber
+          gh release upload "$TAG" refloatglow.vescpkg --clobber
           gh release edit "$TAG" --latest

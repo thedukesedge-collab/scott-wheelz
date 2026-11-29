@@ -1,20 +1,12 @@
-# Re-Float Rink-Mixed fork notes
+# Refloat Glow change log
 
-"Neon Future" is the name of the look (neon green/purple digital style on a
-dark grid). Older entries called it "Tron"; renamed in v1.2.3-rf43.
+Every change Refloat Glow makes to Refloat, one entry per build (`v1.2.3-rfN`),
+oldest first. "Neon Future" is the name of the app's look (neon green / purple
+on a dark grid; older entries call it "Tron").
 
-(Renamed from "Re-RinkFloat" in v1.2.3-rf32. The output file is still
-`rinkfloat.vescpkg` so the download link stays the same.)
-
-(Renamed from "Rink-Float" in v1.2.3-rf14. The output file is still
-`rinkfloat.vescpkg` so the download link stays the same.)
-
-(Renamed from "Scott Wheelz" in v1.2.3-rf1. The GitHub repo is still
-`scott-wheelz`, the output is now `rinkfloat.vescpkg`, and the app's saved
-settings category is still `scottWheelz` so nothing is lost.)
-
-Base: Refloat v1.2.3 (latest 1.2.x tag, commit 800a46b) — branch `scottwheelz`.
-Target firmware: VESC 6.05.
+Base: Refloat v1.2.3 (commit 800a46b). Target firmware: VESC 6.05 and later.
+The Refloat 1.3.1 line (branch `rfg-1.3`) has its own section at the end of
+that branch's copy.
 
 ## Firmware compatibility (checked)
 `vesc_pkg_lib/vesc_c_if.h` was diffed against bldc `release_6_05`
@@ -27,22 +19,17 @@ Target firmware: VESC 6.05.
 So the vendored header is safe for 6.05. Do not reorder or insert into
 `vesc_c_if.h`; if you call any 6.06+ function, NULL-check it like main.c does.
 
-## What was renamed
-- `package_name` -> `Scott Wheelz` (drives the C `PACKAGE_NAME` macro and every
-  `{{PACKAGE_NAME}}` in ui.qml.in, including thread names and UI text).
-  This also stops VESC Tool's update check offering to "update" you to
-  official Refloat, which would overwrite the fork.
-- `pkgdesc.qml`, `Makefile`: package name and output `scottwheelz.vescpkg`.
-- `src/conf/settings.xml`: config page is now "Scott Wheelz Cfg".
-- `lisp/package.lisp`: BMS thread/log names.
-- `version` -> `1.2.3-custom1`.
-
-To rename again: edit `package_name`, then the hard-coded name in
-`pkgdesc.qml`, `Makefile`, `settings.xml` <longName>, and `lisp/package.lisp`.
+## Package name
+- `package_name` (drives the C `PACKAGE_NAME` macro and every
+  `{{PACKAGE_NAME}}` in ui.qml.in, including thread names and UI text). A name
+  of its own also stops VESC Tool offering to "update" the board to official
+  Refloat, which would overwrite Refloat Glow.
+- Also hard-coded in `pkgdesc.qml`, `Makefile`, `settings.xml` <longName> and
+  `lisp/package.lisp`.
 
 ## Deliberately NOT changed
 - Package ID `101` in `src/main.c` (custom app-data protocol). Keeping it means
-  Refloat-aware apps/remotes keep working. Don't run Scott Wheelz and Refloat
+  Refloat-aware apps/remotes keep working. Don't run Refloat Glow and Refloat
   side by side. Change it only if you also want a new, incompatible protocol.
 - C identifiers (`RefloatConfig`, `refloat_thd`, `confparser_*_refloatconfig`).
   Renaming them is churn with no runtime effect and makes upstream merges harder.
@@ -57,10 +44,10 @@ Needs `arm-none-eabi-gcc` (GNU Arm Embedded) and `vesc_tool` on PATH
 
     make VESC_TOOL=/path/to/vesc_tool
 
-Install: VESC Tool > VESC Packages > load the custom `scottwheelz.vescpkg`.
+Install: VESC Tool > VESC Packages > load `refloatglow.vescpkg`.
 Back up your XML config first. First test with the wheel off the ground.
 
-## Scott Wheelz features
+## Features
 
 ### Current layout (update 3)
 There is no separate Board tab any more. Everything lives on the stock main
@@ -174,10 +161,9 @@ current and heat, especially at standstill.
   Plots get `neon: true` (dark background, purple axes and labels); series
   keep their own colors.
 
-### Rename and neon battery bar (v1.2.3-rf1)
-- Package renamed to **Rink-Float** (`package_name`, `pkgdesc.qml`,
-  `Makefile`, `settings.xml` -> "Rink-Float Cfg", `lisp/package.lisp`, CI
-  workflows, README, code comments). Output: `rinkfloat.vescpkg`.
+### Package name and neon battery bar (v1.2.3-rf1)
+- The package got its own name (`package_name`, `pkgdesc.qml`, `Makefile`,
+  `settings.xml`, `lisp/package.lisp`, CI workflows, README, comments).
 - Battery bar: neon fill whose hue fades smoothly from green (100%) through
   yellow/orange to red (0%), `Qt.hsva(level * 140/360, ...)`, with a Glow that
   gets stronger as the level drops. Color changes animate over 1.5 s.
@@ -293,13 +279,11 @@ Replaces the fixed 1 s max / 1 s cooldown (update 4):
   dips at about +-33, ends level again, straight segments between kinks,
   ends cut at an angle. Footpads sit on the slimmer rail.
 
-### Rename to Re-RinkFloat, README credits (v1.2.3-rf14)
-- Package name is now **Re-RinkFloat** (`package_name`, `pkgdesc.qml`,
-  `Makefile`, `settings.xml` "Re-RinkFloat Cfg", `lisp/package.lisp`, UI
-  text, comments). Output file is still `rinkfloat.vescpkg`; app settings
-  category is still `scottWheelz`.
+### Package name, README credits (v1.2.3-rf14)
+- Package renamed (`package_name`, `pkgdesc.qml`, `Makefile`,
+  `settings.xml`, `lisp/package.lisp`, UI text, comments).
 - `package_README.md` (shown by VESC Tool when the package loads) now
-  lists the Re-RinkFloat additions and says the fork was vibe-coded on top
+  lists the Refloat Glow additions and says the fork was vibe-coded on top
   of Refloat, with all credit to Lukas Hrazky (lukash).
 
 ### Side view cleanup (v1.2.3-rf15)
@@ -360,11 +344,11 @@ Replaces the fixed 1 s max / 1 s cooldown (update 4):
   screen and panel, kept in step with the package.
 - Package drawings rendered sharper to match the simulator.
 
-### Rename to Re-Float Rink-Mixed (v1.2.3-rf32)
-- New name and RE:FLOAT — RINK-MIXED title strip; the config tab is back
-  to Refloat's own "Refloat Cfg".
-- Rink-Mixed phone app started in `apps/rinkmixed` (Flutter, phase 1:
-  connect + live dashboard).
+### Package name, phone app (v1.2.3-rf32)
+- Package renamed, with a new title strip; the config tab is back to
+  Refloat's own "Refloat Cfg".
+- First phone app started (Flutter, phase 1: connect + live dashboard;
+  later replaced by FloPilot).
 
 ### Free-spin limiter (v1.2.3-rf33, rf34)
 - CONTROL tab: optional top-speed limit that only acts while the tire is
@@ -766,8 +750,7 @@ Replaces the fixed 1 s max / 1 s cooldown (update 4):
 - SNOOZE BREATHING on/off: VP flag 0x20 (the SLCM already supported it, the
   package now passes and stores it).
 
-### refloatrm, lighter package, older SLCMs back, quick light switches, neon dialogs (v1.2.3-rf70)
-- The package file is now **refloatrm.vescpkg** (release asset too).
+### Lighter package, older SLCMs back, quick light switches, neon dialogs (v1.2.3-rf70)
 - The SLCM firmware image is no longer embedded (it made the package heavy
   and slow to install / load). The package carries only the SLCM version
   it goes with (for CHECK LCM); to flash, the rider picks
@@ -1077,7 +1060,7 @@ Replaces the fixed 1 s max / 1 s cooldown (update 4):
 
 ### Neon tips & tricks tour, simpler colors (v1.2.3-rf87)
 - SETTINGS > Show tips & tricks opens a Neon Future tour (rinkTour) of the
-  Rink-Mixed features: home screen, sheet, horn, the MIXER (play live, REC,
+  Refloat Glow features: home screen, sheet, horn, the MIXER (play live, REC,
   PLAY / SAVE / DONE, MY MELODIES), board style, lights, battery gauge,
   sound, updates, safety. Swipe or BACK / NEXT. (Upstream's hints still
   show on first start.) Same tour in the simulator.
@@ -1510,12 +1493,11 @@ balancing. Audit of every change against upstream Refloat v1.2.3:
   from LIVE / REC (SwPill.litColor).
 
 ### Project standards, GPL notices (v1.2.3-rf135)
-- Official project name: Refloat rink-mixed (refloatRM). CLAUDE.md holds
+- CLAUDE.md holds
   the permanent development standards (attribution, GPL-3.0 compliance,
   safety, build sign-off) and the project facts.
 - GPL-3.0 section 5a: every upstream Refloat file changed by this fork now
-  carries "Modified by Refloat rink-mixed (refloatRM), 2026. See
-  FORK_NOTES.md." under the original copyright lines (comments only, no
+  carries a "Modified by ..., 2026. See FORK_NOTES.md." line under the original copyright lines (comments only, no
   code change).
 
 ### STATUS BAR tile: the board's front with a live status bar (v1.2.3-rf136)
@@ -1552,7 +1534,7 @@ balancing. Audit of every change against upstream Refloat v1.2.3:
 - CI: new "Static analysis" step (tools/static_analysis.sh, clang-tidy:
   clang static analyzer + bugprone checks on every src/*.c). Findings on
   lines that are word-for-word upstream Refloat v1.2.3 are reported only;
-  any finding on a line added or changed by refloatRM fails the build.
+  any finding on a line added or changed by Refloat Glow fails the build.
 - Fixed the three findings on fork lines (no behaviour change):
   lcm_light_ctrl_request reads the 3 brightness bytes by fixed index (the
   `min(cfg[idx++], ..)` form was correct - the macro evaluates once - but
@@ -1570,7 +1552,7 @@ balancing. Audit of every change against upstream Refloat v1.2.3:
   buzz settings (part of the saved horn words and the app protocol).
 
 ### Tap the version line to read the notice again (v1.2.3-rf141)
-- Tapping the RE:FLOAT — RINK-MIXED version line at the bottom of the
+- Tapping the version line at the bottom of the
   screen opens the "Before you start" notice again (Scout's Honor at its
   bottom), also after "Don't show this again". UI only.
 
@@ -1582,7 +1564,7 @@ balancing. Audit of every change against upstream Refloat v1.2.3:
 ### Start notice page 2: BACK TO REFLOAT 1.2.3 (v1.2.3-rf143)
 - The "Before you start" notice has two pages: NEXT › leads to a "don't
   trust the AI code" picture (240x240 JPEG, 11.7 KB, embedded) with
-  CONTINUE WITH refloatRM, ↶ BACK TO REFLOAT 1.2.3 and ‹ BACK.
+  CONTINUE, ↶ BACK TO REFLOAT 1.2.3 and ‹ BACK.
 - BACK TO REFLOAT 1.2.3 opens a confirm window (board connected and
   stopped, back up the Refloat Cfg, tune carries over, LCM firmware not
   changed, how to come back). INSTALL 1.2.3 downloads the official,
@@ -1599,14 +1581,14 @@ balancing. Audit of every change against upstream Refloat v1.2.3:
 - No firmware (C) changes. QML only, plus CI.
 
 ### Repository: attribution, license notices, upstream history (v1.2.3-rf144)
-- README.md opens with what refloatRM is (an unofficial Refloat
+- README.md opens with what Refloat Glow is (an unofficial Refloat
   modification, not affiliated with the Refloat developers), credits,
   license, AI-assisted note, download channels and a safety warning;
   Refloat's own README follows unchanged. CONTRIBUTING.md got a one-line
-  note on where refloatRM issues go.
-- License notices (comments only, no code change): the "Modified by refloatRM"
+  note on where Refloat Glow issues go.
+- License notices (comments only, no code change): the "Modified by Refloat Glow"
   line on lisp/package.lisp, lisp/bms.lisp and pkgdesc.qml; SPDX
-  GPL-3.0-or-later headers on 28 refloatRM-written files (src/battery_curve,
+  GPL-3.0-or-later headers on 28 Refloat Glow-written files (src/battery_curve,
   src/lcm_fw, the LCM bootloader, the flasher, tests and tools).
 - New THIRD_PARTY_NOTICES.md (ALCM, ARM CMSIS license text, HK32 library,
   flasher and app dependencies; open items marked NEEDS REVIEW).
@@ -1642,13 +1624,11 @@ balancing. Audit of every change against upstream Refloat v1.2.3:
   ("REFLOAT — GLOW"), the start notice and page 2, the tour WELCOME page,
   the update windows, the simulator, README / package README, RELEASING.md,
   THIRD_PARTY_NOTICES.md, release-note text, and the "Modified by" notices
-  in file headers ("Refloat Glow (formerly Refloat rink-mixed)").
+  in file headers.
 - Lisp console messages say "[Refloat Glow]"; the BMS thread is named
   "Refloat Glow BMS" (same length as before).
-- Kept on purpose: the GitHub repo name, the download file names
-  refloatrm.vescpkg / refloatrm-dev.vescpkg (links and the in-app update
-  check), the QML settings category scottWheelz (saved app settings), old
-  names in this changelog and in older code comments.
+- Kept on purpose: the GitHub repo name and the QML settings category
+  (saved app settings).
 - The package name is only a label (saved tunes record it; VESC Tool's store
   lookup); installing over an older build works as before. No firmware
   logic changes.
@@ -1697,10 +1677,8 @@ balancing. Audit of every change against upstream Refloat v1.2.3:
   except on the HORN button: it sounds the horn as usual and the sheet
   stays up, so horn settings can be tried right away. Same horn limits as
   before (commands.sendHorn, per-press timer, budget).
-- Old project names ("Rink-Float", "Re-Float Rink-Mixed", ...) replaced
-  with Refloat Glow in docs, comments and file notices (comments only in
-  C / Lisp). Identifiers (rinkmixed app id, file names, settings
-  category) kept on purpose.
+- Older project names replaced with Refloat Glow in docs, comments and file
+  notices (comments only in C / Lisp).
 
 ### COLOR 2 for FADE / PULSE / STROBE (v1.2.3-rf151)
 - Refloat LED view (HEAD/TAIL ADVANCED, STATUS BAR): the second color of
@@ -2024,9 +2002,7 @@ balancing. Audit of every change against upstream Refloat v1.2.3:
 ### Download file named refloatglow (v1.2.3-rf179)
 - The package builds as `refloatglow.vescpkg`; the dev build downloads as
   `refloatglow-dev.vescpkg`, rider releases as `refloatglow.vescpkg` /
-  `refloatglow-<version>.vescpkg`. The old `refloatrm` names are uploaded too
-  (same file) so links already shared and older packages' CHECK FOR UPDATES
-  keep working. CHECK FOR UPDATES takes refloatglow.vescpkg first.
+  `refloatglow-<version>.vescpkg`.
 - Onboarding Tour checked: no file names shown; no change.
 
 ### Controller beeper only in Settings (v1.2.3-rf180)

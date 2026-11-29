@@ -2510,7 +2510,7 @@ function updCheck() {
         : res.status !== 200 ? done(null, 'GitHub answered ' + res.status + '. Try again later.')
         : res.json().then(j => {
           const r = { tag: j.tag_name, version: j.tag_name.replace(/^v/, ''), name: j.name || j.tag_name, notes: j.body || '', page: j.html_url, pkgUrl: '', hexUrl: '', slcm: '' };
-          (j.assets || []).forEach(a => { if (a.name === 'refloatglow.vescpkg' || (a.name === 'refloatrm.vescpkg' && !r.pkgUrl)) r.pkgUrl = a.browser_download_url; else if (a.name === 'SLCM.hex') r.hexUrl = a.browser_download_url; else { const m = /^slcm-(r\d+-[0-9a-f]+)\.txt$/.exec(a.name); if (m) r.slcm = m[1]; } });
+          (j.assets || []).forEach(a => { if (a.name === 'refloatglow.vescpkg') r.pkgUrl = a.browser_download_url; else if (a.name === 'SLCM.hex') r.hexUrl = a.browser_download_url; else { const m = /^slcm-(r\d+-[0-9a-f]+)\.txt$/.exec(a.name); if (m) r.slcm = m[1]; } });
           done(r);
         }))
       .catch(() => done(null, 'Couldn’t reach GitHub. Check the phone’s internet connection and try again.'));
