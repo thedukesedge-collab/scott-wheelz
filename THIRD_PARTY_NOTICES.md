@@ -31,7 +31,7 @@ dependencies, including pyusb (BSD) and libusb (LGPL-2.1).
 **Status: NEEDS REVIEW**: the exact bundled list and its notices have not
 been collected yet.
 
-## Phone app (branch `app-android`, `apps/rinkmixed-android`)
+## FloPilot phone app (branches `flopilot`, `app-android`)
 
 The app's own code is GPL-3.0-or-later. It is built with Capacitor
 (`@capacitor/core`, `@capacitor/android`, `@capacitor/ios`; MIT) and

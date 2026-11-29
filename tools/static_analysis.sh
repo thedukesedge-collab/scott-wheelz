@@ -1,7 +1,7 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Part of Refloat Glow, 2026. See FORK_NOTES.md.
-# refloatRM: static analysis of the package C code (clang-tidy: the clang
+# Refloat Glow: static analysis of the package C code (clang-tidy: the clang
 # static analyzer + bug-prone patterns), host build of the sources.
 #
 # Run from the repo root after a normal build (src/conf has its generated
@@ -36,7 +36,7 @@ for f in src/*.c; do
 done > /tmp/sa.txt
 cat /tmp/sa.txt
 if grep -q "^\[NEW\]" /tmp/sa.txt; then
-    echo "FAIL: findings on lines added or changed by refloatRM (marked NEW)"
+    echo "FAIL: findings on lines added or changed by Refloat Glow (marked NEW)"
     exit 1
 fi
-echo "OK: no findings on lines added or changed by refloatRM"
+echo "OK: no findings on lines added or changed by Refloat Glow"

@@ -2,9 +2,9 @@ REFLOAT GLOW
 
 Permanent Project Instructions & Development Standards
 
-The official name of this project is Refloat Glow (renamed by the user on 2026-11-21; it was Refloat rink-mixed, abbreviated refloatRM, and before that “Scott Wheels” / Scott Wheelz).
+The official name of this project is Refloat Glow.
 
-This replaces all previous project names. Download file names are `refloatglow.vescpkg` / `refloatglow-dev.vescpkg` (user, 2026-11-22, rf179); releases also carry the old `refloatrm` names as copies so old links and older packages' update check keep working.
+Earlier project names are not used anywhere on GitHub (user, 2026-11-28). Download file names are `refloatglow.vescpkg` / `refloatglow-dev.vescpkg`.
 
 These instructions apply to all future development, modifications, firmware builds, documentation, testing, and releases.
 
@@ -176,7 +176,7 @@ Maintain these instructions in the project’s persistent configuration, prefera
 
 Your first action after receiving this prompt:
 
-1. Review the current project structure and identify all existing references to “Scott Wheels.”
+1. Review the current project structure and identify any references to earlier project names.
 2. Update project-facing references to “Refloat Glow” where appropriate, without modifying historical attribution, third-party notices, or upstream copyright records.
 3. Identify the upstream Refloat revision and licensing files.
 4. Review existing build sign-off requirements and incorporate the new sections without deleting unrelated requirements.
@@ -189,11 +189,9 @@ Do not begin changing safety-critical firmware behavior as part of this naming a
 
 ## Project facts (keep current)
 
-- Name: **Refloat Glow** (since v1.2.3-rf147; package_name, UI title
-  "REFLOAT — GLOW"). Earlier names: "Scott Wheelz" (until v1.2.3-rf1),
-  Rink-Float, Re-RinkFloat, Re-Float Rink-Mixed, Refloat rink-mixed (refloatRM).
-  The user asked to drop "rink" from the name. Old names stay in FORK_NOTES.md
-  history and in old code comments.
+- Name: **Refloat Glow** (package_name, UI title "REFLOAT — GLOW"). Earlier
+  names are not used anywhere on GitHub: not in docs, code comments, file or
+  release names (user, 2026-11-28; git history can't be rewritten).
 - Upstream: Refloat **v1.2.3**, commit **800a46b** (https://github.com/lukash/refloat),
   GPL-3.0-or-later (`LICENSE`). Refloat author: Lukáš Hrázký (lukash); Float
   authors: Mitch Lustig, Dado Mista, Nico Aleman, based on work by Benjamin Vedder.
@@ -201,9 +199,6 @@ Do not begin changing safety-critical firmware behavior as part of this naming a
   - GitHub repo `thedukesedge-collab/scott-wheelz` (download / update URLs).
   - QML Settings category `scottWheelz` (renaming wipes every user's saved app
     settings).
-  - Historical entries in FORK_NOTES.md.
-  - Old download names `refloatrm.vescpkg` / `refloatrm-dev.vescpkg` uploaded as copies next to the refloatglow ones (links,
-    in-app update check).
 - Git history: upstream Refloat history through v1.2.3 is joined into `main`
   (merge -s ours, rf144). Remote `upstream` = lukash/refloat with
   `tagOpt --no-tags`. NEVER push upstream tags (v1.2.3, v1.3.x...) here: they
@@ -229,7 +224,7 @@ Do not begin changing safety-critical firmware behavior as part of this naming a
   remote.c (4 deg remote tilt cap), haptic_feedback.c (motor tones).
 - Checks available here: CI (`.github/workflows`): package build + clang-format,
   QML lint (`tools/qmltest`), LCM VP unit test (`tools/lcm_vp_test/run.sh`),
-  app protocol tests (`apps/rinkmixed-android`, branch `app-android`).
+  app protocol tests (`apps/flopilot`, branch `flopilot`).
   No hardware is connected to this environment: hardware tests are always
   NOT VERIFIED unless the user reports them.
 

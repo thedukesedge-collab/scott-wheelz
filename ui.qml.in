@@ -2315,7 +2315,7 @@ Item {
         readonly property int c_LCM_TEST_BEEP: 127  // Refloat Glow: light module test beep
         readonly property int c_LCM_FW: 128  // Refloat Glow: LCM firmware update relay
         readonly property int c_LCM_BATTERY: 129  // Refloat Glow: battery curve for the LCM status bar
-        readonly property int c_LCM_DEVICE_INFO: 27  // Refloat: the LCM's own name (Re-Float: "VPBL-<hash>")
+        readonly property int c_LCM_DEVICE_INFO: 27  // Refloat: the LCM's own name (SLCM: "VPBL-r<N>-<hash>")
 
         // IEEE-754 16-bit floating-point format (without infinity and NaNs)
         // Dynamic range: +-131008.0
