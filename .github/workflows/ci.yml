@@ -86,7 +86,6 @@ jobs:
           # the old "Latest build" (main builds for riders) is retired
           gh release delete latest-build --yes --cleanup-tag || true
           gh release delete dev-build --yes --cleanup-tag || true
-          # is the same file, kept so links already shared keep working
           cp refloatglow.vescpkg refloatglow-dev.vescpkg
           gh release create dev-build refloatglow-dev.vescpkg \
             --prerelease --latest=false \
