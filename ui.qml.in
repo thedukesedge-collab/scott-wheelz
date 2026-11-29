@@ -1390,7 +1390,7 @@ Item {
                 var assets = j.assets || [];
                 for (var i = 0; i < assets.length; i++) {
                     var n = assets[i].name || "";
-                    if (n === "refloatglow.vescpkg" || (n === "refloatrm.vescpkg" && !r.pkgUrl)) r.pkgUrl = assets[i].browser_download_url;  // rf179: new name, old one as fallback
+                    if (n === "refloatglow.vescpkg") r.pkgUrl = assets[i].browser_download_url;
                     else if (n === "SLCM.hex") r.hexUrl = assets[i].browser_download_url;
                     else {
                         // CI adds "slcm-r<N>-<hash>.txt": the SLCM version, readable without a download
@@ -2213,7 +2213,7 @@ Item {
         readonly property int c_LCM_TEST_BEEP: 127  // Refloat Glow: light module test beep
         readonly property int c_LCM_FW: 128  // Refloat Glow: LCM firmware update relay
         readonly property int c_LCM_BATTERY: 129  // Refloat Glow: battery curve for the LCM status bar
-        readonly property int c_LCM_DEVICE_INFO: 27  // Refloat: the LCM's own name (Re-Float: "VPBL-<hash>")
+        readonly property int c_LCM_DEVICE_INFO: 27  // Refloat: the LCM's own name (SLCM: "VPBL-r<N>-<hash>")
 
         // IEEE-754 16-bit floating-point format (without infinity and NaNs)
         // Dynamic range: +-131008.0
@@ -2580,7 +2580,7 @@ Item {
     // Refloat Glow: app-side display settings
     Settings {
         id: swSettings
-        category: "scottWheelz"  // old name kept so saved settings survive the rename
+        category: "scottWheelz"  // fixed key: renaming it would reset saved app settings
 
         property int railStyle: 0  // 0 straight, 1 WTF, 2 Atom
         property int tireStyle: 0  // 0 treaded, 1 slick
