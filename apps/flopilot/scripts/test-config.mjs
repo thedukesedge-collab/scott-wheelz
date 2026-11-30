@@ -137,4 +137,24 @@ assert0((await mc.removeLimit()) === '' && parseMcconf(mflash).get('l_max_erpm')
   ok(d13.set('leds.status.motor_utilization_threshold', 0.6) && Math.abs(d13.get('leds.status.motor_utilization_threshold') - 0.6) < 0.01, '1.3 threshold writes');
   ok(d13.set('fault_pitch', 70) && d13.get('fault_pitch') === 70, '1.3 fault_pitch (integer)');
 }
+// LED view: the color / effect view only for LEDs the controller drives
+// itself (LED Mode Internal / Both). A light module (External: SLCM,
+// Floatwheel LCM) never gets it, whatever LED counts Refloat's config has.
+{
+  const { fromConfig } = await import('../src/ledsync.js');
+  const hwOf = (mode, front, rear, status) => {
+    const d = c.copy();
+    d.set('hardware.leds.mode', mode); d.set('hardware.leds.front.count', front); d.set('hardware.leds.rear.count', rear); d.set('hardware.leds.status.count', status);
+    ok(d.get('hardware.leds.mode') === mode && d.get('hardware.leds.front.count') === front, 'LED fields set');
+    return fromConfig({}, d);
+  };
+  let h = hwOf(2, 10, 10, 10);
+  ok(h.hw === 2 && !h.rgb && !h.status, 'External (SLCM / LCM) with LED counts: no color view');
+  h = hwOf(1, 10, 0, 0);
+  ok(h.rgb && !h.status, 'Internal: color view');
+  h = hwOf(3, 0, 10, 10);
+  ok(h.rgb && h.status, 'Both: color view and status bar');
+  h = hwOf(0, 10, 10, 10);
+  ok(!h.rgb && !h.status, 'Off: nothing');
+}
 console.log('config tests passed (' + layout.fields.length + ' fields, ' + size + ' bytes)');

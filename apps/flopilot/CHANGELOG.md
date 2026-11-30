@@ -279,3 +279,14 @@ the board's own settings and features the way RF Glow's screen does.
   50 mph / MAX DUTY 100 %, ADC 0 V and ROLL 0: Refloat 1.3's data read with
   the 1.2 format. Build 60 reads it right; hold TOP SPEED or MAX DUTY to
   clear the wrong peaks.
+
+## 2026-11-30 (Mon)
+
+**LEDS: no head / tail light colors on SLCM / Floatwheel LCM boards**
+- The color / effect view for head and tail lights only shows for LEDs the
+  controller drives itself (Refloat LED Mode Internal or Both), the same
+  check as the package (rf190). Before, a board with LED Mode External (an
+  SLCM or Floatwheel LCM runs the lights) still got it if Refloat's front /
+  rear LED counts were above 0. Floatwheel head / tail lights are white /
+  red only: those boards keep ON / OFF, riding and idle brightness and
+  snooze breathing. Test added.

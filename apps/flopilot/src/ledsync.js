@@ -62,7 +62,7 @@ function desired(P) {
 }
 const same = (a, b) => typeof a === 'number' && typeof b === 'number' ? Math.abs(a - b) < 1e-4 : a === b;
 
-function fromConfig(P, c) {
+export function fromConfig(P, c) {
   const g = n => c.get(n);
   P.ledHead = g('leds.headlights_on');
   P.ledHeadPct = pct(g('leds.headlights.brightness'));
@@ -110,9 +110,13 @@ function fromConfig(P, c) {
   const hw = g('hardware.leds.mode');
   return {
     hw,
-    // as RF Glow's rgbAvail / rfStatusAvail: controller-driven strips set up
-    rgb: hw !== 0 && (g('hardware.leds.front.count') > 0 || g('hardware.leds.rear.count') > 0),
-    status: hw !== 0 && g('hardware.leds.status.count') > 0,
+    // as RF Glow's rgbAvail / rfStatusAvail (rf190): only LEDs the controller
+    // drives itself (LED Mode Internal or Both, bit 0). External = a light
+    // module runs them (SLCM, Floatwheel LCM): its head / tail lights are
+    // white / red only, so never the color / effect view, whatever LED counts
+    // are left in Refloat's config
+    rgb: (hw & 1) !== 0 && (g('hardware.leds.front.count') > 0 || g('hardware.leds.rear.count') > 0),
+    status: (hw & 1) !== 0 && g('hardware.leds.status.count') > 0,
   };
 }
 
