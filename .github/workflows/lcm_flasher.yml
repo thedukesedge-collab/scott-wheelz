@@ -104,8 +104,11 @@ jobs:
         include:
           - runner: macos-15
             arch: arm64
+            python: '3.10'
+          # 3.11: GitHub's x64 macOS Python 3.10 has a mismatched Tk (8.5/8.6)
           - runner: macos-15-intel
             arch: intel
+            python: '3.11'
     runs-on: ${{ matrix.runner }}
     permissions:
       contents: write
@@ -114,7 +117,7 @@ jobs:
 
       - uses: actions/setup-python@v5
         with:
-          python-version: '3.10'
+          python-version: ${{ matrix.python }}
 
       - name: Install pyocd + PyInstaller
         run: python -m pip install "pyocd~=0.34.0" pyinstaller
