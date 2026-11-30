@@ -1250,6 +1250,10 @@ def run_gui(initial_file=None, test=None):
             self.root.destroy()
 
     root = tk.Tk()
+    if MAC:
+        # Tk on macOS draws a point as one pixel (72 dpi); Windows uses 96 dpi.
+        # Same scale as on Windows, so the text has the size the layout expects.
+        root.tk.call("tk", "scaling", 96.0 / 72.0)
     errors = []
     if test:
         def report(exc, val, tb):
