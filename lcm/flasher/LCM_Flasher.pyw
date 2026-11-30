@@ -602,6 +602,12 @@ def run_gui(initial_file=None, test=None):
     NEON = ["#ff2bd6", "#ff4f9a", "#ff8a3d", "#ffe600", "#39ff14", "#00ffa8", "#00e5ff",
             "#3d8bff", "#9b4dff"]
     MONO = "Consolas" if os.name == "nt" else ("Menlo" if MAC else "Courier")
+
+    def F(size):
+        """Font size: Tk on macOS draws a point as one pixel (72 dpi, and it
+        ignores tk scaling for fonts); Windows uses 96 dpi. Scaled up on a Mac
+        so the text has the size the layout was made for."""
+        return int(round(size * 96.0 / 72.0)) if MAC else size
     W = 640
 
     def shade(color, k):
@@ -629,9 +635,9 @@ def run_gui(initial_file=None, test=None):
             self.blocks = []
             self.c.bind("<Configure>", lambda e: self.layout())
             self.caption = self.c.create_text(0, 8, anchor="w", fill=YELLOW,
-                                              font=(MONO, 9, "bold"), text="READY")
+                                              font=(MONO, F(9), "bold"), text="READY")
             self.right = self.c.create_text(0, 8, anchor="e", fill=CYAN,
-                                            font=(MONO, 9, "bold"), text="")
+                                            font=(MONO, F(9), "bold"), text="")
             self.frame_out = self.c.create_rectangle(0, 0, 0, 0, outline=CYAN, width=2)
             self.frame_in = self.c.create_rectangle(0, 0, 0, 0, outline="#000000", width=2,
                                                     fill="#000000")
@@ -639,9 +645,9 @@ def run_gui(initial_file=None, test=None):
                 self.blocks.append((self.c.create_rectangle(0, 0, 0, 0, width=0),
                                     self.c.create_rectangle(0, 0, 0, 0, width=0),
                                     self.c.create_rectangle(0, 0, 0, 0, width=0)))
-            self.pct_shadow = self.c.create_text(0, 0, fill="#000000", font=(MONO, 12, "bold"),
+            self.pct_shadow = self.c.create_text(0, 0, fill="#000000", font=(MONO, F(12), "bold"),
                                                  text="")
-            self.pct = self.c.create_text(0, 0, fill="#ffffff", font=(MONO, 12, "bold"),
+            self.pct = self.c.create_text(0, 0, fill="#ffffff", font=(MONO, F(12), "bold"),
                                           text="")
 
         def pack(self, **kw):
@@ -729,7 +735,7 @@ def run_gui(initial_file=None, test=None):
             self.frame = tk.Frame(parent, bg=fg, padx=1, pady=1)
             opts = dict(text=text, bg=PANEL, fg=fg, activebackground=EDGE,
                         activeforeground=fg, relief="flat", bd=0,
-                        font=(MONO, 13 if big else 9, "bold"), cursor="hand2",
+                        font=(MONO, F(13) if big else 9, "bold"), cursor="hand2",
                         padx=10, pady=6 if big else 3, highlightthickness=0,
                         disabledforeground="#4b4570")
             if MAC:
@@ -797,10 +803,10 @@ def run_gui(initial_file=None, test=None):
             self.check_btn = neon_button(top, "CHECK\nCONNECTION", self.check_probe)
             self.check_btn.pack(side="right", padx=(8, 0))
             self.fw_var = tk.StringVar(value="")
-            tk.Label(c1, textvariable=self.fw_var, bg=PANEL, fg=TEXT, font=(MONO, 9),
+            tk.Label(c1, textvariable=self.fw_var, bg=PANEL, fg=TEXT, font=(MONO, F(9)),
                      anchor="w").pack(fill="x", pady=(4, 0))
             tk.Label(c1, text="battery disconnected // 3.3V  SWDIO  SWCLK  GND to the LCM",
-                     bg=PANEL, fg=MUTED, font=(MONO, 9), anchor="w").pack(fill="x", pady=(2, 0))
+                     bg=PANEL, fg=MUTED, font=(MONO, F(9)), anchor="w").pack(fill="x", pady=(2, 0))
 
             # 2 - firmware
             c2 = self.panel(body, "02", "FIRMWARE")
@@ -810,11 +816,11 @@ def run_gui(initial_file=None, test=None):
             self.choose_btn.pack(side="left")
             self.file_var = tk.StringVar(value="no file loaded")
             tk.Label(row, textvariable=self.file_var, bg=PANEL, fg=TEXT, anchor="w",
-                     font=(MONO, 10, "bold")).pack(side="left", fill="x", expand=True,
+                     font=(MONO, F(10), "bold")).pack(side="left", fill="x", expand=True,
                                                     padx=(10, 0))
             self.kind_var = tk.StringVar(value="")
             self.kind_lbl = tk.Label(c2, textvariable=self.kind_var, bg=PANEL, fg=MUTED,
-                                     anchor="w", justify="left", font=(MONO, 9),
+                                     anchor="w", justify="left", font=(MONO, F(9)),
                                      wraplength=W - 70)
             self.kind_lbl.pack(fill="x", pady=(6, 0))
 
@@ -827,12 +833,12 @@ def run_gui(initial_file=None, test=None):
             self.progress.pack(fill="x", pady=(10, 6))
             self.status_var = tk.StringVar(value="")
             self.status_lbl = tk.Label(c3, textvariable=self.status_var, bg=PANEL, fg=TEXT,
-                                       anchor="w", justify="left", font=(MONO, 11, "bold"),
+                                       anchor="w", justify="left", font=(MONO, F(11), "bold"),
                                        wraplength=W - 70)
             self.status_lbl.pack(fill="x")
             self.hint_var = tk.StringVar(value="")
             tk.Label(c3, textvariable=self.hint_var, bg=PANEL, fg=MUTED, anchor="w",
-                     justify="left", font=(MONO, 9), wraplength=W - 70).pack(fill="x")
+                     justify="left", font=(MONO, F(9)), wraplength=W - 70).pack(fill="x")
 
             # details
             bar = tk.Frame(body, bg=BG)
@@ -841,7 +847,7 @@ def run_gui(initial_file=None, test=None):
             self.details_btn.pack(side="left")
             neon_button(bar, "COPY DETAILS", self.copy_log, fg=MUTED).pack(side="left", padx=6)
             self.log_frame = tk.Frame(body, bg=BG)
-            self.log = tk.Text(self.log_frame, height=9, font=(MONO, 9), wrap="word",
+            self.log = tk.Text(self.log_frame, height=9, font=(MONO, F(9)), wrap="word",
                                state="disabled", relief="flat", bg="#000000", fg=GREEN,
                                insertbackground=GREEN, highlightthickness=1,
                                highlightbackground=EDGE)
@@ -886,21 +892,21 @@ def run_gui(initial_file=None, test=None):
             for i, ch in enumerate(logo):
                 x = x0 + i * 26 + 13
                 shadow = c.create_text(x + 3, 47, text=ch, fill="#3b0f3a",
-                                       font=(MONO, 30, "bold"))
-                item = c.create_text(x, 44, text=ch, fill=MAGENTA, font=(MONO, 30, "bold"))
+                                       font=(MONO, F(30), "bold"))
+                item = c.create_text(x, 44, text=ch, fill=MAGENTA, font=(MONO, F(30), "bold"))
                 self.logo.append((item, shadow, x))
             c.create_text(W / 2, 80, text="v%s  //  SLCM + LCM  ST-LINK LOADER" % APP_VERSION,
-                          fill=CYAN, font=(MONO, 9, "bold"))
+                          fill=CYAN, font=(MONO, F(9), "bold"))
             c.create_line(0, 100, W, 100, fill=EDGE)
             c.create_line(0, 148, W, 148, fill=EDGE)
             self.scroll = []
             self.scroll_cw = 12
             for _ in range(W // self.scroll_cw + 2):
                 self.scroll.append(c.create_text(0, 124, text="", fill=YELLOW,
-                                                 font=(MONO, 13, "bold"), anchor="w"))
+                                                 font=(MONO, F(13), "bold"), anchor="w"))
             self.scroll_px = 0
             self.music_item = c.create_text(W - 10, 12, anchor="ne", fill=CYAN,
-                                            font=(MONO, 9, "bold"), text="")
+                                            font=(MONO, F(9), "bold"), text="")
             c.tag_bind(self.music_item, "<Button-1>", lambda e: self.toggle_music())
             c.tag_bind(self.music_item, "<Enter>", lambda e: c.configure(cursor="hand2"))
             c.tag_bind(self.music_item, "<Leave>", lambda e: c.configure(cursor=""))
@@ -952,13 +958,13 @@ def run_gui(initial_file=None, test=None):
         def status_row(self, parent, name):
             row = tk.Frame(parent, bg=PANEL)
             row.pack(fill="x", pady=1)
-            dot = tk.Label(row, text="\u25a0", bg=PANEL, fg=MUTED, font=(MONO, 12))
+            dot = tk.Label(row, text="\u25a0", bg=PANEL, fg=MUTED, font=(MONO, F(12)))
             dot.pack(side="left")
-            tk.Label(row, text="%-8s" % name, bg=PANEL, fg=CYAN, font=(MONO, 10, "bold"),
+            tk.Label(row, text="%-8s" % name, bg=PANEL, fg=CYAN, font=(MONO, F(10), "bold"),
                      anchor="w").pack(side="left", padx=(6, 0))
             var = tk.StringVar(value="...")
             lbl = tk.Label(row, textvariable=var, bg=PANEL, fg=TEXT, anchor="w",
-                           font=(MONO, 10))
+                           font=(MONO, F(10)))
             lbl.pack(side="left", fill="x", expand=True)
             return dot, var, lbl
 
@@ -969,9 +975,9 @@ def run_gui(initial_file=None, test=None):
             head = tk.Frame(frame, bg=PANEL)
             head.pack(fill="x", pady=(0, 6))
             tk.Label(head, text="[%s]" % num, bg=PANEL, fg=MAGENTA,
-                     font=(MONO, 10, "bold")).pack(side="left")
+                     font=(MONO, F(10), "bold")).pack(side="left")
             tk.Label(head, text=" " + title, bg=PANEL, fg=CYAN,
-                     font=(MONO, 10, "bold")).pack(side="left")
+                     font=(MONO, F(10), "bold")).pack(side="left")
             return frame
 
         def write(self, text):
@@ -1250,10 +1256,6 @@ def run_gui(initial_file=None, test=None):
             self.root.destroy()
 
     root = tk.Tk()
-    if MAC:
-        # Tk on macOS draws a point as one pixel (72 dpi); Windows uses 96 dpi.
-        # Same scale as on Windows, so the text has the size the layout expects.
-        root.tk.call("tk", "scaling", 96.0 / 72.0)
     errors = []
     if test:
         def report(exc, val, tb):
