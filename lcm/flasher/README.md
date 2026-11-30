@@ -17,6 +17,12 @@ Script use: `LCM_Flasher.pyw` with Python + `pyocd~=0.34.0` and the HK32
 
 ## Changes
 
+- **2.6** (2026-11-30): Mac version (`LCM_Flasher-mac-arm64.zip` for Apple
+  Silicon, `LCM_Flasher-mac-intel.zip` for Intel Macs, built on GitHub's Mac
+  runners). Mac specifics: music and jingles through `afplay` (built into
+  macOS; jingles play over the music), label-drawn buttons (macOS ignores
+  button colors), Menlo font, settings in ~/Library/Application Support/
+  LCM_Flasher, no ST-Link driver needed. Windows unchanged.
 - **2.5** (2026-11-28): fix: CHECK CONNECTION said "LCM firmware without
   bootloader" on a running SLCM. On the HK32F030M the vector table offset
   (FLASH->INT_VEC_OFFSET, 0x600 while the SLCM app runs) also moves reads of

@@ -122,10 +122,10 @@ def _noise(buf, start, length, vol, decay):
         buf[i] += vol * math.exp(-decay * (i - start)) * val
 
 
-def _to_wav(buf, gain=0.8):
+def _to_wav(buf, gain=0.8, repeats=1):
     peak = max(1e-9, max(abs(x) for x in buf))
     k = gain * 32767.0 / peak
-    pcm = array.array("h", (int(x * k) for x in buf))
+    pcm = array.array("h", (int(x * k) for x in buf)) * repeats
     out = io.BytesIO()
     w = wave.open(out, "wb")
     w.setnchannels(1)
@@ -136,7 +136,8 @@ def _to_wav(buf, gain=0.8):
     return out.getvalue()
 
 
-def song_wav():
+def song_wav(repeats=1):
+    """The loop, `repeats` times back to back (still a seamless loop)."""
     bars = len(CHORDS)
     total = bars * 16 * STEP
     # rendered with room for the last notes' tails (echo, decay); the tail is
@@ -182,7 +183,7 @@ def song_wav():
 
     for i in range(total, len(buf)):  # wrap the tails around to the start
         buf[i - total] += buf[i]
-    return _to_wav(buf[:total], 0.6)
+    return _to_wav(buf[:total], 0.6, repeats)
 
 
 def sfx_wav(name):

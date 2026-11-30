@@ -35,7 +35,7 @@ import time
 import traceback
 
 APP_NAME = "LCM Flasher"
-APP_VERSION = "2.5"
+APP_VERSION = "2.6"
 TARGET = "hk32f030mf4p6"
 
 FROZEN = getattr(sys, "frozen", False)
@@ -46,7 +46,14 @@ else:
     APP_DIR = os.path.dirname(os.path.abspath(__file__))
     BUNDLE_DIR = APP_DIR
 
-SETTINGS_DIR = os.path.join(os.environ.get("APPDATA") or os.path.expanduser("~"), "LCM_Flasher")
+MAC = sys.platform == "darwin"
+if MAC:
+    SETTINGS_DIR = os.path.expanduser("~/Library/Application Support/LCM_Flasher")
+else:
+    SETTINGS_DIR = os.path.join(os.environ.get("APPDATA") or os.path.expanduser("~"),
+                                "LCM_Flasher")
+# Windows needs ST's driver for the ST-Link; macOS doesn't
+DRIVER_HINT = "" if MAC else " (driver: STSW-LINK009)"
 SETTINGS = os.path.join(SETTINGS_DIR, "settings.json")
 
 # LCM flash (HK32F030MF4P6: 16 KB at 0x08000000, 128-byte pages)
@@ -382,6 +389,8 @@ def save_settings(s):
 
 ERRORS = {
     "noprobe": ("No ST-Link found",
+                "Plug in the ST-Link. If it is plugged in, try another USB port or cable "
+                "(no driver is needed on a Mac)." if MAC else
                 "Plug in the ST-Link. If it is plugged in, install the ST-Link driver "
                 "(STSW-LINK009 from st.com) and check it shows in Device Manager."),
     "busy": ("The ST-Link is in use",
@@ -434,7 +443,10 @@ SCROLL_TEXT = (
 
 
 class Sound(object):
-    """Music loop and effects through winsound (Windows only; silent elsewhere)."""
+    """Music loop and effects: winsound on Windows, afplay (built into
+    macOS) on a Mac; silent elsewhere. On a Mac effects play over the music
+    (separate afplay processes); on Windows they replace it for a moment and
+    the music restarts after (winsound plays one sound at a time)."""
 
     def __init__(self, root, enabled):
         self.root = root
@@ -442,11 +454,18 @@ class Sound(object):
         self.files = {}
         self.ready = False
         self.resume_id = None
+        self.loop_id = None
+        self.music_proc = None
+        self.effect_procs = []
+        self.mode = None
         try:
             import winsound  # noqa: F401
-            self.ok = True
+            self.mode = "winsound"
         except ImportError:
-            self.ok = False
+            import shutil
+            if MAC and shutil.which("afplay"):
+                self.mode = "afplay"
+        self.ok = self.mode is not None
         if self.ok:
             import threading
             threading.Thread(target=self._build, daemon=True).start()
@@ -455,7 +474,11 @@ class Sound(object):
         try:
             import chiptune
             os.makedirs(SETTINGS_DIR, exist_ok=True)
-            for name, data in (("song", chiptune.song_wav()), ("ok", chiptune.sfx_wav("ok")),
+            # afplay can't loop by itself: the file holds the loop 4 times, so
+            # it only has to be restarted every ~2 minutes
+            repeats = 4 if self.mode == "afplay" else 1
+            for name, data in (("song", chiptune.song_wav(repeats)),
+                               ("ok", chiptune.sfx_wav("ok")),
                                ("fail", chiptune.sfx_wav("fail")),
                                ("click", chiptune.sfx_wav("click"))):
                 path = os.path.join(SETTINGS_DIR, "glow_%s.wav" % name)
@@ -467,8 +490,43 @@ class Sound(object):
         except Exception:
             self.ok = False
 
+    # ---- afplay helpers
+    def _afplay(self, path):
+        import subprocess
+        try:
+            return subprocess.Popen(["afplay", path], stdin=subprocess.DEVNULL,
+                                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        except OSError:
+            return None
+
+    def _kill(self, proc):
+        try:
+            if proc is not None and proc.poll() is None:
+                proc.terminate()
+        except Exception:
+            pass
+
+    def _loop_check(self):
+        self.loop_id = None
+        if not (self.enabled and self.ready):
+            return
+        if self.music_proc is None or self.music_proc.poll() is not None:
+            self.music_proc = self._afplay(self.files["song"][0])
+        self.effect_procs = [p for p in self.effect_procs if p.poll() is None]
+        self.loop_id = self.root.after(100, self._loop_check)
+
+    # ---- public
     def music(self):
         if not (self.ok and self.ready):
+            return
+        if self.mode == "afplay":
+            if self.loop_id is not None:
+                self.root.after_cancel(self.loop_id)
+                self.loop_id = None
+            self._kill(self.music_proc)
+            self.music_proc = None
+            if self.enabled:
+                self._loop_check()
             return
         import winsound
         try:
@@ -482,11 +540,15 @@ class Sound(object):
             pass  # no sound device
 
     def effect(self, name):
-        """Plays an effect over the music (the music restarts after it)."""
         if not (self.ok and self.ready and self.enabled):
             return
-        import winsound
         path, ms = self.files[name]
+        if self.mode == "afplay":
+            proc = self._afplay(path)
+            if proc is not None:
+                self.effect_procs.append(proc)
+            return
+        import winsound
         try:
             winsound.PlaySound(path, winsound.SND_FILENAME | winsound.SND_ASYNC |
                                winsound.SND_NODEFAULT)
@@ -506,7 +568,14 @@ class Sound(object):
         return self.enabled
 
     def stop(self):
-        if self.ok:
+        if self.mode == "afplay":
+            if self.loop_id is not None:
+                self.root.after_cancel(self.loop_id)
+                self.loop_id = None
+            for p in [self.music_proc] + self.effect_procs:
+                self._kill(p)
+            self.music_proc, self.effect_procs = None, []
+        elif self.mode == "winsound":
             import winsound
             try:
                 winsound.PlaySound(None, 0)
@@ -532,7 +601,7 @@ def run_gui(initial_file=None, test=None):
     RED = "#ff3355"
     NEON = ["#ff2bd6", "#ff4f9a", "#ff8a3d", "#ffe600", "#39ff14", "#00ffa8", "#00e5ff",
             "#3d8bff", "#9b4dff"]
-    MONO = "Consolas" if os.name == "nt" else "Courier"
+    MONO = "Consolas" if os.name == "nt" else ("Menlo" if MAC else "Courier")
     W = 640
 
     def shade(color, k):
@@ -658,11 +727,22 @@ def run_gui(initial_file=None, test=None):
 
         def __init__(self, parent, text, command, fg, big):
             self.frame = tk.Frame(parent, bg=fg, padx=1, pady=1)
-            self.button = tk.Button(self.frame, text=text, command=command, bg=PANEL, fg=fg,
-                                    activebackground=EDGE, activeforeground=fg, relief="flat",
-                                    bd=0, font=(MONO, 13 if big else 9, "bold"), cursor="hand2",
-                                    padx=10, pady=6 if big else 3, highlightthickness=0,
-                                    disabledforeground="#4b4570")
+            opts = dict(text=text, bg=PANEL, fg=fg, activebackground=EDGE,
+                        activeforeground=fg, relief="flat", bd=0,
+                        font=(MONO, 13 if big else 9, "bold"), cursor="hand2",
+                        padx=10, pady=6 if big else 3, highlightthickness=0,
+                        disabledforeground="#4b4570")
+            if MAC:
+                # macOS draws native (white) buttons whatever bg says: use a
+                # label that acts like a button
+                self.button = tk.Label(self.frame, **opts)
+
+                def click(e):
+                    if str(self.button["state"]) != "disabled":
+                        command()
+                self.button.bind("<ButtonRelease-1>", click)
+            else:
+                self.button = tk.Button(self.frame, command=command, **opts)
             self.button.pack(fill="both", expand=True)
             self.button.bind("<Enter>", lambda e: self.button.configure(
                 bg=EDGE if str(self.button["state"]) == "normal" else PANEL))
@@ -1075,7 +1155,7 @@ def run_gui(initial_file=None, test=None):
                         "" if len(names) == 1 else "  (+%d more)" % (len(names) - 1)))
                     self.lcm_state(YELLOW, "connecting...")
                 else:
-                    self.probe_state(RED, "NOT FOUND - plug it in (driver: STSW-LINK009)")
+                    self.probe_state(RED, "NOT FOUND - plug it in" + DRIVER_HINT)
             elif kind == "lcm":
                 self.stop_job()
                 ok, what, fw = msg[1], msg[2], msg[3]
@@ -1117,7 +1197,7 @@ def run_gui(initial_file=None, test=None):
                                 hint)
                 self.write("=== FAILED: %s %s ===\n" % (kind, detail))
                 if kind == "noprobe":
-                    self.probe_state(RED, "NOT FOUND - plug it in (driver: STSW-LINK009)")
+                    self.probe_state(RED, "NOT FOUND - plug it in" + DRIVER_HINT)
                     self.lcm_state(MUTED, "no ST-Link")
                 elif kind == "wiring":
                     self.lcm_state(RED, "NO RESPONSE - check the 4 wires and pads")
