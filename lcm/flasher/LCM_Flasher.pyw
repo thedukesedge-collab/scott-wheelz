@@ -735,7 +735,7 @@ def run_gui(initial_file=None, test=None):
             self.frame = tk.Frame(parent, bg=fg, padx=1, pady=1)
             opts = dict(text=text, bg=PANEL, fg=fg, activebackground=EDGE,
                         activeforeground=fg, relief="flat", bd=0,
-                        font=(MONO, F(13) if big else 9, "bold"), cursor="hand2",
+                        font=(MONO, F(13 if big else 9), "bold"), cursor="hand2",
                         padx=10, pady=6 if big else 3, highlightthickness=0,
                         disabledforeground="#4b4570")
             if MAC:
@@ -783,8 +783,9 @@ def run_gui(initial_file=None, test=None):
 
             root.title("%s %s" % (APP_NAME, APP_VERSION))
             root.configure(bg=BG)
-            root.geometry("%dx700" % W)
-            root.minsize(W, 660)
+            # Mac text is drawn larger (see F): a little more height there
+            root.geometry("%dx%d" % (W, 760 if MAC else 700))
+            root.minsize(W, 720 if MAC else 660)
             root.resizable(False, True)
 
             self.build_header()
