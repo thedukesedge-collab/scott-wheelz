@@ -2451,3 +2451,8 @@ rider releases are tags `v1.3.x-rfN`, never marked "latest".
   "latest" and don't move lcm-latest). Host test stubs follow 1.3's structs.
 - Not done yet: the FloPilot phone app still speaks the 1.2.3 realtime
   format, so it won't show live data with a 1.3 board until it's updated.
+
+### Snooze hint on the LEDS tab (v1.3.1-rf2)
+- Same as v1.2.3-rf202: "LIGHTS SNOOZING (idle 2+ min): press a footpad to
+  see idle changes" on the LEDS tab (SLCM view) and in the simulator. UI
+  only. Onboarding Tour checked: no change.

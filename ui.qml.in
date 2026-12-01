@@ -960,6 +960,22 @@ Item {
         readonly property bool known: lcmFw.nameKnown
         readonly property string version: lcmFw.legacy ? "older build (before r15)" : lcmFw.verText(lcmFw.lcmVer)
         property bool tabOpen: false
+        // The SLCM snoozes after 2 min idle (no ride, footpads or wheel
+        // movement) and then keeps playing its SNOOZE animation, so a new
+        // IDLE animation only shows once it wakes. Estimated here from the
+        // board's state for a hint on the LEDS tab.
+        property double lastActive: Date.now()
+        property bool snoozing: false
+        property Timer snoozeTimer: Timer {
+            interval: 1000
+            repeat: true
+            running: slcmDetect.present
+            onTriggered: {
+                var e = state.rtData["motor.erpm"] !== undefined ? state.rtData["motor.erpm"] : state.rtData["erpm"];
+                if (mainItem.boardRunning || state.fpState !== state.fs_None || Math.abs(e || 0) > 300) slcmDetect.lastActive = Date.now();
+                slcmDetect.snoozing = Date.now() - slcmDetect.lastActive > 120000;
+            }
+        }
         property Timer pollTimer: Timer {
             interval: 3000
             repeat: true
@@ -19206,6 +19222,7 @@ Item {
                                 textFormat: Text.StyledText
                                 text: slcmDetect.present
                                     ? "<b>&#10004; SLCM DETECTED</b> &middot; " + slcmDetect.version + "<br>Same light settings as any controller, plus the SLCM EXTRAS below."
+                                        + (slcmDetect.snoozing ? "<br><b>LIGHTS SNOOZING</b> (idle 2+ min): press a footpad to see idle changes." : "")
                                     : slcmDetect.known
                                         ? "<b>REFLOAT LIGHTS</b><br>These are Refloat's own LED settings, the same on any controller (Thor, Floatwheel, ...)."
                                         : "Looking for an SLCM light module..."
