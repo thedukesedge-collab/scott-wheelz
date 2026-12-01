@@ -290,3 +290,9 @@ the board's own settings and features the way RF Glow's screen does.
   rear LED counts were above 0. Floatwheel head / tail lights are white /
   red only: those boards keep ON / OFF, riding and idle brightness and
   snooze breathing. Test added.
+
+**LEDS: LIGHTS SNOOZING hint**
+- The SLCM snoozes after 2 minutes idle and keeps playing its SNOOZE
+  animation, so IDLE changes only show once it wakes (tester: "the app
+  loses control after a few minutes"). The LEDS tab (SLCM view) now says
+  "LIGHTS SNOOZING (idle 2+ min): press a footpad to see idle changes".

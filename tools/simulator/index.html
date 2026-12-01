@@ -374,6 +374,7 @@
         </div>
         <div class="page" id="pgLeds">
           <div class="fwFit" id="slcmBanner" style="margin:4px 6px"></div>
+          <div class="fwFit" id="slcmSnooze" style="margin:4px 6px;display:none"><b>LIGHTS SNOOZING</b> (idle 2+ min): press a footpad to see idle changes.</div>
           <p class="ledHint" id="simSetupHint" style="text-align:center;opacity:.7;margin:2px 0">Simulator only - pretend the board is:</p>
           <div class="pills" id="simSetup"><div class="pill" data-k="slcm">XRV + SLCM</div><div class="pill" data-k="refloat">THOR (REFLOAT LEDS)</div><div class="pill" data-k="lcm">FLOATWHEEL LCM</div><div class="pill" data-k="none">NO LEDS SET UP</div></div>
           <div id="lightsBox"><div class="secTitle" style="text-align:center;margin-top:6px">Lights</div>
@@ -664,6 +665,15 @@ const S = {
 };
 const running = () => S.mode === 'running';
 window.__sim = S;  // for automated checks
+// The SLCM snoozes after 2 min idle (no ride, footpads or wheel movement) and
+// keeps playing its SNOOZE animation, so a new IDLE animation only shows once
+// it wakes: a hint on the LEDS tab (SLCM view)
+let slcmActiveAt = Date.now();
+setInterval(() => {
+  if (S.mode === 'running' || S.fpL || S.fpR || Math.abs(S.erpm || 0) > 300) slcmActiveAt = Date.now();
+  const el = document.getElementById('slcmSnooze');
+  if (el) el.style.display = (P.simSetup || 'slcm') === 'slcm' && Date.now() - slcmActiveAt > 120000 ? '' : 'none';
+}, 1000);
 // FloPilot: the app layer calls these (the simulator's script is a closure)
 window.modal = (h, ok) => modal(h, ok); window.applySheet = () => applySheet(); window.simLayout = () => layout(); window.setSheet = f => setSheet(f);
 window.__simP = () => P;  // FloPilot app: ride peaks / units for the lock screen
