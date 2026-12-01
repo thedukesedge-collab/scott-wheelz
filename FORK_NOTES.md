@@ -2402,3 +2402,12 @@ UI only (ui.qml.in + simulator); no firmware change.
 - Onboarding Tour: HOME SCREEN page now says MAX AIR is there and can be
   turned off in Settings › PREFERENCES (was "if you turn it on"); simulator
   tour the same.
+
+### Snooze hint on the LEDS tab (v1.2.3-rf202)
+- The SLCM snoozes after 2 minutes idle and keeps playing its SNOOZE
+  animation, so a new IDLE animation only shows once it wakes; that looked
+  like the app had lost control (tester feedback). The LEDS tab (SLCM view)
+  now says "LIGHTS SNOOZING (idle 2+ min): press a footpad to see idle
+  changes", estimated from the board's state (no ride, footpads or wheel
+  movement for 2 minutes). UI only: no firmware, SLCM or link change.
+- Simulator: the same hint. Onboarding Tour checked: no change.
