@@ -310,3 +310,17 @@ the board's own settings and features the way RF Glow's screen does.
   CUSTOM values are mapped as the package does.
 - DUTY BAR FROM in LEDS > STATUS BAR (SLCM view): the SLCM's own setting,
   70 % until changed (needs package rf203 / 1.3.1-rf3). Tests added.
+
+**Settings per board; P count follows VESC Tool (package rf204 / 1.3.1-rf4)**
+- Tester: changing the pack on one board showed up on the next. Light
+  module, horn / boot melody, battery gauge and peak values are now kept per
+  board (by its Bluetooth id). A board new to the app doesn't get the last
+  board's lights or horn tones pushed to it; peaks start at 0.
+- Battery gauge: the pick (cell, P, size, style, auto sag) is read from and
+  saved on the board (needs RF Glow rf204 / 1.3.1-rf4; older packages ignore
+  the extra bytes and keep the phone's pick).
+- The P count mirrors VESC Tool's Battery Capacity (motor settings,
+  si_battery_ah ÷ cell Ah). Changing P, or a cell that changes the total,
+  asks "Overwrite VESC Tool's value?"; OVERWRITE writes P × cell Ah (board
+  stopped, read back to check), KEEP leaves it. Tests added (pick encoding,
+  profiles).

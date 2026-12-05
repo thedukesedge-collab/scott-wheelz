@@ -66,6 +66,7 @@ export function initLights(link, ledSync, toast) {
   setInterval(() => {
     const b = link.board, P = window.__simP ? window.__simP() : null;
     if (!b || !link.live || link.installing || !P) return;
+    if (window.RF_PROFILE_ID !== link.deviceId) return;  // this board's settings not loaded yet (profile.js)
     const rfGlow = !!(b.pkg && b.pkg.name === RF_GLOW);
     window.RF_LCM_NAME = b.lcmName || '';  // the LEDS banner (light module view)
     const setup = pickSetup({ hw: ledSync.hw, lcmName: b.lcmName, rfGlow, rgb: ledSync.rgbAvail, status: ledSync.statusAvail });

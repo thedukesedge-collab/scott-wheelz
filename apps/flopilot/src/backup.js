@@ -47,6 +47,25 @@ export function initBackup(link, ledSync, toast) {
     },
   };
 
+  // ---------- BATTERY GAUGE P count (RF Glow rf204: batteryCurve.vescP) ----------
+  // VESC Tool's Battery Capacity (si_battery_ah) is the source of the P
+  // count; the simulator asks before overwriting it (batAskAh). undefined =
+  // not read yet, 0 = not set / firmware not supported (P picked by hand).
+  window.RF_VESCAH = {
+    ah() {
+      if (!link.live) { const p = P(); return p ? p.simVescAh : 0; }
+      if (mc.unknown) return 0;
+      const v = mc.get('si_battery_ah');
+      return mc.cfg ? (v > 0 ? v : 0) : undefined;
+    },
+    set(ah, show) {
+      if (!link.live) { const p = P(); if (p) p.simVescAh = ah; show("VESC Tool's Battery Capacity is now " + ah.toFixed(1) + ' Ah', true); return; }
+      show('Saving to the board…', false);
+      mc.write({ si_battery_ah: ah }, m => Math.abs((m.get('si_battery_ah') || 0) - ah) < 0.01)
+        .then(e => { show(e || '✔ VESC Tool\'s Battery Capacity is now ' + ah.toFixed(1) + ' Ah', !e); try { window.__simRender && window.__simRender(); } catch (x) {} });
+    },
+  };
+
   // ---------- BACKUP / RESTORE (Settings › SETUP) ----------
   async function backup() {
     if (!ledSync.cfg) return "Refloat's settings aren't loaded yet";

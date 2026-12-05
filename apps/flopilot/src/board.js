@@ -224,12 +224,16 @@ export class Board {
       try { for (;;) { const c = r.u8(); if (!c) break; n += String.fromCharCode(c); } } catch (e) {}
       this.lcmName = n;
     } else if (msg === 129) {
-      // RF Glow COMMAND_LCM_BATTERY reply: 0, enabled, resistance, 11 points, cells, volts (u16 0.1 V), %
+      // RF Glow COMMAND_LCM_BATTERY reply: 0, enabled, resistance, 11 points, cells, volts (u16 0.1 V), %,
+      // then (rf204+) the pick u16 the board keeps (cell, P, size, style, auto sag; 0 = none)
       try {
         if (r.u8() === 0) {
           const on = r.u8() !== 0, res = r.u8();
-          for (let i = 0; i < 11; i++) r.u8();
-          this.battery = { on, res, cells: r.u8() };
+          const points = []; for (let i = 0; i < 11; i++) points.push(r.u8());
+          const cells = r.u8();
+          let pick = null;
+          try { r.u16(); r.u8(); pick = r.u16(); } catch (e) {}  // older RF Glow: no pick
+          this.battery = { on, res, cells, points, pick };
         }
       } catch (e) {}
     } else if (msg === Rf.lights) {

@@ -46,6 +46,33 @@ export function parseCsv(csv) {
   return out.filter(t => t.name);
 }
 
+// RF Glow rf204 battery pick (ui.qml.in batteryCurve.pickCode / fromBoard):
+// bit 15 valid, 9-14 cell (63 = MY CELL), 5-8 P, 3-4 style + 1, 2 auto sag, 0 = 21700
+export const CELL_IDS = ['P28A', 'P30B', 'VTC6', 'P42A', 'P45B', 'P50B', '50S', 'RS50', '65P'];
+export function pickCode(p) {
+  let id = p.batCell === 'MY CELL' ? 63 : CELL_IDS.indexOf(p.batCell);
+  if (id < 0) id = 63;
+  return 0x8000 | (id << 9) | (Math.max(1, Math.min(15, p.batPar | 0)) << 5)
+    | ((Math.max(-1, Math.min(1, p.batStyle | 0)) + 1) << 3) | (p.batResAuto ? 4 : 0) | (p.batSize === '21700' ? 1 : 0);
+}
+export function fromPick(p, bat) {
+  const pick = bat && bat.pick;
+  if (!pick || !(pick & 0x8000)) return false;
+  const id = (pick >> 9) & 63;
+  p.batSize = (pick & 1) ? '21700' : '18650';
+  if (id >= CELL_IDS.length) {
+    const c = p.batCustom ? JSON.parse(JSON.stringify(p.batCustom)) : { name: 'MY CELL', ir: 15, cap: 3000 };
+    c.size = p.batSize; if (Array.isArray(bat.points) && bat.points.length === 11) c.points = bat.points.slice();
+    if (!Array.isArray(c.points)) return false;
+    p.batCustom = c; p.batCell = 'MY CELL';
+  } else p.batCell = CELL_IDS[id];
+  p.batPar = Math.max(1, Math.min(3, (pick >> 5) & 15));
+  p.batStyle = Math.min(1, ((pick >> 3) & 3) - 1);
+  p.batResAuto = (pick & 4) !== 0;
+  if (!p.batResAuto) p.batRes = bat.res;
+  return true;
+}
+
 export function initControl(link, ledSync, toast) {
   const rfGlow = () => { const b = link.board; return !!(b && link.live && b.pkg && b.pkg.name === 'Refloat Glow'); };
   const P = () => (window.__simP ? window.__simP() : null);
@@ -190,11 +217,12 @@ export function initControl(link, ledSync, toast) {
   }
 
   // ---------- RF Glow: horn / boot melody settings, battery gauge ----------
-  let hornKey = '', melKey = '', batKey = null, batAsk = 0, lastBoard = null;
+  let hornKey = '', melKey = '', batKey = null, batAsk = 0, lastBoard = null, hornHold = false;
   setInterval(() => {
     const b = link.board, p = P();
     if (!b || !link.live || link.installing || !p) return;
-    if (b !== lastBoard) { lastBoard = b; hornKey = melKey = ''; batKey = null; }
+    if (window.RF_PROFILE_ID !== link.deviceId) return;  // this board's settings not loaded yet (profile.js)
+    if (b !== lastBoard) { lastBoard = b; hornKey = melKey = ''; batKey = null; hornHold = !!window.RF_HORN_HOLD; }
     if (!rfGlow()) return;
     // horn settings (ui.qml.in hornSettings.values / send)
     const adv = !!p.hAdv;
@@ -204,10 +232,13 @@ export function initControl(link, ledSync, toast) {
     const flags = (p.hMelody ? 1 : 0) | (p.hBootCustom ? 2 : 0);
     const vol = Math.round(Math.max(1, Math.min(10, p.bootVol || 6)) * 0.25 * 10);
     const hb = [122, Math.round(beepV * 10) & 255, (beepHz >> 8) & 255, beepHz & 255, Math.round(buzzA * 10) & 255, (buzzHz >> 8) & 255, buzzHz & 255, flags, vol];
+    // a board new to the app keeps its own horn tones until they're changed here (profile.js)
+    if (hornHold && !hornKey) hornKey = hb.join();
     if (hb.join() !== hornKey) { hornKey = hb.join(); b.app(hb); }
     // custom melody (ui.qml.in sendMelody): level, length in 20 ms
     const rec = Array.isArray(p.rec) ? p.rec : [];
     const mk = JSON.stringify(rec);
+    if (hornHold && !melKey) melKey = mk;
     if (mk !== melKey) {
       melKey = mk;
       b.app([124, ...rec.slice(0, 64).flatMap(([l, ms]) => [Math.max(0, Math.min(11, l)), Math.max(2, Math.min(100, Math.round(ms / 20)))])]);
@@ -218,12 +249,20 @@ export function initControl(link, ledSync, toast) {
     const bat = window.__simBat ? window.__simBat() : null;
     if (!bat || !b.battery) return;
     const k = JSON.stringify([p.batOn, p.batCell, p.batSize, p.batPar, p.batStyle, p.batResAuto, p.batRes, p.batCustom]);
-    if (batKey === null) { batKey = k; if (p.batOn !== b.battery.on) { p.batOn = b.battery.on; batKey = JSON.stringify([p.batOn, p.batCell, p.batSize, p.batPar, p.batStyle, p.batResAuto, p.batRes, p.batCustom]); render(); } return; }
+    const keyOf = () => JSON.stringify([p.batOn, p.batCell, p.batSize, p.batPar, p.batStyle, p.batResAuto, p.batRes, p.batCustom]);
+    if (batKey === null) {
+      // first reply from this board: its own gauge (on/off, and since RF Glow
+      // rf204 the pick it keeps: cell, P, size, style, auto sag)
+      p.batOn = b.battery.on;
+      if (fromPick(p, b.battery)) toast('Battery gauge: this board\'s pack loaded');
+      batKey = keyOf(); render(); return;
+    }
     if (k === batKey) return;
     batKey = k;
     const cells = b.battery.cells || 18;
     const res = p.batResAuto ? Math.max(0, Math.min(255, Math.round(bat.cell.ir * cells / bat.par / 2))) : Math.max(0, Math.min(255, p.batRes | 0));
-    b.app([129, 1, p.batOn ? 1 : 0, res, ...bat.points.slice(0, 11)]);
+    const pk = pickCode(p);
+    b.app([129, 1, p.batOn ? 1 : 0, res, ...bat.points.slice(0, 11), pk >> 8, pk & 255]);
     toast('Battery gauge sent to the board');
   }, 1000);
 
