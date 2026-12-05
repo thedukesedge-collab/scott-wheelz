@@ -2472,3 +2472,11 @@ rider releases are tags `v1.3.x-rfN`, never marked "latest".
   change to riding, balance or SLCM firmware. Onboarding Tour checked:
   BATTERY GAUGE slide says the pack is saved on each board and the P count
   follows VESC Tool.
+
+### MAX AIR counted on the controller (v1.3.1-rf5)
+- Same as v1.2.3-rf205: new src/air_time.c counts jumps from the
+  accelerometer (free fall < 0.6 g while balancing, landing >= 1.3 g,
+  0.25-3 s) in the low-priority aux thread, reading the IMU only.
+  COMMAND_AIR_TIME (131) reports them; the UI polls it, with the old
+  tire-based guess as the fallback. NOT hardware-verified. Onboarding Tour
+  checked: no change needed.
