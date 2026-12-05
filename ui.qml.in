@@ -2401,6 +2401,7 @@ Item {
         readonly property int c_LCM_TEST_BEEP: 127  // Refloat Glow: light module test beep
         readonly property int c_LCM_FW: 128  // Refloat Glow: LCM firmware update relay
         readonly property int c_LCM_BATTERY: 129  // Refloat Glow: battery curve for the LCM status bar
+        readonly property int c_AIR_TIME: 131  // Refloat Glow rf205: MAX AIR jumps counted on the controller
         readonly property int c_LCM_DEVICE_INFO: 27  // Refloat: the LCM's own name (SLCM: "VPBL-r<N>-<hash>")
 
         // IEEE-754 16-bit floating-point format (without infinity and NaNs)
@@ -2628,6 +2629,8 @@ Item {
                 lcmFw.onName(dv, ind);
             } else if (msgtype === c_LCM_BATTERY) {
                 batteryCurve.onReply(dv, ind);
+            } else if (msgtype === c_AIR_TIME) {
+                airTime.onReply(dv, ind);
             } else if (msgtype == c_LIGHTS_CONTROL) {
                 var values = dv.getUint8(ind++);
                 lights.on = values & 0b01;
@@ -8206,7 +8209,7 @@ Item {
                                 onCheckedChanged: swSettings.airShow = checked
                             }
                             SetupDescription {
-                                text: "Air time off jumps, read from the tire: the board must be balancing with your feet on the pads, the tire spinning free, then a landing. 0.3 s and up. Just for fun: it can miss small hops."
+                                text: "Air time off jumps, counted by the board itself: free fall on its motion sensor while balancing, then a landing. 0.25 s and up, even with the phone away (shown when you reconnect, until the board is turned off). Just for fun."
                             }
                             Text {
                                 Layout.fillWidth: true
@@ -9286,6 +9289,10 @@ Item {
     // the second before take-off, Refloat's wheelslip flag with low motor
     // current (tire unloaded), a landing current spike, the rider still on
     // after it, 0.3-3 s, no data gaps. Display only: writes nothing to the board.
+    // rf205: that guess never fired on real airs (Refloat's wheelslip flag needs
+    // 30 % duty and lasts 0.2 s; feet go light on the pads in the air), so the
+    // controller now counts jumps from its accelerometer (air_time.c) and this
+    // object reads them (COMMAND_AIR_TIME); the guess stays only as a fallback.
     QtObject {
         id: airTime
         readonly property real minS: 0.3
@@ -9303,6 +9310,38 @@ Item {
         property var post: []
         property var cur: ({"max": 0, "total": 0, "jumps": 0, "start": 0})
         property double lastTach: -1
+        // rf205: the controller counts the jumps (free fall on its accelerometer,
+        // air_time.c); the phone-side guess below is only used without it
+        property bool onBoard: false
+        property int seq: -1
+        property int unanswered: 0
+        property Timer poll: Timer {
+            interval: 500
+            repeat: true
+            running: state.commsState === state.comms_Initialized && !lcmFw.active
+            onRunningChanged: if (!running) { airTime.onBoard = false; airTime.seq = -1; airTime.unanswered = 0; }
+            onTriggered: {
+                // older controller code doesn't answer: stop asking after 4 tries
+                if (!airTime.onBoard && airTime.unanswered >= 4) return;
+                airTime.unanswered++;
+                var d = commands.createData(2, commands.c_AIR_TIME);
+                vescCommands.sendCustomAppData(d.buffer);
+            }
+        }
+        // 101, 131, version, seq u16, best u16 ms, total u32 ms, last 8 jumps (u16 ms, newest first)
+        function onReply(dv, ind) {
+            if (dv.byteLength - ind < 25) return;
+            var s = dv.getUint16(ind + 1);
+            onBoard = true; unanswered = 0;
+            if (seq < 0) { seq = s; return; }
+            var n = s >= seq ? s - seq : (seq - s > 32768 ? s + 65536 - seq : Math.min(s, 8));  // wrap / power cycle
+            n = Math.min(n, 8);
+            for (var k = n - 1; k >= 0; k--) {
+                var ms = dv.getUint16(ind + 9 + 2 * k);
+                if (ms > 0) landed(Math.round(ms / 10) / 100);
+            }
+            seq = s;
+        }
 
         function key() { return board.getId() || "board"; }
         function all() { try { return JSON.parse(swSettings.airRecords) || {}; } catch (e) { return {}; } }
@@ -9317,6 +9356,7 @@ Item {
 
         // one realtime sample
         function feed(t, running, pads, slip, amps) {
+            if (onBoard) return;  // rf205: the controller counts them
             var gap = last > 0 && t - last > 300;
             last = t;
             var a = Math.abs(amps);

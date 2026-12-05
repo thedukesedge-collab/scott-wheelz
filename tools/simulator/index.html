@@ -3529,7 +3529,7 @@ renderDmf();
       const recs = [P.air.cur.jumps ? Object.assign({ now: true }, P.air.cur) : null, ...P.air.trips].filter(Boolean).slice(0, 20)
         .map(r => '<div style="display:flex;justify-content:space-between;font-size:11px;border-top:1px solid #3a2266;padding:3px 0"><span>' + (r.now ? 'This trip' : new Date(r.start).toLocaleDateString([], { month: 'short', day: 'numeric' })) + '</span><span>max ' + r.max.toFixed(2) + 's</span><span>total ' + r.total.toFixed(2) + 's</span><span>' + r.jumps + ' jumps</span></div>').join('');
       card.innerHTML = '<b>MAX AIR</b><div class="row"><div class="l">Show MAX AIR on the home screen</div><div class="sw' + (P.airShow ? ' on' : '') + '" id="airSw"></div></div>'
-        + '<p>Air time off jumps, read from the tire: the board must be balancing with your feet on the pads, the tire spinning free, then a landing. 0.3 s and up. Just for fun: it can miss small hops.</p>'
+        + '<p>Air time off jumps, counted by the board itself: free fall on its motion sensor while balancing, then a landing. 0.25 s and up, even with the phone away (shown when you reconnect, until the board is turned off). Just for fun.</p>'
         + '<b style="margin-top:6px">AIR RECORDS · BEST ' + (P.air.best || 0).toFixed(2) + 's</b>' + (recs || '<p>No jumps yet.</p>')
         + '<div style="text-align:center;margin-top:6px"><span class="nb" id="airClr">CLEAR RECORDS</span></div>';
       card2.innerHTML = '<b>UI</b><div class="row"><div class="l">Swipe-up window overlaps the home screen<small>' + (P.sheetOverlap ? 'ON: slides over it, the home screen keeps its size' : 'OFF: the home screen shrinks to make room') + '</small></div><div class="sw' + (P.sheetOverlap ? ' on' : '') + '" id="uiOver"></div></div>';

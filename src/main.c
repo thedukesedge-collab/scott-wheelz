@@ -1322,6 +1322,20 @@ static void aux_thd(void *arg) {
         }
         leds_update(&d->leds, &d->state, d->footpad.state);
 
+        // rf205: MAX AIR - free fall on the accelerometer while balancing.
+        // Reads only; nothing here changes riding.
+        if (VESC_IF->imu_get_accel) {
+            float acc[3];
+            VESC_IF->imu_get_accel(acc);
+            float g = sqrtf(acc[0] * acc[0] + acc[1] * acc[1] + acc[2] * acc[2]);
+            air_time_update(
+                &d->air_time,
+                VESC_IF->system_time(),
+                d->state.state == STATE_RUNNING && d->state.mode == MODE_NORMAL,
+                g
+            );
+        }
+
         // store odometer if we've gone more than 200m
         if (d->state.state != STATE_RUNNING && VESC_IF->mc_get_odometer() > d->odometer + 200 &&
             flash_begin(d)) {
@@ -1601,6 +1615,15 @@ static void battery_curve_reply(Data *d) {
     VESC_IF->send_app_data(b, ind);
 }
 
+// rf205: 101, 131, then air_time_pack() (version, seq, best, total, last jumps)
+static void air_time_reply(Data *d) {
+    uint8_t b[2 + AIR_TIME_PACK_LENGTH];
+    b[0] = 101;
+    b[1] = 131;
+    int len = 2 + air_time_pack(&d->air_time, &b[2]);
+    VESC_IF->send_app_data(b, len);
+}
+
 static __attribute__((noinline)) void horn_settings_save_if_due(Data *d) {
     if (!d->horn_save_pending || !timer_older(&d->time, d->horn_change_time, 2.0f) ||
         !flash_begin(d)) {
@@ -1670,6 +1693,7 @@ static void data_init(Data *d) {
     lcm_fw_init(&d->lcm_fw);
     lcm_vp_load(d);
     battery_curve_init(&d->battery_curve);
+    air_time_init(&d->air_time);
     battery_curve_load(d);
     charging_init(&d->charging);
     bms_init(&d->bms);
@@ -1739,6 +1763,7 @@ enum {
     COMMAND_LCM_BATTERY =
         129,  // battery curve: 0 = get, 1 = set (13 or 15 bytes), see battery_curve.h
     COMMAND_LCM_POWER_OFF = 130,  // rf74-rf76 power off from the app: removed, ignored
+    COMMAND_AIR_TIME = 131,  // rf205: MAX AIR jumps since power-on, see air_time.h
     COMMAND_LIVE_TONE = 125,  // melody tiles: u8 pitch level (0 = stop), resent every 100 ms
 
     // commands above 200 are unstable and can change protocol at any time
@@ -2815,6 +2840,10 @@ static __attribute__((noinline)) bool rm_command(
             d->battery_save_pending = true;
         }
         battery_curve_reply(d);
+        return true;
+    }
+    case COMMAND_AIR_TIME: {
+        air_time_reply(d);
         return true;
     }
     case COMMAND_LIVE_TONE: {

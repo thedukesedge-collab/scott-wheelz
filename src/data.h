@@ -18,6 +18,7 @@
 
 #pragma once
 
+#include "air_time.h"
 #include "alert_tracker.h"
 #include "atr.h"
 #include "battery_curve.h"
@@ -81,6 +82,7 @@ typedef struct {
     LcmData lcm;
     LcmFw lcm_fw;  // LCM firmware update relay
     BatteryCurve battery_curve;  // battery % for the LCM status bar
+    AirTime air_time;  // rf205: MAX AIR jumps, counted in aux_thd
     volatile bool battery_save_pending;
     volatile time_t battery_change_time;
     uint32_t battery_saved[4];

@@ -2449,3 +2449,29 @@ UI only (ui.qml.in + simulator); no firmware change.
   (pick set / keep / EEPROM round trip).
 - Simulator the same. Onboarding Tour checked: BATTERY GAUGE slide now says
   the pack is saved on each board and the P count follows VESC Tool.
+
+### MAX AIR counted on the controller (v1.2.3-rf205)
+- Tester (a trick rider with lots of air): MAX AIR never counted a jump.
+  The rf182 detector guessed from the tire and needed Refloat's wheelslip
+  flag for the whole jump (Refloat only sets it above 30 % duty, for
+  ~0.2 s) and a footpad pressed the whole time (feet go light in the air),
+  so real airs almost never qualified.
+- New `src/air_time.c` / `.h`: the controller counts jumps from its
+  accelerometer. Airborne = free fall (|accel| < 0.6 g) while balancing in
+  normal mode; up to 3 samples at 0.6-1.3 g allowed mid-air (spins / grabs);
+  landed = 1.3 g or more; 0.25-3 s counts; low g for over 3 s (board
+  dropped or carried) is ignored until it ends. Runs in the low-priority aux
+  thread at 30 Hz: reads the IMU only, never writes anything that changes
+  riding (no motor, balance, config or flash writes; nothing in the balance
+  loop). Counts since power-on: jumps, best, total, last 8.
+- COMMAND_AIR_TIME (131): reply = version, seq, best, total, last 8 jumps.
+  The UI asks every 0.5 s and records each new jump (per-board records and
+  trips as before), so jumps made with the phone away show up when it
+  reconnects (until the board is turned off). A board that doesn't answer
+  (older package) keeps the old guess as a fallback.
+- Settings › PREFERENCES › MAX AIR text updated. Host tests added
+  (tools/lcm_vp_test/air_test.c: jump, short hop, mid-air spin, carving,
+  not running, long drop, reply bytes).
+- NOT hardware-verified: thresholds need a bench drop test and real riding.
+- Onboarding Tour checked: no change needed (the HOME SCREEN slide only
+  mentions MAX AIR and where to turn it off).
