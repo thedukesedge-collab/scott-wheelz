@@ -1573,9 +1573,9 @@ static int battery_cells(void) {
 }
 
 // reply: 101, 129, 0, enabled, resistance, 11 points, cells, pack voltage
-// (u16, 0.1 V), battery % (0xFF = off)
+// (u16, 0.1 V), battery % (0xFF = off), pick (u16, rf204; see battery_curve.h)
 static void battery_curve_reply(Data *d) {
-    uint8_t b[3 + BATTERY_CURVE_SET_LENGTH + 4];
+    uint8_t b[3 + BATTERY_CURVE_SET_LENGTH + 4 + BATTERY_CURVE_PICK_LENGTH];
     int ind = 0;
     BatteryCurve *bc = &d->battery_curve;
     b[ind++] = 101;
@@ -1590,6 +1590,8 @@ static void battery_curve_reply(Data *d) {
     b[ind++] = dv >> 8;
     b[ind++] = dv & 0xFF;
     b[ind++] = bc->percent;
+    b[ind++] = bc->pick >> 8;
+    b[ind++] = bc->pick & 0xFF;
     VESC_IF->send_app_data(b, ind);
 }
 
@@ -1754,7 +1756,8 @@ enum {
     COMMAND_LCM_VP_SETTINGS = 126,  // light settings, 11-23 bytes, see lcm.h / lcm/README.md
     COMMAND_LCM_TEST_BEEP = 127,  // light module (ALCM VP) test beep; [2] = 1: controller beeper
     COMMAND_LCM_FW = 128,  // LCM firmware update relay, see lcm_fw.h
-    COMMAND_LCM_BATTERY = 129,  // battery curve: 0 = get, 1 = set (13 bytes), see battery_curve.h
+    COMMAND_LCM_BATTERY =
+        129,  // battery curve: 0 = get, 1 = set (13 or 15 bytes), see battery_curve.h
     COMMAND_LCM_POWER_OFF = 130,  // rf74-rf76 power off from the app: removed, ignored
     COMMAND_LIVE_TONE = 125,  // melody tiles: u8 pitch level (0 = stop), resent every 100 ms
 

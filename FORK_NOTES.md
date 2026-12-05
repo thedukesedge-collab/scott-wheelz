@@ -2462,3 +2462,13 @@ rider releases are tags `v1.3.x-rfN`, never marked "latest".
   the SLCM's own setting (byte 45 of COMMAND_LCM_VP_SETTINGS), 70 % until
   changed, instead of Refloat 1.3's Motor Utilization Threshold (default
   60 %). No SLCM change. Onboarding Tour checked: no change.
+
+### Settings per board; P count follows VESC Tool (v1.3.1-rf4)
+- Same as v1.2.3-rf204: the battery pick (cell, P, size, style, auto sag) is
+  stored on the board with its battery curve (COMMAND_LCM_BATTERY gets 2
+  appended bytes); LED, horn / melody and peak values are kept per board in
+  the app; the P count mirrors VESC Tool's Battery Capacity (si_battery_ah)
+  and asks before overwriting it (board stopped, read back to check). No
+  change to riding, balance or SLCM firmware. Onboarding Tour checked:
+  BATTERY GAUGE slide says the pack is saved on each board and the P count
+  follows VESC Tool.

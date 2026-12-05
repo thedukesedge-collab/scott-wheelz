@@ -212,6 +212,56 @@ Item {
         }
     }
 
+    // rf204: one profile per board (light, horn / boot melody, battery pack,
+    // ride peaks), keyed like tunes and backups by the board's address. The
+    // app resends these settings all the time, so with one shared copy every
+    // board got the last board's settings. On open: this board's profile;
+    // a board not seen before (with other boards known) gets nothing sent
+    // until something is changed for it. The battery pack is also read from
+    // the board itself (batteryCurve.fromBoard). Phone things (theme, units,
+    // display) stay shared.
+    QtObject {
+        id: boardProfile
+        readonly property var keys: ["hornBeepStrength", "hornBeepFreq", "hornBuzzStrength", "hornBuzzFreq", "hornAdvanced",
+            "hornBootMelody", "hornBootCustom", "hornSimpleStrength", "hornSimpleVolume", "hornSimplePitch", "bootMelodyVolume",
+            "melodyRec", "ledConfigured", "ledHeadlights", "ledStatusBar", "ledBeep", "ledHeadlightPct", "ledHeadlightIdlePct",
+            "ledStatusIdlePct", "ledStatusRidePct", "ledAnimIdle", "ledAnimRide", "ledAnimDoze", "ledAnimBoot", "ledAnimShutdown",
+            "ledColor", "ledCustom", "slcmStyle", "slcmAdvanced", "slcmDutyFrom", "ledDozeBreath", "ledSnoozeMin", "ledRideMode",
+            "ledSnoozeStyle", "ledStatusSnooze", "rideC1", "rideC2", "rideSpeed", "snzC1", "snzC2", "snzSpeed", "snzAdvanced",
+            "batCurveOn", "batSize", "batCell", "batStyle", "batParallel", "batResAuto", "batRes", "batCustom",
+            "peakSpeed", "peakDuty", "peakTach"]
+        property string boardId: ""
+        property string last: ""
+        property bool hornHold: false
+        function snap() { var o = {}; for (var i = 0; i < keys.length; i++) o[keys[i]] = swSettings[keys[i]]; return o; }
+        function all() { try { return JSON.parse(swSettings.boardProfiles) || {}; } catch (e) { return {}; } }
+        function load() {
+            boardId = board.getId() || "";
+            if (boardId === "") return;  // USB / no address: one shared copy, as before
+            var a = all(), p = a[boardId];
+            if (p) {
+                for (var i = 0; i < keys.length; i++) if (p[keys[i]] !== undefined) swSettings[keys[i]] = p[keys[i]];
+            } else if (Object.keys(a).length > 0) {
+                swSettings.ledConfigured = false;  // its lights stay as they are
+                hornHold = true;
+                swSettings.peakSpeed = 0; swSettings.peakDuty = 0; swSettings.peakTach = -1;
+            }
+            last = JSON.stringify(snap());
+            if (!p && Object.keys(a).length === 0) save(last);  // first board: today's settings are its own
+        }
+        function save(j) { var a = all(); a[boardId] = JSON.parse(j); swSettings.boardProfiles = JSON.stringify(a); }
+        property Timer saver: Timer {
+            interval: 2000
+            repeat: true
+            running: boardProfile.boardId !== ""
+            onTriggered: {
+                var j = JSON.stringify(boardProfile.snap());
+                if (j !== boardProfile.last) { boardProfile.last = j; boardProfile.save(j); }
+            }
+        }
+        Component.onCompleted: load()
+    }
+
     // Refloat Glow: once-a-second sender (light / horn settings). rf102: no
     // longer sends the removed free-spin limit (COMMAND_FREESPIN_LIMIT, ignored
     // by the package since rf75) - one less BLE packet every second.
@@ -274,6 +324,11 @@ Item {
         property int melodyTick: 0
 
         function send(forceMelody) {
+            // rf204: a board this phone hasn't set up keeps its own horn
+            // settings: the once-a-second resend (forceMelody true / false) waits
+            // until a horn setting is changed for this board
+            if (typeof forceMelody === "boolean" && boardProfile.hornHold) return;
+            boardProfile.hornHold = false;
             var v = values();
             var data = commands.createData(10, commands.c_HORN_SETTINGS);
             data.setUint8(2, Math.round(v[0] * 10));
@@ -1560,15 +1615,15 @@ Item {
         // only AC IR (<= 4.5), so 8 is an estimate; the others are estimates.
         readonly property var p42a: [170, 156, 144, 135, 128, 120, 112, 104, 96, 84, 50]
         readonly property var cellList: [
-            {name: "P28A", size: "18650", points: p42a, ir: 20, approx: true, irEst: false, basis: "Molicel publishes none; based on P42A"},
-            {name: "P30B", size: "18650", points: p42a, ir: 17, approx: true, irEst: false, basis: "Molicel publishes none; based on P42A"},
-            {name: "VTC6", size: "18650", points: [170, 156, 152, 140, 132, 124, 116, 106, 96, 79, 50], ir: 20, approx: false, irEst: true},
-            {name: "P42A", size: "21700", points: p42a, ir: 19, approx: false, irEst: true},
-            {name: "P45B", size: "21700", points: p42a, ir: 15, approx: true, irEst: false, basis: "Molicel publishes none; based on P42A"},
-            {name: "P50B", size: "21700", points: p42a, ir: 13, approx: true, irEst: false, basis: "Molicel publishes none; based on P42A"},
-            {name: "50S", size: "21700", points: [170, 158, 154, 140, 132, 124, 114, 102, 88, 66, 50], ir: 15, approx: false, irEst: true},
-            {name: "RS50", size: "21700", points: [170, 156, 150, 139, 129, 117, 103, 89, 70, 49, 20], ir: 15, approx: false, irEst: true},
-            {name: "65P", size: "21700", points: [170, 158, 154, 140, 132, 124, 114, 102, 88, 66, 50], ir: 8, approx: true, irEst: true, basis: "Linkdata publishes none; based on 50S"}
+            {name: "P28A", cap: 2800, size: "18650", points: p42a, ir: 20, approx: true, irEst: false, basis: "Molicel publishes none; based on P42A"},
+            {name: "P30B", cap: 3000, size: "18650", points: p42a, ir: 17, approx: true, irEst: false, basis: "Molicel publishes none; based on P42A"},
+            {name: "VTC6", cap: 3000, size: "18650", points: [170, 156, 152, 140, 132, 124, 116, 106, 96, 79, 50], ir: 20, approx: false, irEst: true},
+            {name: "P42A", cap: 4200, size: "21700", points: p42a, ir: 19, approx: false, irEst: true},
+            {name: "P45B", cap: 4500, size: "21700", points: p42a, ir: 15, approx: true, irEst: false, basis: "Molicel publishes none; based on P42A"},
+            {name: "P50B", cap: 5000, size: "21700", points: p42a, ir: 13, approx: true, irEst: false, basis: "Molicel publishes none; based on P42A"},
+            {name: "50S", cap: 5000, size: "21700", points: [170, 158, 154, 140, 132, 124, 114, 102, 88, 66, 50], ir: 15, approx: false, irEst: true},
+            {name: "RS50", cap: 5000, size: "21700", points: [170, 156, 150, 139, 129, 117, 103, 89, 70, 49, 20], ir: 15, approx: false, irEst: true},
+            {name: "65P", cap: 6500, size: "21700", points: [170, 158, 154, 140, 132, 124, 114, 102, 88, 66, 50], ir: 8, approx: true, irEst: true, basis: "Linkdata publishes none; based on 50S"}
         ]
         readonly property var styleNames: ["CONSERVATIVE", "BALANCED", "OPTIMISTIC"]
 
@@ -1622,12 +1677,36 @@ Item {
         function pickSize(size) {
             swSettings.batSize = size;
             var list = cellsOfSize(size);
-            if (list.indexOf(swSettings.batCell) < 0) swSettings.batCell = list[0];
-            changed();
+            if (list.indexOf(swSettings.batCell) < 0) pickCell(list[0]);  // rf204: same capacity offer
+            else changed();
         }
 
         function pickCell(name) {
+            var p = parallel;
             swSettings.batCell = name;
+            changed();
+            // rf204: keep the P count, offer VESC's capacity for the new cell
+            if (vescBattery.ah > 0) {
+                var ah = p * capOf(current) / 1000;
+                if (Math.abs(ah - vescBattery.ah) > 0.05) batAhConfirm.ask(p, ah);
+                else mirrorP();
+            }
+        }
+
+        // rf204: the P count mirrors VESC Tool's Battery Capacity (motor
+        // config si_battery_ah) / the cell's capacity; changing it here asks
+        // before writing VESC's value (batAhConfirm)
+        function capOf(c) { return c && c.cap > 0 ? c.cap : 3000; }
+        readonly property int vescP: vescBattery.ah > 0 ? Math.max(1, Math.min(3, Math.round(vescBattery.ah * 1000 / capOf(current)))) : 0
+        function mirrorP() {
+            if (vescP > 0 && vescP !== swSettings.batParallel) {
+                swSettings.batParallel = vescP;
+                if (synced) send(true);  // sag compensation follows
+            }
+        }
+        function pickP(p) {
+            if (vescBattery.ah > 0 && p !== vescP) { batAhConfirm.ask(p, p * capOf(current) / 1000); return; }
+            swSettings.batParallel = p;
             changed();
         }
 
@@ -1652,13 +1731,43 @@ Item {
             if (swSettings.batCell === "MY CELL") changed();
         }
 
+        // rf204: the pick is kept on the board too (battery_curve.h), so each
+        // board shows its own pack. Cell ids: index here (never reorder), 63 = MY CELL.
+        readonly property var cellIds: ["P28A", "P30B", "VTC6", "P42A", "P45B", "P50B", "50S", "RS50", "65P"]
+        function pickCode() {
+            var id = swSettings.batCell === "MY CELL" ? 63 : cellIds.indexOf(swSettings.batCell);
+            if (id < 0) id = 63;
+            return 0x8000 | (id << 9) | (Math.max(1, Math.min(15, swSettings.batParallel)) << 5)
+                | ((Math.max(-1, Math.min(1, swSettings.batStyle)) + 1) << 3) | (swSettings.batResAuto ? 4 : 0)
+                | (swSettings.batSize === "21700" ? 1 : 0);
+        }
+        // the board's pick shown here (pick 0: nothing picked on this board yet)
+        function fromBoard(pick, res, pts) {
+            if (!(pick & 0x8000)) return;
+            var id = (pick >> 9) & 63;
+            swSettings.batSize = (pick & 1) ? "21700" : "18650";
+            if (id === 63 || id >= cellIds.length) {
+                var c = custom ? JSON.parse(JSON.stringify(custom)) : {name: "MY CELL", ir: 15, cap: 3000};
+                c.size = swSettings.batSize; c.points = pts;
+                swSettings.batCustom = JSON.stringify(c);
+                swSettings.batCell = "MY CELL";
+            } else {
+                swSettings.batCell = cellIds[id];
+            }
+            swSettings.batParallel = Math.max(1, (pick >> 5) & 15);
+            swSettings.batStyle = Math.min(1, ((pick >> 3) & 3) - 1);
+            swSettings.batResAuto = (pick & 4) !== 0;
+            if (!swSettings.batResAuto) swSettings.batRes = res;
+        }
+
         function send(set) {
-            var data = commands.createData(set ? 16 : 3, commands.c_LCM_BATTERY);
+            var data = commands.createData(set ? 18 : 3, commands.c_LCM_BATTERY);
             data.setUint8(2, set ? 1 : 0);
             if (set) {
                 data.setUint8(3, swSettings.batCurveOn ? 1 : 0);
                 data.setUint8(4, resistance);
                 for (var i = 0; i < 11; i++) data.setUint8(5 + i, points[i]);
+                data.setUint16(16, pickCode());  // rf204
             }
             vescCommands.sendCustomAppData(data.buffer);
         }
@@ -1669,18 +1778,23 @@ Item {
             batteryRetry.restart();
         }
 
-        // reply: 0, enabled, resistance, 11 points, cells, voltage (u16 0.1 V), %
+        // reply: 0, enabled, resistance, 11 points, cells, voltage (u16 0.1 V), %,
+        // pick (u16, rf204)
         function onReply(dv, ind) {
             if (dv.byteLength < ind + 18 || dv.getUint8(ind++) !== 0) return;
             var on = dv.getUint8(ind++) !== 0;
-            ind += 12;  // resistance, points (the app's own selection is shown)
+            var res = dv.getUint8(ind++), pts = [];
+            for (var i = 0; i < 11; i++) pts.push(dv.getUint8(ind++));
             var oldCells = cells;
             cells = dv.getUint8(ind++);
             volts = dv.getUint16(ind) / 10; ind += 2;
             percent = dv.getUint8(ind++);
+            var pick = dv.byteLength >= ind + 2 ? dv.getUint16(ind) : 0;
             if (!synced) {
                 synced = true;
                 swSettings.batCurveOn = on;  // show what the board has
+                fromBoard(pick, res, pts);  // rf204: and this board's pack
+                mirrorP();  // the P count from VESC Tool's capacity
             } else if (cells !== oldCells && oldCells !== 0 && swSettings.batResAuto) {
                 send(true);  // series count known now: auto sag compensation changed
             }
@@ -2758,6 +2872,7 @@ Item {
         property string slcmStyle: ""  // rf195: SLCM own colors / speed per row, see ledSender.slcmStyle()
         property bool slcmAdvanced: false  // rf195: SLCM STATUS BAR ANIMATIONS: ADVANCED
         property int slcmDutyFrom: 0  // rf203: SLCM riding duty bar start, 15-85 %, 0 = not set (70 %)
+        property string boardProfiles: ""  // rf204: {board address: {setting: value}}, see boardProfile
         property bool ledDozeBreath: true  // headlights breathe in snooze (SLCM; off = dark)
         property bool hideDisclaimer: false  // rf93 (unused since rf104)
         property string hideDisclaimerVer: ""  // rf104: "don't show again" for this package version only
@@ -9708,6 +9823,96 @@ Item {
         property Timer poll: Timer { interval: 1500; repeat: true; running: true; onTriggered: dmfCfg.refresh() }
     }
 
+    // rf204: VESC Tool's Battery Capacity (motor config si_battery_ah), the
+    // source of the P count on the BATTERY GAUGE page. Written only after
+    // batAhConfirm, read-modify-write like MAX SPEED, board stopped, read back.
+    Connections {
+        id: vescBattery
+        property ConfigParams mc: VescIf.mcConfig()
+        target: mc
+        property real ah: mc.getParamDouble("si_battery_ah")
+        property int pending: 0  // 1 write, 2 verify
+        property real want: 0
+        function onParamChangedDouble(src, name, v) { if (name === "si_battery_ah") { ah = v; batteryCurve.mirrorP(); } }
+        function onUpdated() {
+            ah = mc.getParamDouble("si_battery_ah");
+            if (pending === 1) apply();
+            else if (pending === 2) verify();
+            batteryCurve.mirrorP();
+        }
+        function request(v) {
+            if (typeof VescIf.getFwSupportsConfiguration === "function" && !VescIf.getFwSupportsConfiguration()) {
+                VescIf.emitStatusMessage("VESC Tool is in limited mode (versions differ): motor settings can't be changed safely.", false);
+                return;
+            }
+            if (boardRunning) {
+                VescIf.emitStatusMessage("Stop riding first: the motor settings can't be changed while the board is engaged", false);
+                return;
+            }
+            want = Math.round(v * 100) / 100;
+            pending = 1;
+            batAhTimer.restart();
+            vescCommands.getMcconf();  // apply() runs when it arrives
+        }
+        function apply() {
+            pending = 0;
+            batAhTimer.stop();
+            if (boardRunning) return;
+            mc.updateParamDouble("si_battery_ah", want);
+            vescCommands.setMcconf(false);
+            batAhVerifyTimer.restart();
+        }
+        function verify() {
+            pending = 0;
+            batAhTimer.stop();
+            var ok = Math.abs(ah - want) < 0.05;
+            VescIf.emitStatusMessage(ok ? "\u2714 VESC Tool's Battery Capacity is now " + ah.toFixed(1) + " Ah"
+                                        : "\u26A0 The board reports " + ah.toFixed(1) + " Ah, not " + want.toFixed(1) + " Ah", ok);
+        }
+        property Timer verifyTimer: Timer {
+            id: batAhVerifyTimer
+            interval: 1500
+            onTriggered: { vescBattery.pending = 2; batAhTimer.restart(); vescCommands.getMcconf(); }
+        }
+        property Timer timer: Timer {
+            id: batAhTimer
+            interval: 4000
+            onTriggered: {
+                if (vescBattery.pending) {
+                    vescBattery.pending = 0;
+                    VescIf.emitStatusMessage("Couldn't read the motor settings from the board - Battery Capacity not changed", false);
+                }
+            }
+        }
+    }
+
+    BaseDialog {
+        id: batAhConfirm
+        parent: ApplicationWindow.overlay
+        title: "Overwrite VESC Tool's value?"
+        standardButtons: Dialog.Ok | Dialog.Cancel
+        property int newP: 1
+        property real newAh: 0
+        function ask(p, a) { newP = p; newAh = Math.round(a * 100) / 100; open(); }
+        onOpened: { standardButton(Dialog.Ok).text = "OVERWRITE"; standardButton(Dialog.Cancel).text = "KEEP"; }
+        onAccepted: {
+            swSettings.batParallel = newP;
+            batteryCurve.changed();
+            vescBattery.request(newAh);
+        }
+        onRejected: batteryCurve.mirrorP()  // back to VESC Tool's P count
+        Text {
+            width: batAhConfirm.availableWidth
+            wrapMode: Text.WordWrap
+            color: "#ead6ff"
+            font.pixelSize: 0.3 * unit
+            lineHeight: 1.15
+            text: "Battery Capacity in VESC Tool is " + vescBattery.ah.toFixed(1) + " Ah. Overwrite it with " + batAhConfirm.newAh.toFixed(1)
+                + " Ah (" + batAhConfirm.newP + "P x " + batteryCurve.current.name + " " + (batteryCurve.capOf(batteryCurve.current) / 1000).toFixed(1) + " Ah)?\n\n"
+                + "VESC uses it for its Wh and range estimates. Saved to the board's motor settings, only while it's stopped."
+        }
+    }
+
     BaseDialog {
         id: dmfConfirm
         parent: ApplicationWindow.overlay
@@ -12111,9 +12316,19 @@ Item {
                                     minWidth: 1.2 * unit
                                     label: modelData + "P"
                                     lit: batteryCurve.parallel === modelData
-                                    onClicked: { swSettings.batParallel = modelData; batteryCurve.changed(); }
+                                    onClicked: batteryCurve.pickP(modelData)
                                 }
                             }
+                        }
+                        SwLText {
+                            width: parent.width
+                            horizontalAlignment: Text.AlignHCenter
+                            wrapMode: Text.WordWrap
+                            font.pixelSize: fontSizeSmall
+                            text: vescBattery.ah > 0
+                                ? "VESC Tool: " + vescBattery.ah.toFixed(1) + " Ah = " + batteryCurve.vescP + "P of " + batteryCurve.current.name
+                                    + " (" + (batteryCurve.capOf(batteryCurve.current) / 1000).toFixed(1) + " Ah)"
+                                : "VESC Tool's Battery Capacity isn't set: pick the P count here."
                         }
 
                         LedHeading { text: "4. Gauge" }
@@ -14799,7 +15014,7 @@ Item {
             ["♥", "MY MELODIES", "CONTROL › MY MELODIES", "All your saved tunes in one place. Tap one to make it your boot melody, ✎ to edit it on the tiles, ⧉ to copy, ✕ to delete. DEFAULT MELODY brings the original back; MELODY VOLUME sets how loud."],
             ["◢", "BOARD STYLE", "BOARD STYLE TAB", "Pick rails, tire and colors so the board on screen looks like yours."],
             ["◉", "LIGHTS", "LEDS TAB", "HEAD/TAIL LIGHTS: riding and idle effects, colors and brightness (RGB LEDs like Thor), SNOOZE before the board powers off. STATUS BAR: idle and riding animations. All linked with Refloat's settings."],
-            ["▮", "BATTERY GAUGE", "LEDS › BATTERY GAUGE", "Pick your cells and pack for a battery % you can trust, on screen and on the status bar."],
+            ["▮", "BATTERY GAUGE", "LEDS › BATTERY GAUGE", "Pick your cells and pack for a battery % you can trust, on screen and on the status bar. Saved on each board; the P count follows VESC Tool."],
             ["♬", "BEEPER", "SETTINGS › RIDE › BEEPER", "Controller beeper on/off with a TEST BEEP and PERSISTENT FATAL BEEP, in Settings (gear) › RIDE. The light module's own beeper stays in LEDS › BEEPER."],
             ["↻", "UPDATES", "LEDS › UPDATES", "NEW: update your light module (LCM) right from Refloat Glow over Bluetooth. No laptop, no cables, just a few taps. New Refloat Glow releases show up here too. (Your LCM needs the SLCM base firmware for Bluetooth updates.)", "updates"],
             ["⛨", "GHOSTING PROTECTION", "SETTINGS › WATCHDOG", "Refloat Glow watches both footpad sensors while your board is parked on its tail. A pad that keeps reading high with nobody on it gets a warning; both pads stuck = ghosting alert. One failed pad? WATCHDOG's emergency setting can switch it off until you replace the sensor."],
