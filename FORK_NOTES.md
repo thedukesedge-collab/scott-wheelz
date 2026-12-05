@@ -2425,3 +2425,27 @@ UI only (ui.qml.in + simulator); no firmware change.
   change. Host tests extended.
 - UI: DUTY BAR FROM moved from ANIMATIONS > ADVANCED to the STATUS BAR
   window. Simulator the same. Onboarding Tour checked: no change.
+
+### Settings per board; P count follows VESC Tool (v1.2.3-rf204)
+- Tester feedback: changing the pack on one board showed up on another. The
+  app kept one copy of these settings on the phone and re-sent it to every
+  board. Now:
+  - Battery pick (cell, P count, size, style, auto sag) is stored on the
+    board next to its battery curve: COMMAND_LCM_BATTERY (129) set payload
+    gets 2 appended bytes (15 total; 13-byte sets keep the stored pick), the
+    reply appends it, saved in EEPROM word 3's low 16 bits. MY CELL is
+    rebuilt from the board's curve points.
+  - LED, horn / boot melody and peak values are kept per board in the app
+    (keyed by the board's BLE address). A board seen for the first time
+    doesn't get the last board's lights or horn tones pushed to it.
+- The P count mirrors VESC Tool's Battery Capacity (motor config
+  si_battery_ah ÷ cell capacity). Changing P, or picking a cell whose
+  capacity changes the total, asks "Overwrite VESC Tool's value?" first;
+  OVERWRITE writes P × cell Ah to si_battery_ah (read-modify-write, board
+  stopped, not in limited mode, read back to check), KEEP leaves VESC
+  Tool alone. Refloat itself has no capacity setting. Series count was
+  already VESC Tool's Battery Cells.
+- No change to riding, balance or SLCM firmware. Host tests extended
+  (pick set / keep / EEPROM round trip).
+- Simulator the same. Onboarding Tour checked: BATTERY GAUGE slide now says
+  the pack is saved on each board and the P count follows VESC Tool.

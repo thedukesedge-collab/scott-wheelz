@@ -280,7 +280,15 @@ int main(void){
         /* off -> 0xFF; EEPROM round trip */
         uint32_t w[4]; battery_curve_pack(&bc, w);
         BatteryCurve b9; battery_curve_init(&b9); battery_curve_unpack(&b9, w);
-        assert(b9.enabled && memcmp(b9.points, bc.points, 11) == 0);
+        assert(b9.enabled && memcmp(b9.points, bc.points, 11) == 0 && b9.pick == 0);
+        /* rf204: the app's pick, kept on the board (EEPROM word 3, low 16 bits) */
+        uint8_t pk[15]; memcpy(pk, set, 13); pk[13] = 0x86; pk[14] = 0x4D;
+        assert(battery_curve_set(&bc, pk, 15) && bc.pick == 0x864D);
+        assert(!battery_curve_set(&bc, pk, 15));         /* unchanged */
+        assert(!battery_curve_set(&bc, set, 13) && bc.pick == 0x864D); /* older app: kept */
+        battery_curve_pack(&bc, w);
+        BatteryCurve b10; battery_curve_init(&b10); battery_curve_unpack(&b10, w);
+        assert(b10.pick == 0x864D && memcmp(b10.points, bc.points, 11) == 0);
         set[0] = 0; battery_curve_set(&bc, set, 13);
         assert(battery_curve_update(&bc, 70, 0, 18) == 0xFF);
         printf("battery curve tests passed\n");
