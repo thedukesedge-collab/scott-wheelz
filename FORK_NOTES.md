@@ -2456,3 +2456,9 @@ rider releases are tags `v1.3.x-rfN`, never marked "latest".
 - Same as v1.2.3-rf202: "LIGHTS SNOOZING (idle 2+ min): press a footpad to
   see idle changes" on the LEDS tab (SLCM view) and in the simulator. UI
   only. Onboarding Tour checked: no change.
+
+### SLCM duty bar start: own setting, 70 % until changed (v1.3.1-rf3)
+- Same as v1.2.3-rf203: DUTY BAR FROM in LEDS > STATUS BAR (SLCM view) is
+  the SLCM's own setting (byte 45 of COMMAND_LCM_VP_SETTINGS), 70 % until
+  changed, instead of Refloat 1.3's Motor Utilization Threshold (default
+  60 %). No SLCM change. Onboarding Tour checked: no change.

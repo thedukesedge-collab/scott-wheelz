@@ -209,7 +209,8 @@ void lcm_poll_response(
             }
             // rf195 / SLCM r41+: own colors / speed per animation (hue / 2,
             // hue / 2, speed in tenths, 0 = built-in) and the riding duty bar
-            // start (Refloat 1.3's leds.status.motor_utilization_threshold, 1-85 %); 50 bytes
+            // start (rf203: the rider's DUTY BAR FROM, 1-85 %, 0 = the
+            // SLCM's own 70 %); 50 bytes
             if (rev >= LCM_SLCM_STYLE_REV) {
                 for (int i = 0; i < LCM_VP_STYLE_LENGTH; i += 3) {
                     uint8_t a = refloat_hue((LedColor) vp->style[i]);
@@ -218,10 +219,7 @@ void lcm_poll_response(
                     buffer[ind++] = b == 0xFF ? 0 : b;
                     buffer[ind++] = vp->style[i + 2];
                 }
-                float th = lcm->leds_cfg
-                    ? lcm->leds_cfg->status.motor_utilization_threshold * 100.0f
-                    : 70.0f;
-                buffer[ind++] = (uint8_t) fminf(fmaxf(th + 0.5f, 1.0f), 85.0f);
+                buffer[ind++] = vp->duty_from;
             }
             lcm->payload_size = 0;
         } else {
@@ -478,6 +476,9 @@ bool lcm_vp_set(LcmData *lcm, const uint8_t *buffer, int len) {
     } else {
         memcpy(vp.style, lcm->vp.style, LCM_VP_STYLE_LENGTH);
     }
+    vp.duty_from = len >= x + 11 + LCM_VP_STYLE_LENGTH
+        ? clamp_u8(buffer[x + 10 + LCM_VP_STYLE_LENGTH], LCM_VP_DUTY_FROM_MAX)
+        : lcm->vp.duty_from;
 
     // both copies start from memset(0) (vp above, lcm->vp in data_init) and
     // are only ever copied whole, so the padding compares equal too
@@ -515,13 +516,14 @@ void lcm_vp_pack(const LcmData *lcm, uint32_t words[LCM_VP_EEPROM_WORDS]) {
         ((uint32_t) vp->ride_speed << 16) | ((uint32_t) vp->snooze_c1 << 11) |
         ((uint32_t) vp->snooze_c2 << 6) | vp->snooze_speed;
     // words 7-9 (rf195): SLCM rows, 16 bits each (color 1: 5, color 2: 5,
-    // speed: 6); word 7 = magic 0x53 ('S'), row 0; 8 = rows 1, 2; 9 = rows 3, 4
+    // speed: 6); word 7 = magic 0x53 ('S'), duty bar start (rf203), row 0;
+    // 8 = rows 1, 2; 9 = rows 3, 4
     uint32_t r[5];
     for (int i = 0; i < 5; ++i) {
         r[i] = ((uint32_t) vp->style[3 * i] << 11) | ((uint32_t) vp->style[3 * i + 1] << 6) |
             vp->style[3 * i + 2];
     }
-    words[7] = (0x53u << 24) | r[0];
+    words[7] = (0x53u << 24) | ((uint32_t) vp->duty_from << 16) | r[0];
     words[8] = (r[1] << 16) | r[2];
     words[9] = (r[3] << 16) | r[4];
 }
@@ -530,7 +532,7 @@ void lcm_vp_unpack(LcmData *lcm, const uint32_t words[LCM_VP_EEPROM_WORDS]) {
     if ((words[0] >> 24) != 0x4C) {
         return;
     }
-    uint8_t buffer[LCM_VP_SETTINGS_LENGTH + LCM_VP_CUSTOM_LENGTH + 10 + LCM_VP_STYLE_LENGTH] = {
+    uint8_t buffer[LCM_VP_SETTINGS_LENGTH + LCM_VP_CUSTOM_LENGTH + 10 + LCM_VP_STYLE_LENGTH + 1] = {
         (words[0] >> 16) & 0xFF,
         (words[0] >> 8) & 0xFF,
         words[0] & 0xFF,
@@ -579,10 +581,13 @@ void lcm_vp_unpack(LcmData *lcm, const uint32_t words[LCM_VP_EEPROM_WORDS]) {
         o[1] = (r >> 6) & 0x1F;
         o[2] = r & 0x3F;
     }
+    // rf203: duty bar start (0 = not set; saved before rf203: 0 too)
+    buffer[LCM_VP_SETTINGS_LENGTH + LCM_VP_CUSTOM_LENGTH + 10 + LCM_VP_STYLE_LENGTH] =
+        style ? (words[7] >> 16) & 0xFF : 0;
     // saved before the idle headlight level existed: idle = riding (and no
     // CUSTOM animation yet either)
     int len = (words[3] >> 24) == 0x49
-        ? LCM_VP_SETTINGS_LENGTH + LCM_VP_CUSTOM_LENGTH + 10 + LCM_VP_STYLE_LENGTH
+        ? LCM_VP_SETTINGS_LENGTH + LCM_VP_CUSTOM_LENGTH + 10 + LCM_VP_STYLE_LENGTH + 1
         : LCM_VP_SETTINGS_LENGTH - 1;
     lcm_vp_set(lcm, buffer, len);
 }

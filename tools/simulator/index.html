@@ -440,7 +440,7 @@
         <div class="pills"><div class="pill" id="ledBarPill"></div></div>
         <div id="ledBarSteps"></div>
         <p class="ledHint">Same as Refloat's Status Idle Brightness (idle) and Status Brightness (riding).</p>
-        <div id="barSlcm"><div class="pills"><div class="pill on" id="barAnimOpen">ANIMATIONS &#8250;</div></div></div>
+        <div id="barSlcm"><div id="barDutySteps"></div><p class="ledHint">Riding: the green duty bar shows from this duty (red from 90%). Needs SLCM r41 or newer.</p><div class="pills"><div class="pill on" id="barAnimOpen">ANIMATIONS &#8250;</div></div></div>
         <div id="barRf">
         <div class="pills"><div class="pill" id="barSimpleP">SIMPLE</div><div class="pill" id="barAdvP">ADVANCED &#8250;</div></div>
         <div id="barSimple">
@@ -1959,9 +1959,11 @@ function renderLeds() {
   $('ledColorSteps').style.display = adv ? 'none' : ''; $('ledSwatch').style.display = adv ? 'none' : '';
   $('slcmDutySteps').innerHTML = '';
   if (P.rfDutyTh === undefined) { P.rfDutyTh = 50; P.rfSens = true; }
-  if (adv) cuStep('slcmDutySteps', 'DUTY BAR FROM', () => Math.min(85, Math.max(15, P.rfDutyTh)), 15, 85, 5, v => v + '%', v => { P.rfDutyTh = v; save(); renderLeds(); });
+  // rf203: DUTY BAR FROM in the STATUS BAR window (the SLCM's own setting, 0 = its 70 %)
+  $('barDutySteps').innerHTML = '';
+  cuStep('barDutySteps', 'DUTY BAR FROM', () => P.slcmDuty > 0 ? P.slcmDuty : 70, 15, 85, 5, v => v + '%', v => { P.slcmDuty = v; P.ledCfg = true; save(); renderLeds(); });
   $('slcmAnimHint').textContent = adv
-    ? 'COLOR: one-color animations; COLOR 1 to COLOR 2: the color range of the others (rainbows: that part of the rainbow). SPEED 1.0x = normal. DUTY BAR FROM: riding shows the duty bar from this duty. Needs SLCM r41 or newer.'
+    ? 'COLOR: one-color animations; COLOR 1 to COLOR 2: the color range of the others (rainbows: that part of the rainbow). SPEED 1.0x = normal. Needs SLCM r41 or newer.'
     : 'OFF = nothing (riding still warns on low battery). STANDARD = battery, footpad sensors when stepped on. BATTERY LEVEL: the battery gauge (live when riding). COLOR: for CLASSIC, COLOR SCAN, PULSE and WAVE.';
   renderRf();
   renderBattery();

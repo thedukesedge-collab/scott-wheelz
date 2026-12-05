@@ -140,17 +140,24 @@ int main(void){
         assert(sent[33] == 0 && sent[34] == 120 && sent[35] == 20); /* idle row as hues / 2 */
         assert(sent[36] == 0 && sent[37] == 0 && sent[38] == 0);   /* riding: built-in (no own colors) */
         assert(sent[45] == 170 && sent[46] == 0 && sent[47] == 50); /* shutdown row */
-        assert(sent[48] == 50);                                     /* duty bar from 50 % */
-        cl.status.motor_utilization_threshold = 1.0f; lcm_poll_response(&lcm, &st, 0, &md, 0);
-        assert(sent[48] == 85);                                     /* capped below danger */
+        assert(sent[48] == 0);                    /* rf203: duty bar not set: the SLCM's 70 % */
+        uint8_t sty46[46]; memcpy(sty46, sty, 45); sty46[45] = 55;
+        assert(lcm_vp_set(&lcm, sty46, 46) && lcm.vp.duty_from == 55);
+        lcm_poll_response(&lcm, &st, 0, &md, 0);
+        assert(sent[48] == 55);                                     /* the rider's DUTY BAR FROM */
+        sty46[45] = 99; lcm_vp_set(&lcm, sty46, 46);
+        assert(lcm.vp.duty_from == 85);                             /* capped below danger */
+        assert(lcm_vp_set(&lcm, sty, 45) == false && lcm.vp.duty_from == 85); /* older app keeps it */
+        sty46[45] = 60; lcm_vp_set(&lcm, sty46, 46);
         /* EEPROM round trip */
         uint32_t w[LCM_VP_EEPROM_WORDS]; lcm_vp_pack(&lcm, w);
         assert((w[7] >> 24) == 0x53);
         LcmData l2; memset(&l2, 0, sizeof l2); lcm_init(&l2, &hw); lcm_vp_unpack(&l2, w);
         assert(memcmp(l2.vp.style, lcm.vp.style, LCM_VP_STYLE_LENGTH) == 0);
+        assert(l2.vp.duty_from == 60);                              /* rf203: saved */
         w[7] = 0xB1000000; LcmData l3; memset(&l3, 0, sizeof l3); lcm_init(&l3, &hw);
         lcm_vp_unpack(&l3, w);                                      /* old horn word: no rows */
-        assert(l3.vp.style[0] == 0 && l3.vp.style[2] == 0);
+        assert(l3.vp.style[0] == 0 && l3.vp.style[2] == 0 && l3.vp.duty_from == 0);
         /* an older app's command keeps the rows */
         assert(lcm_vp_set(&lcm, cus, 20) && lcm.vp.style[2] == 20);
         /* r40 and older: exactly as before */
