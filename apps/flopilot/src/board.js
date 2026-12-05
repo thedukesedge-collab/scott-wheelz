@@ -236,6 +236,15 @@ export class Board {
           this.battery = { on, res, cells, points, pick };
         }
       } catch (e) {}
+    } else if (msg === 131) {
+      // RF Glow rf205 COMMAND_AIR_TIME: version, seq u16, best u16 ms, total u32 ms,
+      // last 8 jumps u16 ms (newest first) - counted on the controller (air_time.c)
+      try {
+        r.u8();
+        const seq = r.u16(), best = r.u16(), total = r.u32();
+        const ring = []; for (let i = 0; i < 8; i++) ring.push(r.u16());
+        this.air = { seq, best, total, ring, at: Date.now() };
+      } catch (e) {}
     } else if (msg === Rf.lights) {
       this.lights = r.u8();  // bit 0 = lights on, bit 1 = headlights on
     } else if (msg === Rf.realtimeData) {

@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// MAX AIR: air time off jumps, worked out from Refloat's live data (no
+// MAX AIR: air time off jumps. RF Glow rf205+: counted on the controller from
+// its accelerometer (air_time.c), polled below. Otherwise (fallback) worked
+// out from Refloat's live data (no
 // accelerometer in Refloat's realtime data, so it reads the tire). Strict:
 // a jump counts only when, the whole time, the board is balancing and a
 // footpad is pressed (rider on), the motor was carrying a rider just before
@@ -170,7 +172,7 @@ function addPrefs() {
     const o = load();
     const boards = Object.values(o).filter(b => b.trips.length || b.cur.jumps);
     card.innerHTML = '<b>MAX AIR</b><div class="row"><div class="l">Show MAX AIR on the home screen</div><div class="sw' + (airOn() ? ' on' : '') + '" id="airSw"></div></div>'
-      + '<p>Air time off jumps, read from the tire: the board must be balancing with your feet on the pads, the tire spinning free, then a landing. 0.3 s and up. Just for fun: it can miss small hops.</p>'
+      + '<p>Air time off jumps, counted by the board itself (Refloat Glow rf205 / 1.3.1-rf5 and up): free fall on its motion sensor while balancing, then a landing. 0.25 s and up, even with the phone away (shown when you reconnect, until the board is turned off). Stock Refloat: a guess from the tire that can miss jumps. Just for fun.</p>'
       + '<b style="margin-top:6px">AIR RECORDS</b>'
       + (boards.length ? boards.map(b => '<div style="margin:6px 0 2px;font:700 11px Orbitron,monospace;color:#39ff7a">' + esc(b.name) + ' · BEST ' + fmt(b.best || 0) + '</div>'
         + [b.cur.jumps ? Object.assign({ now: true }, b.cur) : null, ...b.trips].filter(Boolean).slice(0, 20).map(t => '<div style="display:flex;justify-content:space-between;font-size:11px;border-top:1px solid #3a2266;padding:3px 0"><span>' + (t.now ? 'This trip' : new Date(t.start).toLocaleDateString([], { month: 'short', day: 'numeric' })) + '</span><span>max ' + fmt(t.max) + '</span><span>total ' + fmt(t.total) + '</span><span>' + t.jumps + ' jumps</span></div>').join('')).join('')
@@ -206,9 +208,39 @@ export function initAir(l, toastFn) {
       if (lastTrip !== null && S.trip < lastTrip - 0.05) { const o = load(); closeTrip(o, board(o)); keep(o); draw(); }
       lastTrip = S.trip;
     }
+    if (onBoard) return;  // RF Glow rf205: the controller counts them (below)
     const sec = det.feed(t, { running: S.mode === 'running', pads: !!(S.fpL || S.fpR), slip: !!S.wheelslip, amps: S.motorA || 0, erpm: S.erpm || 0 });
     if (sec) landed(sec);
   }, 50);
+
+  // RF Glow rf205: jumps counted on the controller from its accelerometer
+  // (air_time.c, COMMAND_AIR_TIME 131), asked every 0.5 s. A board that
+  // doesn't answer 4 times (stock Refloat, older RF Glow) isn't asked again
+  // until it reconnects (stock Refloat logs unknown commands), and the
+  // phone-side guess above is used instead.
+  let onBoard = false, seq = -1, unanswered = 0, pollBoard = null, seenAt = 0;
+  setInterval(() => {
+    const b = link.board;
+    const ok = !!(b && link.live && !link.installing && b.comms === 'ready' && b.pkg && b.pkg.name === 'Refloat Glow');
+    if (b !== pollBoard || !ok) {
+      if (b !== pollBoard) { pollBoard = b; onBoard = false; seq = -1; unanswered = 0; seenAt = 0; }
+      if (!ok) return;
+    }
+    const a = b.air;
+    if (a && a.at !== seenAt) {
+      seenAt = a.at; onBoard = true; unanswered = 0;
+      if (seq < 0) seq = a.seq;
+      else {
+        let n = a.seq >= seq ? a.seq - seq : (seq - a.seq > 32768 ? a.seq + 65536 - seq : Math.min(a.seq, 8));  // wrap / power cycle
+        n = Math.min(n, 8);
+        for (let k = n - 1; k >= 0; k--) if (a.ring[k] > 0) landed(Math.round(a.ring[k] / 10) / 100);
+        seq = a.seq;
+      }
+    }
+    if (!onBoard && unanswered >= 4) return;
+    unanswered++;
+    b.app([131]);
+  }, 500);
   setInterval(draw, 1000);
   // re-place right away whenever the simulator lays the screen out again
   window.RF_AFTER_LAYOUT = () => { try { const el = document.getElementById('pkAir'); if (el && el.style.display !== 'none') place(el); } catch (e) {} };

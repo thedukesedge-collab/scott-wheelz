@@ -324,3 +324,14 @@ the board's own settings and features the way RF Glow's screen does.
   asks "Overwrite VESC Tool's value?"; OVERWRITE writes P × cell Ah (board
   stopped, read back to check), KEEP leaves it. Tests added (pick encoding,
   profiles).
+
+**MAX AIR counted by the board (package rf205 / 1.3.1-rf5)**
+- Tester (big-air trick rider): MAX AIR never counted. The phone's guess
+  needed Refloat's wheelslip flag (only above 30 % duty, ~0.2 s) and a
+  pressed footpad for the whole jump, so real airs never qualified.
+- With RF Glow rf205 / 1.3.1-rf5 the controller counts jumps from its
+  accelerometer (free fall, then a landing); the app asks every 0.5 s and
+  records each new jump, including ones made while the phone was away
+  (until the board is turned off). Stock Refloat / older RF Glow: asked 4
+  times, then the old guess is used. Settings text updated; protocol test
+  added. NOT ride-tested.

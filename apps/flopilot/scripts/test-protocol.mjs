@@ -52,6 +52,11 @@ assert.equal(S.roll, -2);
 assert.equal(S.setpoint, 1.5);
 assert.ok(S.fpL && S.fpR);
 
+// RF Glow rf205 COMMAND_AIR_TIME reply (air_time_pack): seq 3, best 0.72 s, total 1.5 s, newest 0.72 s first
+answer([Comm.customAppData, Rf.pkgId, 131, 1, 0, 3, ...u16(720), 0, 0, 0x05, 0xdc, ...[720, 410, 370, 0, 0, 0, 0, 0].flatMap(u16)]);
+assert.equal(board.air.seq, 3); assert.equal(board.air.best, 720); assert.equal(board.air.total, 1500);
+assert.deepEqual(board.air.ring.slice(0, 3), [720, 410, 370]);
+
 // horn / melody / tilt through the Lisp REPL (sound.js), against the firmware's
 // rules: one command at a time, >= 0.5 s apart, memory checked first
 const { Sound, REPL_GAP, INSTALL_CMDS } = await import('../src/sound.js');
