@@ -31,13 +31,21 @@ export function pickSetup({ hw, lcmName, rfGlow, rgb, status }) {
   return 'refloat';
 }
 
-// RF Glow COMMAND_LCM_VP_SETTINGS, the same 30 bytes as ledSender.send() in ui.qml.in
+// rf195: what a row plays: the old "follow Refloat" (15 / 128) = BATTERY
+// LEVEL, CUSTOM (14, removed) = the row's default (as animVal in ui.qml.in)
+const ANIM_DEF = { ledAnimIdle: 13, ledAnimRide: 0, ledAnimDoze: 3, ledAnimBoot: 11, ledAnimShut: 0 };
+const animVal = (P, k) => { const v = P[k]; return v === 15 || v === 128 ? 13 : v === 14 || !(v >= 0 && v <= 13) ? ANIM_DEF[k] : v; };
+const STYLE_DEF = [4, 25, 10, 4, 25, 10, 4, 25, 10, 4, 25, 10, 4, 25, 10];
+
+// RF Glow COMMAND_LCM_VP_SETTINGS, the same 46 bytes as ledSender.send() in
+// ui.qml.in (rf203): ... 32-46 SLCM own colors / speed per row (SLCM r41+),
+// 47 SLCM duty bar start (0 = its 70 %)
 export function vpSettings(P) {
-  const d = new Uint8Array(30), v = new DataView(d.buffer);
+  const d = new Uint8Array(46), v = new DataView(d.buffer);
   const u8 = (i, x) => (d[i - 2] = Math.max(0, Math.min(255, Math.round(+x || 0))));
   u8(2, (P.ledHead ? 1 : 0) | (P.ledBar ? 2 : 0) | (P.ledBeep !== false ? 4 : 0) | (P.snzStyle === 2 ? 0x20 : 0));
   u8(3, P.ledHeadPct); u8(4, P.ledIdlePct); u8(5, P.ledRidePct);
-  u8(6, P.ledAnimIdle); u8(7, P.ledAnimRide); u8(8, P.ledAnimDoze); u8(9, P.ledAnimBoot); u8(10, P.ledAnimShut);
+  ['ledAnimIdle', 'ledAnimRide', 'ledAnimDoze', 'ledAnimBoot', 'ledAnimShut'].forEach((k, i) => u8(6 + i, animVal(P, k)));
   v.setUint16(9, Math.max(0, Math.min(65535, Math.round(+P.ledColor || 0))));  // bytes 11-12
   u8(13, P.ledHeadIdlePct);
   const cu = Array.isArray(P.ledCustom) && P.ledCustom.length === 8 ? P.ledCustom : [0x24, 1, 0, 150, 39, 29, 60, 0];
@@ -47,6 +55,9 @@ export function vpSettings(P) {
   const snz = P.snz || { c1: P.rfColor1, c2: P.rfColor2, speed: P.rfSpeed };
   u8(26, ride.c1); u8(27, ride.c2); u8(28, (ride.speed || 0) * 10);
   u8(29, snz.c1); u8(30, snz.c2); u8(31, P.snzAdv ? (snz.speed || 0) * 10 : 0);
+  const st = Array.isArray(P.slcmStyle) && P.slcmStyle.length === 15 ? P.slcmStyle : STYLE_DEF;
+  st.forEach((x, i) => u8(32 + i, i % 3 === 2 && !P.slcmAdv ? 0 : x));  // SIMPLE: each animation's own look
+  u8(47, P.slcmDuty > 0 ? Math.min(85, P.slcmDuty) : 0);
   return d;
 }
 

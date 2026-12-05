@@ -186,7 +186,8 @@
   .modal button { background: transparent; border: 2px solid var(--purple); color: var(--purple); border-radius: 999px; padding: 8px 20px; font-family: Orbitron, monospace; font-size: 11px; letter-spacing: .04em; }
   .modal button.pri { border-color: var(--green); background: var(--green); color: var(--bg); }
   .modal .hint { text-align: center; font-size: 10px; color: #9d8ac0; margin-top: 6px; }
-  .modal .tabs { display: flex; justify-content: center; gap: 10px; margin-bottom: 10px; }
+  .modal .tabs { display: flex; justify-content: center; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+  .modal .tabs .pill { padding: 6px 10px; font-size: 11px; }  /* rf182: four tabs fit the window */
   .modal .card { border: 2px solid #3a2266; background: #100a24; border-radius: 12px; padding: 10px; margin-bottom: 10px; }
   .modal .card b { display: block; color: var(--purple); font-family: Orbitron, monospace; font-size: 12px; letter-spacing: .05em; margin-bottom: 6px; }
   .modal .card p { margin: 0 0 8px; font-size: 11px; color: #cbb8ec; text-align: center; }
@@ -336,6 +337,9 @@
             <div class="pill" id="fsPill">OFF</div>
           </div>
           <div id="fsActive" style="text-align:center;font-size:12px;color:var(--green)"></div></div>
+          <div class="secTitle neonL" style="font-size:16px;margin-top:14px">DISABLE MOVING FAULTS</div><!-- rf182 -->
+          <p style="font-size:12px;color:#d6ffe4;margin:0 4px">DMF: lifting your foot off the sensor won't stop the board while you ride forward (Refloat's Disable Moving Faults). Needs correct speed calibration and a tail-heavy board.</p>
+          <div class="pills"><div class="pill" id="dmfPill">DMF OFF</div></div>
           <div class="secTitle neonL" style="font-size:16px;margin-top:14px">HORN SETTINGS</div>
           <p style="font-size:12px;color:#d6ffe4;margin:0 4px">Only for the HORN button (separate from Haptic Feedback). A beep, no motor buzz; while riding only below 60% duty, never over a real warning.</p>
           <div style="display:flex;justify-content:center;margin:8px 0"><div id="hornMode" style="display:flex;border:2px solid var(--purple);border-radius:999px;background:#0b0718;padding:2px"><div data-v="0" style="padding:5px 14px;border-radius:999px;font-family:Orbitron,monospace;font-size:10px;cursor:pointer">SIMPLE</div><div data-v="1" style="padding:5px 14px;border-radius:999px;font-family:Orbitron,monospace;font-size:10px;cursor:pointer">ADVANCED</div></div></div>
@@ -354,6 +358,7 @@
         </div>
         <div class="page" id="pgMixer">
           <div style="display:flex;align-items:center;gap:8px"><div class="pill" id="mxPlay">LIVE</div><div class="pill" id="mxRec">&#9679; REC</div><div class="pill" id="mxNotes">BLANK</div><div class="pill on" id="mxBeep" style="background:#ff8a1f;border-color:#ff8a1f;box-shadow:0 0 10px rgba(255,138,31,.55)">&#9834; BEEP</div><span style="flex:1"></span><span class="neonL" id="mxHint" style="font-size:10px">TAP TO PLAY</span></div>
+          <div class="recOnly" id="padLen"></div>
           <div class="recOnly" id="padLine" style="position:relative;height:24px;background:#140a26;border:1px solid #3d2266;border-radius:4px;overflow:hidden"></div>
           <div id="padTiles" style="flex:1;min-height:0;display:grid;grid-template-columns:repeat(5,1fr);grid-template-rows:1fr 1fr;gap:8px"></div>
           <div class="pills recOnly"><div class="pill" id="padClear">CLEAR</div><div class="pill" id="padPlay">PLAY</div><div class="pill" id="padSave">SAVE</div><div class="pill on" id="padDone">DONE</div></div>
@@ -433,7 +438,7 @@
         <div id="rgbInHead"></div>
         <div id="ledHeadSteps"></div>
         <div class="ledCard" id="headSnzTitle"><div class="cardT">SNOOZE LOOK</div><div id="headSnzSteps"></div><div id="ledBreathBox"></div></div><div class="pills"><div class="pill" id="ledBreathPill" style="display:none"></div></div>
-        <p class="ledHint" id="headHintSlcm">HEADLIGHTS OFF = always off. RIDING LIGHTS while engaged, RUNNING LIGHTS otherwise; 0% = off. Same as Refloat's Headlight Brightness (riding) and Front Brightness (idle). SNOOZE BREATHING: lights slowly breathe while snoozing; off = dark.</p>
+        <p class="ledHint" id="headHintSlcm">HEAD/TAIL LIGHTS OFF = always off. RIDING LIGHTS while engaged, RUNNING LIGHTS otherwise; 0% = off. Same as Refloat's Headlight Brightness (riding) and Front Brightness (idle). SNOOZE BREATHING: lights slowly breathe while snoozing; off = dark.</p>
         <p class="ledHint" id="headHintRf">RIDING: while engaged. IDLE: otherwise. 0% = off; HEAD/TAIL LIGHTS OFF = always off. Same as Refloat's Headlight Brightness (riding) and Front Brightness (idle). SNOOZE uses VESC's power-off idle clock: riding or rolling the wheel restarts it and wakes the lights. When to snooze is set on the LEDS page (SNOOZE). BREATHE: a slow breath; DIM: a steady low glow; DARK: off. An SLCM light module snoozes by itself; this is for controller-driven LEDs (e.g. Thor).</p>
         <p class="ledHint" id="headHintLcm" style="display:none">RIDING: while engaged. IDLE: otherwise. 0% = off. Refloat sends these to your light module (Refloat's Headlight Brightness and Front Brightness). The LCM button's double-click picks its own levels until you change one here.</p>
       </div>
@@ -442,7 +447,7 @@
         <div id="ledBarSteps"></div>
         <p class="ledHint" id="barHintGen">Same as Refloat's Status Idle Brightness (idle) and Status Brightness (riding).</p>
         <p class="ledHint" id="barHintLcm" style="display:none">The status bar's brightness, riding and idle (Refloat's Status Brightness). What it shows (battery, footpads, warnings) is set by the light module's own firmware.</p>
-        <div id="barSlcm"><div class="pills"><div class="pill on" id="barAnimOpen">ANIMATIONS &#8250;</div></div></div>
+        <div id="barSlcm"><div id="barDutySteps"></div><p class="ledHint">Riding: the green duty bar shows from this duty (red from 90%). Needs SLCM r41 or newer.</p><div class="pills"><div class="pill on" id="barAnimOpen">ANIMATIONS &#8250;</div></div></div>
         <div id="barRf">
         <div class="pills"><div class="pill" id="barSimpleP">SIMPLE</div><div class="pill" id="barAdvP">ADVANCED &#8250;</div></div>
         <div id="barSimple">
@@ -477,20 +482,12 @@
       </div>
       <div class="ledSec" data-s="anim">
         <p class="ledHint" style="text-align:center">Status bar only (SLCM). XRV / GTV / Pint V head and tail lights are plain strips.</p>
+        <div class="pills"><div class="pill" id="slcmSimpleP">SIMPLE</div><div class="pill" id="slcmAdvP">ADVANCED &#8250;</div></div>
         <div id="ledAnimSteps"></div>
         <div id="ledColorSteps"></div>
         <div id="ledSwatch" style="height:8px;border-radius:4px;width:70%;margin:4px auto 0"></div>
-        <p class="ledHint">OFF = nothing (riding still warns on low battery). STANDARD = battery, footpad sensors when stepped on. BATTERY LEVEL: the battery gauge (live when riding; needs this package's SLCM). IDLE STATUS BAR = Refloat's Status Idle animation (VESC Tool &#8250; Refloat Cfg), turned into the closest SLCM look.</p>
-        <div class="pills"><div class="pill on" id="cuOpen">DESIGN CUSTOM &#8250;</div></div>
-      </div>
-      <div class="ledSec" data-s="custom">
-        <div class="stepVal animName" id="cuPreview" data-anim="14" style="width:100%;font-size:18px;text-align:center;margin:4px 0 8px"></div>
-        <div class="secTitle">Style</div><div class="pills" id="cuEngine"></div>
-        <div class="secTitle">Colors</div><div class="pills" id="cuColors"></div>
-        <div class="secTitle">Pattern</div><div class="pills" id="cuPattern"></div>
-        <div id="cuSteps"></div>
-        <div id="cuBrightBox"><div class="secTitle">Brightness</div><div class="pills" id="cuBright"></div><div id="cuLow"></div></div>
-        <p class="ledHint">Pick CUSTOM for IDLE / RIDING / SNOOZE / BOOT / SHUTDOWN in ANIMATIONS. The light module keeps it, even with the package off. MY COLOR uses the COLOR from ANIMATIONS. Needs SLCM r19 or newer (CHECK LCM).</p>
+        <div id="slcmDutySteps"></div>
+        <p class="ledHint" id="slcmAnimHint"></p>
       </div>
       <div class="ledSec" data-s="battery">
         <div class="pills"><div class="pill" id="batPill"></div></div>
@@ -635,6 +632,8 @@
     <div id="sliders"></div>
     <h4>FOOTPADS</h4>
     <div class="simBtns"><div class="sb" id="fpL">ADC1 (left)</div><div class="sb" id="fpR">ADC2 (right)</div></div>
+    <div class="simBtns"><div class="sb" id="stk1">ADC1 stuck</div><div class="sb" id="stk2">ADC2 stuck</div></div>
+    <p>Stuck = the sensor reads 3.1 V with nobody on it (WATCHDOG). Step off and set Pitch to 14° (parked on the tail) to let WATCHDOG check.</p>
     <h4>OTHER</h4>
     <div class="simBtns"><div class="sb" id="sbResetPk">Reset peaks</div><div class="sb" id="sbResetAll">Reset simulator</div></div>
   </div>
@@ -939,7 +938,7 @@ function tourShowDemo() {
       + '<div class="lanes"><div class="lane" style="border-color:var(--green)"><b style="color:var(--green)">PACKAGE</b><i>DOWNLOAD PACKAGE</i>then install it in VESC Tool (VESC Packages)</div>'
       + '<div class="lane"><b>LIGHT MODULE</b><i>FLASH UPDATE</i>SLCM over Bluetooth, board at rest</div></div>'
       + '<div class="note">Shown when an SLCM light module is connected. Only tagged releases; the tour never downloads or flashes anything.</div>'
-    : demo === 'ride' ? '<div class="path" style="margin-top:4px"><span style="opacity:.6">SETUP · PREFERENCES ·</span> <span style="color:var(--green)">RIDE</span></div>'
+    : demo === 'ride' ? '<div class="path" style="margin-top:4px"><span style="opacity:.6">SETUP · PREFERENCES ·</span> <span style="color:var(--green)">RIDE</span> <span style="opacity:.6">· WATCHDOG</span></div>'
       + '<div class="chk" style="margin-bottom:6px">HAPTIC FEEDBACK ›</div><div class="chk">PUSHBACK ›</div>'
     : demo === 'credit' ? '<div class="note" style="font-family:Orbitron,monospace">Refloat · GPL-3.0 · github.com/lukash/refloat</div>' : '';
 }
@@ -1540,11 +1539,11 @@ function hornVolume() { return P.hAdv ? Math.min(4, P.hBeep) : P.hsVol * 0.4; } 
 // boot melody: its own volume, 1-10 -> 0.25-2.5 V (capped low on purpose)
 function melodyVolume() { return clamp(P.bootVol || 6, 1, 10) * 0.25; }
 // sound budget shared by melodies and live tiles (mirrors the board):
-// 10 s of sound, refills at half speed; when empty, quiet until 3 s is back
-let toneBudget = 10, toneRest = false;
+// 12 s of sound (rf198; 10 s before), refills at half speed; when empty, quiet until 3 s is back
+let toneBudget = 12, toneRest = false;
 setInterval(() => {
   const playing = !!liveOsc || Date.now() < (playMelody.until || 0);
-  toneBudget = playing ? toneBudget - 0.1 : Math.min(10, toneBudget + 0.05);
+  toneBudget = playing ? toneBudget - 0.1 : Math.min(12, toneBudget + 0.05);
   if (toneBudget <= 0) {
     toneBudget = 0;
     if (!toneRest) { toneRest = true; liveStop(); (playMelody.oscs || []).forEach(o => { try { o.stop(); } catch (e) {} }); playMelody.until = 0; toast('Board resting its motor for a moment'); }
@@ -1652,10 +1651,12 @@ $('melTest').onclick = () => { if (S.mode !== 'ready') { toast('Melody test work
 
 // ---------- CUSTOM MELODY pad ----------
 // MIXER: real notes E4..G5 (white keys), REC works like a custom iOS vibration:
-// the first tap starts a 4 s take, a playhead sweeps across, gaps become rests
+// the first tap starts an 8 s take, a playhead sweeps across, gaps become rests
 const NOTE_HZ = [330, 349, 392, 440, 494, 523, 587, 659, 698, 784], NOTE_NAMES = ['E4', 'F4', 'G4', 'A4', 'B4', 'C5', 'D5', 'E5', 'F5', 'G5'];
 const noteHz = l => NOTE_HZ[Math.max(1, Math.min(10, l)) - 1];
-const REC_MS = 4000, PAD_NOTE_MS = 2000, MAX_ENTRIES = 64, SAVED_MAX = 12;
+// rf199: REC_MS = the rider's LENGTH (3-8 s, P.melLen, default 4 s; the board allows 8 s)
+let REC_MS = 4000;
+const PAD_NOTE_MS = 2000, MAX_ENTRIES = 64, SAVED_MAX = 12;
 const padTotal = () => P.rec.reduce((a, n) => a + n[1], 0);
 const tileCol = l => l === 11 ? '#ff8a1f' : (l => { const f = (l - 1) / 9; return 'rgb(' + Math.round(177 * (1 - f) + 57 * f) + ',' + Math.round(76 * (1 - f) + 255 * f) + ',' + Math.round(255 * (1 - f) + 122 * f) + ')'; })(l);
 let hold = null, liveOsc = null, mxRec = false, armed = false, take = null, playT0 = 0;
@@ -1675,7 +1676,8 @@ function buildTake(ev) {
   for (const [l, s0, e0] of ev) {
     if (out.length >= MAX_ENTRIES - 1) break;
     let s = Math.round(s0 / 20) * 20; const e = Math.round(e0 / 20) * 20;
-    if (s - cur >= 40) out.push([0, s - cur]); else s = cur;
+    // rf198: a rest entry holds at most 5 s (one byte of 20 ms units)
+    if (s - cur >= 40) { let gap = s - cur; while (gap > 5000 && out.length < MAX_ENTRIES - 2) { out.push([0, 5000]); gap -= 5000; } out.push([0, gap]); } else s = cur;
     const len = Math.min(PAD_NOTE_MS, Math.max(60, e - s), REC_MS - s); if (len < 40) break;
     out.push([l, len]); cur = s + len;
   }
@@ -1687,8 +1689,12 @@ function padBlocks() {
   const out = []; let t = 0; P.rec.forEach(([l, ms]) => { if (l > 0) out.push([l, t, t + ms]); t += ms; }); return out;
 }
 function renderPad() {
+  // rf199: LENGTH 3-8 s for the next take (not while one runs)
+  if (!take) REC_MS = Math.max(3, Math.min(8, P.melLen || 4)) * 1000;
+  $('padLen').innerHTML = '';
+  if (!take) cuStep('padLen', 'LENGTH', () => REC_MS / 1000, 3, 8, 1, v => v + ' s', v => { P.melLen = v; save(); renderPad(); });
   const line = $('padLine'); line.innerHTML = ''; const W = line.clientWidth;
-  for (let k = 1; k < 4; k++) { const g = document.createElement('div'); g.style.cssText = 'position:absolute;top:0;bottom:0;width:1px;background:#3d2266;left:' + (W * k / 4) + 'px'; line.appendChild(g); }
+  for (let k = 1; k < REC_MS / 1000; k++) { const g = document.createElement('div'); g.style.cssText = 'position:absolute;top:0;bottom:0;width:1px;background:#3d2266;left:' + (W * k * 1000 / REC_MS) + 'px'; line.appendChild(g); }
   padBlocks().forEach(([l, s, e]) => {
     const b = document.createElement('div'), w = Math.max(3, W * (e - s) / REC_MS - 1);
     b.style.cssText = 'position:absolute;top:2px;bottom:2px;border-radius:3px;font:700 10px Orbitron,monospace;color:#05060d;display:flex;align-items:center;justify-content:center;background:' + tileCol(l) + ';left:' + (W * s / REC_MS) + 'px;width:' + w + 'px';
@@ -1707,8 +1713,8 @@ function renderPad() {
   });
   $('mxNotes').classList.toggle('on', (P.mixerLabels | 0) !== 0); $('mxNotes').textContent = ['BLANK', 'NOTES', '123'][P.mixerLabels | 0];
   const idle = S.mode === 'ready' ? '' : ' (The board plays notes only when idle.)';
-  $('padHint').textContent = (take ? 'Recording... tap the tiles. It stops by itself at 4 s.' : armed ? 'Your first tap starts a 4 s recording. Gaps between taps are kept; each note stops at 2 s.' : 'PLAY to hear it, SAVE to keep it, DONE to use it at boot. CLEAR to record again.') + idle;
-  $('mxHint').textContent = !mxRec ? (S.mode === 'ready' ? 'TAP TO PLAY' : 'BOARD PLAYS WHEN IDLE') : take ? '● REC  ' + (Math.min(REC_MS, Date.now() - take.t0) / 1000).toFixed(1) + ' / 4.0 s' : armed ? 'TAP A TILE TO START' : (padTotal() / 1000).toFixed(1) + ' s MELODY';
+  $('padHint').textContent = (take ? 'Recording... tap the tiles. It stops by itself at ' + REC_MS / 1000 + ' s.' : armed ? 'Your first tap starts a ' + REC_MS / 1000 + ' s recording (LENGTH: 3-8 s). Gaps between taps are kept; each note stops at 2 s.' : 'PLAY to hear it, SAVE to keep it, DONE to use it at boot. CLEAR to record again.') + idle;
+  $('mxHint').textContent = !mxRec ? (S.mode === 'ready' ? 'TAP TO PLAY' : 'BOARD PLAYS WHEN IDLE') : take ? '● REC  ' + (Math.min(REC_MS, Date.now() - take.t0) / 1000).toFixed(1) + ' / ' + (REC_MS / 1000).toFixed(1) + ' s' : armed ? 'TAP A TILE TO START' : (padTotal() / 1000).toFixed(1) + ' s MELODY';
   $('mxHint').style.color = take ? '#ff4d6d' : '';
   $('padClear').textContent = take ? '■ STOP' : 'CLEAR'; $('padClear').classList.toggle('on', !!take);
   const ready = !take && !armed && P.rec.length;
@@ -1767,12 +1773,7 @@ $('hornReset').onclick = () => { Object.assign(P, { hBeep: 2.5, hBeepHz: 495, hB
 
 // ---------- LEDS tab (light module, SLCM firmware; simulated) ----------
 const LED_ANIMS = ['STANDARD', 'RAINBOW SCAN', 'RAINBOW MIRROR', 'KNIGHT RIDER', 'RAINBOW BAR', 'THE FUZZ', 'FIRE',
-  'PULSE OUT', 'PULSE IN', '120 SCROLL', 'COMP. WAVE', 'CLASSIC', 'COLOR SCAN', 'BATTERY LEVEL', 'CUSTOM'];
-// CUSTOM animation: same 8 bytes as the app / SLCM (see ui.qml.in ledSender.custom())
-const cuGet = () => (Array.isArray(P.ledCustom) && P.ledCustom.length === 8) ? P.ledCustom : [0x24, 1, 0, 150, 39, 29, 60, 0];
-function cuSet(i, v) { const c = cuGet().slice(); c[i] = Math.max(0, Math.min(255, Math.round(v))); P.ledCustom = c; P.ledCfg = true; save(); renderCustom(); }
-const cuField = f => { const c0 = cuGet()[0]; return f === 0 ? c0 & 1 : f === 1 ? (c0 >> 1) & 7 : (c0 >> 4) & 7; };
-function cuSetField(f, v) { let c0 = cuGet()[0]; if (f === 0) c0 = (c0 & ~0x71) | (v & 1); else if (f === 1) c0 = (c0 & ~0x0E) | ((v & 7) << 1); else c0 = (c0 & ~0x70) | ((v & 7) << 4); cuSet(0, c0); }
+  'PULSE OUT', 'PULSE IN', '120 SCROLL', 'COMP. WAVE', 'CLASSIC', 'COLOR SCAN', 'BATTERY LEVEL'];  // rf195: CUSTOM removed
 function cuPills(box, labels, cur, fn) { $(box).innerHTML = ''; labels.forEach((l, i) => { const p = document.createElement('div'); p.className = 'pill' + (cur === i ? ' on' : ''); p.textContent = l; p.onclick = () => fn(i); $(box).appendChild(p); }); }
 function cuStep(box, label, get, mn, mx, stp, fmt, set, col, tog) {
   const row = document.createElement('div'); row.className = 'stepRow';
@@ -1784,25 +1785,18 @@ function cuStep(box, label, get, mn, mx, stp, fmt, set, col, tog) {
   row.querySelectorAll('.stepBtn').forEach(b => b.onclick = () => set(clamp(get() + +b.dataset.d * stp, mn, mx)));
   $(box).appendChild(row);
 }
-function renderCustom() {
-  const c = cuGet(), scan = cuField(0) === 1;
-  cuPills('cuEngine', ['FILL', 'SCANNER'], cuField(0), i => cuSetField(0, i));
-  cuPills('cuColors', ['RAINBOW \u2192', 'RAINBOW \u2190', 'WAVE A\u2194B', 'FLIP A/B', 'MY COLOR'], cuField(1), i => cuSetField(1, i));
-  cuPills('cuPattern', scan ? ['LEFT \u2192 RIGHT', 'RIGHT \u2192 LEFT', 'MIRROR OUT', 'MIRROR IN', 'FILL \u2192', 'FILL \u2190', 'BOUNCE'] : ['SOLID', 'GRADIENT', 'MIRROR'], cuField(2), i => cuSetField(2, i));
-  $('cuSteps').innerHTML = '';
-  cuStep('cuSteps', 'COLOR A', () => cuGet()[2] * 2, 0, 358, 6, v => v + '\u00B0', v => cuSet(2, v / 2));
-  cuStep('cuSteps', 'COLOR B', () => cuGet()[3] * 2, 0, 358, 6, v => v + '\u00B0', v => cuSet(3, v / 2));
-  cuStep('cuSteps', 'COLOR SPEED', () => cuGet()[4], 0, 255, 1, v => ((v + 1) * 0.05).toFixed(2) + ' s', v => cuSet(4, v));
-  cuStep('cuSteps', scan ? 'SCAN SPEED' : 'PULSE SPEED', () => cuGet()[5], 0, 255, 1, v => ((v + 1) * 0.05).toFixed(2) + ' s', v => cuSet(5, v));
-  $('cuBrightBox').style.display = scan ? 'none' : '';
-  cuPills('cuBright', ['STEADY', 'BREATHE', 'FLASH'], c[1], i => cuSet(1, i));
-  $('cuLow').innerHTML = '';
-  if (c[1] > 0) cuStep('cuLow', 'LOWEST BRIGHTNESS', () => Math.round(cuGet()[6] / 2.55), 0, 100, 5, v => v + '%', v => cuSet(6, v * 2.55));
-  $('cuPreview').innerHTML = [...'CUSTOM PREVIEW'].map(ch => '<span>' + (ch === ' ' ? '&nbsp;' : ch) + '</span>').join('');
-}
 // 0 means STANDARD (battery + footpads) at idle / boot / shutdown, OFF riding and in snooze
 const ANIM_ZERO = { ledAnimIdle: 'STANDARD', ledAnimRide: 'OFF', ledAnimDoze: 'OFF', ledAnimBoot: 'STANDARD', ledAnimShut: 'STANDARD' };
-const animLabel = (k, v) => v === 15 ? 'STATUS BAR' : v === 0 ? ANIM_ZERO[k] : LED_ANIMS[v];
+const animLabel = (k, v) => v === 0 ? ANIM_ZERO[k] : (LED_ANIMS[v] || LED_ANIMS[13]);
+// rf195: what a row plays: the old "follow Refloat" (15) = BATTERY LEVEL,
+// CUSTOM (14, removed) = the row's default (as animVal in ui.qml.in)
+const ANIM_DEF = { ledAnimIdle: 13, ledAnimRide: 0, ledAnimDoze: 3, ledAnimBoot: 11, ledAnimShut: 0 };
+const animVal = k => { const v = P[k]; return v === 15 || v === 128 ? 13 : v === 14 || !(v >= 0 && v <= 13) ? ANIM_DEF[k] : v; };
+// rf200/201: 0 none, 1 one COLOR, 2 COLOR 1 -> COLOR 2 (rainbows: that slice of the rainbow)
+const animColors = v => [0, 2, 2, 1, 2, 2, 0, 2, 2, 2, 2, 1, 1, 0][v] || 0, animHasSpeed = v => v > 0 && v !== 13;
+// rf195: SLCM ADVANCED own colors / speed per row (as ledSender.slcmStyle() in ui.qml.in)
+const slcmStyle = () => (Array.isArray(P.slcmStyle) && P.slcmStyle.length === 15) ? P.slcmStyle : [4, 25, 10, 4, 25, 10, 4, 25, 10, 4, 25, 10, 4, 25, 10];
+const slcmNext = (cur, v) => { const l = RF_SET.filter(x => RF_HUE[x] >= 0); return v > cur ? (l.find(x => x > cur) ?? cur) : v < cur ? ([...l].reverse().find(x => x < cur) ?? cur) : cur; };
 // rf72: Refloat's own Status Idle animation (leds.status_idle.*, leds.status.idle_timeout)
 const RF_MODES = ['SOLID', 'FADE', 'PULSE', 'STROBE', 'KNIGHT RIDER', 'FELONY', 'RAINBOW CYCLE', 'RAINBOW FADE', 'RAINBOW ROLL'];
 const RF_COLORS = ['BLACK', 'WHITE', 'WHITE (RGB)', 'WHITE (SINGLE)', 'RED', 'FERRARI', 'FLAME', 'CORAL', 'SUNSET', 'SUNRISE', 'GOLD', 'ORANGE',
@@ -1818,7 +1812,7 @@ const rfNext = (cur, v) => v > cur ? (RF_SET.find(x => x > cur) ?? cur) : v < cu
 const rfTxt = i => i === 0 ? '#8a8a8a' : RF_HUE[i] < 0 ? '#ffffff' : 'hsl(' + RF_HUE[i] * 2 + ',100%,62%)';
 const rfCss = (c, a) => 'rgba(' + c[0] + ',' + c[1] + ',' + c[2] + ',' + (a === undefined ? 1 : a).toFixed(2) + ')';
 const LED_DEF = { ledCfg: false, ledHead: true, ledBar: true, ledBeep: true, ledHeadPct: 80, ledHeadIdlePct: 50, ledIdlePct: 80, ledRidePct: 80,
-  ledAnimIdle: 0, rfMode: 4, rfColor1: 4, rfColor2: 0, rfSpeed: 1, rfTimeout: 0, ledAnimRide: 0, ledAnimDoze: 0, ledAnimBoot: 11, ledAnimShut: 0, ledColor: 200 };
+  ledAnimIdle: 13, rfMode: 4, rfColor1: 4, rfColor2: 0, rfSpeed: 1, rfTimeout: 0, ledAnimRide: 0, ledAnimDoze: 3, ledAnimBoot: 11, ledAnimShut: 0, ledColor: 200 };  // rf195: idle BATTERY LEVEL, snooze KNIGHT RIDER
 for (const k in LED_DEF) if (P[k] === undefined) P[k] = LED_DEF[k];
 if (P.hBeep > 4) P.hBeep = 4;
 if (!P.rgb) P.rgb = [{ mode: 0, c1: 1, c2: 0, speed: 1, bri: 0.8 }, { mode: 0, c1: 4, c2: 0, speed: 1, bri: 0.8 },
@@ -1914,21 +1908,6 @@ function animCol(anim, i, n, t, hueDeg, el_text_off) {
       if (md === 5) { const fp = Math.floor(t * sp * 2) % 2; return rfCss((x < 0.5) === (fp === 0) ? c1 : c2, Math.floor(t * 16) % 2 === 0 ? 1 : 0.2); }
       h = md === 8 ? frac(x - t * sp) : frac(t * sp / 3); break;
     }
-    case 14: {
-      const c = cuGet(), scan = (c[0] & 1) === 1, cm = (c[0] >> 1) & 7, pat = (c[0] >> 4) & 7;
-      const ha = c[2] * 2 / 360, hb = c[3] * 2 / 360, cs = (c[4] + 1) * 0.05, ms = (c[5] + 1) * 0.05;
-      const pos = scan ? 0.5 : (pat === 1 ? x : (pat === 2 ? m : 0));
-      const k = cm === 0 ? frac(pos + t / cs) : cm === 1 ? frac(pos - t / cs) : cm === 2 ? 0.5 - 0.5 * Math.cos(2 * Math.PI * (t / cs + pos * 0.5)) : (Math.floor(t / cs + pos) % 2);
-      h = cm === 4 ? hu : (cm === 3 ? (k ? hb : ha) : ha + (hb - ha) * k);
-      if (scan) {
-        const u = frac(t / ms);
-        const p = pat === 0 ? u : pat === 1 ? 1 - u : pat === 2 ? 0.5 + 0.5 * u : pat === 3 ? 1 - 0.5 * u : pat === 4 ? u : pat === 5 ? 1 - u : sweep(t, ms * 2);
-        const xx = pat === 2 || pat === 3 ? 0.5 + Math.abs(x - 0.5) : x;
-        a = pat === 4 ? (x <= p ? 1 : 0.15) : pat === 5 ? (x >= p ? 1 : 0.15) : spot(xx, p);
-      } else if (c[1] === 1) a = c[6] / 255 + (1 - c[6] / 255) * (0.5 - 0.5 * Math.cos(2 * Math.PI * t / ms));
-      else if (c[1] === 2) a = frac(t / ms) < 0.5 ? 1 : Math.max(0.12, c[6] / 255);
-      break;
-    }
     default: return el_text_off ? 'rgba(92,84,112,1)' : 'rgba(234,214,255,1)';
   }
   return 'hsla(' + (frac(h) * 360).toFixed(0) + ',100%,' + (l * 100).toFixed(0) + '%,' + a.toFixed(2) + ')';
@@ -1991,7 +1970,7 @@ function renderLedsSoft() {
     : !slcm ? "Using an LCM? Set Refloat Cfg \u25B8 Hardware \u25B8 LED Mode to External (or Internal and External) and write the config."
     : P.ledCfg ? 'SLCM settings are stored on the board, so they apply even without the phone.' : 'SLCM settings are only sent once you change one here; until then the light module keeps its own.';
   const pill = (id, on, txt) => { $(id).textContent = txt + (on ? ' ON' : ' OFF'); $(id).classList.toggle('on', on); };
-  pill('ledHeadPill', P.ledHead, (P.simSetup || 'slcm') === 'slcm' ? 'HEADLIGHTS' : 'HEAD/TAIL LIGHTS'); pill('ledBreathPill', P.ledBreath !== false, 'SNOOZE BREATHING'); pill('ledBarPill', P.ledBar, 'STATUS BAR'); pill('ledBeepPill', P.ledBeep, 'LCM BEEPER');
+  pill('ledHeadPill', P.ledHead, 'HEAD/TAIL LIGHTS'); pill('ledBreathPill', P.ledBreath !== false, 'SNOOZE BREATHING'); pill('ledBarPill', P.ledBar, 'STATUS BAR'); pill('ledBeepPill', P.ledBeep, 'LCM BEEPER');
   $('ledSwatch').style.background = 'hsl(' + P.ledColor + ',100%,50%)';
   $('ltSw').style.background = 'hsl(' + P.ledColor + ',100%,50%)';
   $('ltHead').textContent = P.ledHead ? 'ON · ' + 'RIDE ' + P.ledHeadPct + '% · IDLE ' + P.ledHeadIdlePct + '%' : 'OFF';
@@ -2032,9 +2011,32 @@ function renderLeds() {
   $('ledBarSteps').innerHTML = '';
   if (P.simSetup === 'lcm') ledStep($('ledBarSteps'), 'ledRidePct', 'BRIGHTNESS', 5, 100, 5, pct);  // light module: one brightness
   else { ledStep($('ledBarSteps'), 'ledIdlePct', 'IDLE BRIGHTNESS', 0, 100, 5, pct); ledStep($('ledBarSteps'), 'ledRidePct', 'RIDING BRIGHTNESS', 0, 100, 5, pct); }
+  // rf195: SIMPLE (animations + one COLOR) / ADVANCED (own COLOR 1 / COLOR 2 /
+  // SPEED per row, DUTY BAR FROM), as in ui.qml.in
+  ['ledAnimIdle', 'ledAnimRide', 'ledAnimDoze', 'ledAnimBoot', 'ledAnimShut'].forEach(k => { P[k] = animVal(k); });
+  const adv = !!P.slcmAdv;
+  $('slcmSimpleP').classList.toggle('on', !adv); $('slcmAdvP').classList.toggle('on', adv);
   $('ledAnimSteps').innerHTML = '';
   [['ledAnimIdle', 'IDLE'], ['ledAnimRide', 'RIDING'], ['ledAnimDoze', 'SNOOZE'], ['ledAnimBoot', 'BOOT'], ['ledAnimShut', 'SHUTDOWN']]
-    .forEach(([k, l]) => ledStep($('ledAnimSteps'), k, l, 0, LED_ANIMS.length - (k === 'ledAnimIdle' ? 0 : 1), 1, v => animLabel(k, v), true));
+    .forEach(([k, l], r) => {
+      ledStep($('ledAnimSteps'), k, l, 0, LED_ANIMS.length - 1, 1, v => animLabel(k, v), true);
+      const v = P[k], set = (i, x) => { const st = slcmStyle().slice(); st[i] = x; P.slcmStyle = st; P.ledCfg = true; save(); renderLeds(); };
+      if (adv && animColors(v) > 0)
+        cuStep('ledAnimSteps', animColors(v) === 1 ? '&nbsp;&nbsp;COLOR' : '&nbsp;&nbsp;COLOR 1', () => slcmStyle()[3 * r], 4, 31, 1, x => RF_COLORS[x], x => set(3 * r, slcmNext(slcmStyle()[3 * r], x)), rfTxt);
+      if (adv && animColors(v) === 2) {
+        cuStep('ledAnimSteps', '&nbsp;&nbsp;COLOR 2', () => slcmStyle()[3 * r + 1], 4, 31, 1, x => RF_COLORS[x], x => set(3 * r + 1, slcmNext(slcmStyle()[3 * r + 1], x)), rfTxt);
+      }
+      if (adv && animHasSpeed(v)) cuStep('ledAnimSteps', '&nbsp;&nbsp;SPEED', () => slcmStyle()[3 * r + 2] / 10, 0.1, 5, 0.1, x => x.toFixed(1) + 'x', x => set(3 * r + 2, Math.round(x * 10)));
+    });
+  $('ledColorSteps').style.display = adv ? 'none' : ''; $('ledSwatch').style.display = adv ? 'none' : '';
+  $('slcmDutySteps').innerHTML = '';
+  if (P.rfDutyTh === undefined) { P.rfDutyTh = 50; P.rfSens = true; }
+  // rf203: DUTY BAR FROM in the STATUS BAR window (the SLCM's own setting, 0 = its 70 %)
+  $('barDutySteps').innerHTML = '';
+  cuStep('barDutySteps', 'DUTY BAR FROM', () => P.slcmDuty > 0 ? P.slcmDuty : 70, 15, 85, 5, v => v + '%', v => { P.slcmDuty = v; P.ledCfg = true; save(); renderLeds(); });
+  $('slcmAnimHint').textContent = adv
+    ? 'COLOR: one-color animations; COLOR 1 to COLOR 2: the color range of the others (rainbows: that part of the rainbow). SPEED 1.0x = normal. Needs SLCM r41 or newer.'
+    : 'OFF = nothing (riding still warns on low battery). STANDARD = battery, footpad sensors when stepped on. BATTERY LEVEL: the battery gauge (live when riding). COLOR: for CLASSIC, COLOR SCAN, PULSE and WAVE.';
   renderRf();
   renderBattery();
   $('ledColorSteps').innerHTML = ''; ledStep($('ledColorSteps'), 'ledColor', 'COLOR', 0, 350, 10, v => v + '°');
@@ -2216,7 +2218,7 @@ $('batName').onchange = () => { batEdit(x => x.name = $('batName').value.trim() 
 $('batUseMine').onclick = () => { if (!P.batCustom) batEdit(() => {}); P.batSize = P.batCustom.size; P.batCell = 'MY CELL'; P.batStyle = 0; save(); renderBattery(); renderLedsSoft(); };
 $('batResAuto').onclick = () => { P.batResAuto = true; save(); renderBattery(); };
 $('batResMan').onclick = () => { P.batResAuto = false; save(); renderBattery(); };
-const LED_TITLES = { rgb: 'RGB LIGHTS', head: 'HEAD/TAIL LIGHTS', bar: 'STATUS BAR', anim: 'STATUS BAR ANIMATIONS', sound: 'BEEPER', battery: 'BATTERY GAUGE', fw: 'LCM FIRMWARE', custom: 'CUSTOM ANIMATION', updates: 'UPDATES' };
+const LED_TITLES = { rgb: 'RGB LIGHTS', head: 'HEAD/TAIL LIGHTS', bar: 'STATUS BAR', anim: 'STATUS BAR ANIMATIONS', sound: 'BEEPER', battery: 'BATTERY GAUGE', fw: 'LCM FIRMWARE', updates: 'UPDATES' };
 // rf128: RGB LIGHTS lives inside HEAD/TAIL LIGHTS (controller-driven RGB LEDs)
 (() => { const src = document.querySelector('.ledSec[data-s="rgb"]'), dst = $('rgbInHead'); while (src.firstChild) dst.appendChild(src.firstChild); })();
 let curLedWin = '';
@@ -2235,9 +2237,10 @@ const ledWin = w => {
   $('slcmFooter').style.display = w === 'updates' || w === 'rgb' || ((P.simSetup || 'slcm') !== 'slcm' && (w === 'head' || w === 'bar')) ? 'none' : '';
 };
 document.querySelectorAll('.ledTile').forEach(t => t.onclick = () => ledWin(t.dataset.w));
-$('ledWinBack').onclick = () => { if (document.querySelector('.ledSec.on[data-s="custom"]')) { ledWin('anim'); renderLeds(); return; } fwForget(); ledWin(null); };
+$('ledWinBack').onclick = () => { fwForget(); ledWin(null); };
 $('ledWinDim').onclick = () => { fwForget(); ledWin(null); };
-$('cuOpen').onclick = () => { ledWin('custom'); renderCustom(); };
+$('slcmSimpleP').onclick = () => { P.slcmAdv = false; P.ledCfg = true; save(); renderLeds(); };
+$('slcmAdvP').onclick = () => { P.slcmAdv = true; P.ledCfg = true; save(); renderLeds(); };
 $('barSimpleP').onclick = () => { P.barAdv = false; save(); renderRf(); renderApply(); };
 $('barAdvP').onclick = () => { P.barAdv = true; save(); renderRf(); renderApply(); };
 $('rgbRestore').onclick = () => { for (let i = 0; i < 4; i++) Object.assign(P.rgb[i], { mode: 0, c1: i % 2 ? 4 : 1, c2: 0 }); P.rgbOff = { 2: true, 3: true }; P.ledCfg = true; save(); renderRgb(); renderLedsSoft(); };
@@ -2728,7 +2731,9 @@ $('sbResetAll').onclick = () => { try { localStorage.removeItem('rrfSim'); } cat
 const startScen = name => { S.scen = name; S.scenT = 0; S.auto = false; };
 $('scSprint').onclick = () => startScen('sprint');
 $('scFree').onclick = () => startScen('free');
-$('scJump').onclick = () => startScen('jump');  // FloPilot: MAX AIR demo
+$('scJump').onclick = () => startScen('jump');  // rf182: MAX AIR
+$('stk1').onclick = () => { S.stuck1 = !S.stuck1; $('stk1').classList.toggle('on', S.stuck1); };
+$('stk2').onclick = () => { S.stuck2 = !S.stuck2; $('stk2').classList.toggle('on', S.stuck2); };
 $('scSlip').onclick = () => startScen('slip');
 $('scNose').onclick = () => startScen('nose');
 $('scPower').onclick = () => { S.trip = 0; P.peakSpeed = 0; P.peakDuty = 0; save(); S.mode = 'ready'; S.speed = 0; S.fpL = S.fpR = false; S.auto = false; toast('Board power cycled: trip and peaks reset'); };
@@ -3294,6 +3299,342 @@ window.addEventListener('resize', () => { layout(); renderTunes(); });
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { layout(); renderTunes(); });
 requestAnimationFrame(t => { last = t; requestAnimationFrame(frame); });
 setTimeout(() => toast('Tap SIMULATOR on the right edge to drive it'), 600);
+
+// ---------- rf182: DMF: Refloat's Disable Moving Faults (fault_moving_fault_disabled) ----------
+function renderDmf() { $('dmfPill').textContent = P.dmf ? 'DMF ON' : 'DMF OFF'; $('dmfPill').classList.toggle('on', !!P.dmf); }
+$('dmfPill').onclick = () => {
+  if (P.dmf) { P.dmf = false; save(); renderDmf(); toast('DMF off: the footpad can stop the board again'); return; }
+  modal('<h3 style="color:#ff2b4f">\u26A0 DISABLE MOVING FAULTS</h3><div style="font-size:13px;line-height:1.45;color:#d6ffe4">While you ride forward above twice the Half State Fault ERPM, with the board within 40\u00b0 of level, lifting off the footpad sensor won\'t disengage the board. Outside that, the sensor works as usual.<br><br>'
+    + '<b style="color:#ff2b4f">Refloat\'s warning: needs correct speed calibration and a tail-heavy board. The board WILL ghost if your normal speeds read negative or the board is nose-heavy.</b></div>'
+    + '<div class="btns"><button data-close>CANCEL</button><button class="pri" id="dmfYes">TURN DMF ON</button></div>');
+  $('dmfYes').onclick = () => { P.dmf = true; save(); renderDmf(); $('modal').classList.remove('on'); toast('DMF on'); };
+};
+renderDmf();
+
+// ===================== rf182: ported from the FloPilot app =====================
+// MAX AIR, WATCHDOG (Ghosting Protection), UI overlap option. Same rules as
+// ui.qml.in (airTime / watchdog); the simulator keeps everything in P.
+(function () {
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const fmtT = t => new Date(t).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+  const day = t => { const d = new Date(t); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); };
+  if (P.airShow === undefined) P.airShow = true;  // rf201: on by default (user)
+  if (!P.air) P.air = { cur: { max: 0, total: 0, jumps: 0, start: Date.now() }, trips: [], best: 0 };
+  if (P.sheetOverlap === undefined) P.sheetOverlap = false;
+  if (!P.wd) P.wd = { early: 0.2, high: 1.0, dur: 10, tail: 10, hist: [], days: {}, emerg: null };
+  if (!P.fp) P.fp = { adc1: 2.5, adc2: 2.5, posi: false };  // the simulated board's Refloat footpad settings
+
+  // ---------- MAX AIR (airTime in ui.qml.in) ----------
+  const A = { minS: 0.3, maxS: 3.0, lowA: 15, landA: 25, preA: 8, postA: 6 };
+  const air = { st: 'ground', t0: 0, last: 0, land: 0, ok: true, pre: [], post: [] };
+  function airFeed(t, running, pads, slip, amps) {
+    const gap = air.last && t - air.last > 300; air.last = t;
+    const a = Math.abs(amps || 0);
+    if (air.st === 'cool') { if (!slip) air.st = 'ground'; return; }
+    if (air.st === 'ground') {
+      if (gap) air.pre = [];
+      const loaded = air.pre.some(p => p[1] >= A.preA);
+      if (running && pads && slip && a < A.lowA) { Object.assign(air, { st: 'air', t0: t, ok: loaded, land: 0, post: [] }); return; }
+      air.pre.push([t, a]); while (air.pre.length && t - air.pre[0][0] > 1000) air.pre.shift();
+      return;
+    }
+    if (gap || !running || !pads) air.ok = false;
+    if (air.st === 'air') {
+      const spike = a >= A.landA;
+      if (spike && t - air.t0 >= 100) { air.st = 'landed'; air.land = t; }
+      else if (!slip && a >= A.lowA) air.ok = false;
+      else if (!slip && t - air.t0 > 200) { air.st = 'ground'; return; }
+      if (t - air.t0 > A.maxS * 1000) air.st = 'cool';
+      return;
+    }
+    air.post.push(a);
+    if (t - air.land >= 400) {
+      const avg = air.post.reduce((x, y) => x + y, 0) / air.post.length, sec = (air.land - air.t0) / 1000;
+      air.st = 'ground'; air.pre = [];
+      if (air.ok && avg >= A.postA && sec >= A.minS && sec <= A.maxS) airLanded(Math.round(sec * 100) / 100);
+    }
+  }
+  function airLanded(sec) {
+    const c = P.air.cur; c.jumps++; c.total = Math.round((c.total + sec) * 100) / 100;
+    const rec = sec > c.max; if (rec) c.max = sec;
+    const best = sec > (P.air.best || 0); if (best) P.air.best = sec;
+    save(); airDraw();
+    if (P.airShow) toast('Air ' + sec.toFixed(2) + ' s' + (best ? ' · new board record!' : rec ? ' · new trip max' : ''));
+  }
+  let lastTrip = null;
+  function airTrip() {
+    if (lastTrip !== null && S.trip < lastTrip - 0.05) {
+      if (P.air.cur.jumps) { P.air.trips.unshift(Object.assign({ end: Date.now() }, P.air.cur)); P.air.trips = P.air.trips.slice(0, 50); }
+      P.air.cur = { max: 0, total: 0, jumps: 0, start: Date.now() }; save(); airDraw();
+    }
+    lastTrip = S.trip;
+  }
+  const badge = document.createElement('div');
+  badge.className = 'peak nf'; badge.id = 'pkAir';
+  badge.innerHTML = '<div class="v"></div><div class="l">MAX AIR</div>';
+  $('speedoWrap').appendChild(badge);
+  onHold(badge, () => { P.air.cur.max = 0; save(); airDraw(); toast('Max air reset'); }, airDetails);
+  // same size as TOP SPEED, centered above the speedo in the gap under the board name (layout units)
+  function airDraw() {
+    badge.style.display = P.airShow ? '' : 'none';
+    if (!P.airShow) { for (const id of ['msBadge', 'msOffBadge']) { const m = $(id); if (m) m.style.top = '-6px'; } return; }
+    const ref = $('pkSpeed'), wrap = $('speedoWrap'), name = $('nameRow'), cs = getComputedStyle(ref);
+    badge.style.width = cs.width; badge.style.height = cs.height; badge.style.paddingTop = cs.paddingTop;
+    for (const k of ['.v', '.l']) { const s = getComputedStyle(ref.querySelector(k)); badge.querySelector(k).style.fontSize = s.fontSize; badge.querySelector(k).style.lineHeight = s.lineHeight; }
+    const h = ref.offsetHeight, wt = wrap.offsetTop, nb = name.offsetTop + name.offsetHeight;
+    badge.style.left = '50%'; badge.style.transform = 'translateX(-50%)';
+    badge.style.top = Math.round(Math.max(nb + 2, (nb + wt) / 2 - h / 2) - wt) + 'px';
+    badge.querySelector('.v').textContent = P.air.cur.max.toFixed(2) + 's';
+    // the MAX SPEED badges move just under it
+    for (const id of ['msBadge', 'msOffBadge']) { const m = $(id); if (m) m.style.top = (badge.offsetTop + badge.offsetHeight + 2) + 'px'; }
+  }
+  window.airDraw = airDraw;
+  const STAT = (v, l) => '<div style="flex:1;text-align:center;border:2px solid var(--purple);border-radius:8px;padding:6px 2px"><div style="font:700 17px Orbitron,monospace;color:var(--green)">' + v + '</div><div style="font:10px Orbitron,monospace;color:#c98bff">' + l + '</div></div>';
+  function airDetails() {
+    const c = P.air.cur;
+    modal('<h3>AIR TIME</h3><div style="display:flex;gap:6px">' + STAT(c.max.toFixed(2) + 's', 'MAX AIR') + STAT(c.total.toFixed(2) + 's', 'TOTAL AIR') + STAT(c.jumps, 'JUMPS') + '</div>'
+      + '<p class="ledHint" style="text-align:center;margin-top:8px">This trip. Board record: ' + (P.air.best || 0).toFixed(2) + ' s. Hold the MAX AIR box to reset max air; past trips: Settings › PREFERENCES › MAX AIR.</p>'
+      + '<div class="btns"><button class="pri" data-close>CLOSE</button></div>');
+  }
+
+  // ---------- WATCHDOG (watchdog in ui.qml.in) ----------
+  const COLOR = { ok: '#39ff7a', early: '#f5ff3b', high: '#ff8a1f', crit: '#ff2b4f' };
+  const WORD = { ok: 'OK', early: 'EARLY', high: 'HIGH', crit: 'STUCK' };
+  const RANK = { ok: 0, early: 1, high: 2, crit: 3 };
+  const W = { status: 'wait', pad: [{ level: 'ok', cand: 'ok', since: 0 }, { level: 'ok', cand: 'ok', since: 0 }], both: false, note: {},
+    test: { pressed: false, released: false, badQuiet: true } };
+  const volts = i => i === 1 ? S.adc1 : S.adc2;
+  const swOf = i => { const e = P.wd.emerg; return e && e.pad === i ? e.orig['fault_adc' + i] : P.fp['adc' + i]; };
+  function classify(v, sw) { if (!Number.isFinite(v)) return 'ok'; if (sw > 0 && v >= sw) return 'crit'; if (v > P.wd.high) return 'high'; if (v > P.wd.early) return 'early'; return 'ok'; }
+  function record(pad, level, v) { P.wd.hist.unshift({ t: Date.now(), pad, level, v: Math.round((v || 0) * 100) / 100 }); P.wd.hist = P.wd.hist.slice(0, 50); save(); }
+  function ack() { if (P.wd.hist[0]) { P.wd.hist[0].ack = Date.now(); save(); } }
+  function wdTick() {
+    const now = Date.now();
+    const unloaded = S.mode !== 'running' && Math.abs(S.speed) < 0.5 && Math.abs(S.pitch) >= P.wd.tail;
+    if (!unloaded) { W.status = 'wait'; W.pad.forEach(p => { p.cand = p.level; p.since = now; }); testStep(); return; }
+    W.status = 'check';
+    [1, 2].forEach(i => {
+      const p = W.pad[i - 1], v = volts(i), lvl = classify(v, swOf(i));
+      if (lvl !== p.cand) { p.cand = lvl; p.since = now; }
+      if (lvl !== p.level && now - p.since >= P.wd.dur * 1000) {
+        const up = RANK[lvl] > RANK[p.level]; p.level = lvl;
+        if (up) wdEvent(i, lvl, v); else if (lvl === 'ok') toast('ADC' + i + ' back to normal');
+      }
+    });
+    const b = W.pad[0].level === 'crit' && W.pad[1].level === 'crit';
+    if (b && !W.both) wdEvent(0, 'crit', Math.max(volts(1), volts(2)));
+    W.both = b;
+    sample(); testStep();
+  }
+  function wdEvent(pad, level, v) {
+    const e = P.wd.emerg;
+    if (e && e.applied && pad === e.pad) return;
+    const goodStuck = e && e.applied && pad && pad !== e.pad && level === 'crit';
+    record(pad, goodStuck || !pad ? 'crit-both' : level, v);
+    const k = pad + level;
+    if (Date.now() - (W.note[k] || 0) < 600000) return;
+    W.note[k] = Date.now();
+    if (!pad || goodStuck) return critical(goodStuck);
+    if (level === 'crit') {
+      modal('<h3 style="color:#ff2b4f">⚠ ADC' + pad + ' LOOKS STUCK</h3><div style="font-size:13px;line-height:1.45;color:#ead6ff">ADC' + pad + ' reads <b>' + v.toFixed(2) + ' V</b> (at or over its switch voltage) for ' + P.wd.dur + ' s while the board is parked on its tail, so nobody should be on it.<br><br>Check the sensor and its plug before riding. If the sensor has failed, Settings › WATCHDOG has a Ghosting Pad Emergency setting to get you home on the other pad.</div>'
+        + '<div class="btns"><button id="wdA">ACKNOWLEDGE</button><button class="pri" id="wdD">DIAGNOSTICS</button></div>');
+      $('wdA').onclick = () => { ack(); $('modal').classList.remove('on'); };
+      $('wdD').onclick = () => { $('modal').classList.remove('on'); openWd(); };
+      return;
+    }
+    banner('ADC' + pad + ' ' + (level === 'early' ? 'EARLY WARNING' : 'HIGH WARNING') + ': ' + v.toFixed(2) + ' V with nobody on the board. Tap for WATCHDOG.', COLOR[level]);
+  }
+  function critical(goodStuck) {
+    modal('<h3 style="color:#ff2b4f">‼ CRITICAL — POSSIBLE GHOSTING HAZARD</h3><div style="font-size:13px;line-height:1.45;color:#ead6ff"><b>'
+      + (goodStuck ? 'The remaining footpad sensor appears stuck active (the other one is already switched off by the emergency setting). ' : 'Both footpad sensors appear stuck active. ')
+      + 'Your Onewheel may engage unexpectedly without a rider.</b><br><br>Stop using the board and disable the Float Package when safe. Keep clear of the wheel; power the board off if you can.</div>'
+      + '<div class="btns" style="flex-wrap:wrap"><button id="wdA">ACK / FALSE POSITIVE</button><button id="wdX" style="border-color:#ff2b4f;color:#ff2b4f">DISABLE PACKAGE</button><button class="pri" id="wdD">DIAGNOSTICS</button></div>');
+    $('wdA').onclick = () => { ack(); $('modal').classList.remove('on'); toast('Noted. The warning stays in WATCHDOG history'); };
+    $('wdD').onclick = () => { $('modal').classList.remove('on'); openWd(); };
+    $('wdX').onclick = () => {
+      if (S.mode === 'running' || Math.abs(S.speed) >= 0.5) return toast('The board is balancing or rolling: only when stopped');
+      modal('<h3 style="color:#ff2b4f">DISABLE PACKAGE?</h3><div style="font-size:13px;color:#ead6ff">Turns Refloat off (its own Disable setting): the board will not balance or engage until you enable it again in Settings › SETUP.</div><div class="btns"><button data-close>CANCEL</button><button class="pri" id="wdY">DISABLE</button></div>');
+      $('wdY').onclick = () => { $('modal').classList.remove('on'); toast('Package disabled (simulated)'); };
+    };
+  }
+  function banner(text, color) {
+    let b = $('wdBanner');
+    if (!b) { b = document.createElement('div'); b.id = 'wdBanner'; b.style.cssText = 'position:absolute;left:10px;right:10px;top:8px;z-index:90;padding:10px 34px 10px 12px;border-radius:12px;background:#0b0718;border:2px solid;font:600 12px/1.35 sans-serif;box-shadow:0 0 16px rgba(0,0,0,.6);cursor:pointer'; ($('phone') || document.body).appendChild(b); }
+    b.style.borderColor = color; b.style.color = color;
+    b.innerHTML = esc(text) + '<span style="position:absolute;right:10px;top:8px;font-size:16px;color:#c98bff" id="wdBx">✕</span>';
+    b.onclick = e => { b.remove(); if (e.target.id !== 'wdBx') openWd(); };
+    clearTimeout(banner.h); banner.h = setTimeout(() => b.remove(), 20000);
+  }
+  function sample() {
+    if (!(S.adc1 <= P.wd.high && S.adc2 <= P.wd.high)) return;
+    if ((sample.n = (sample.n || 0) + 1) % 10 !== 1) return;
+    const d = day(Date.now()), x = P.wd.days[d] || { s1: 0, s2: 0, n: 0 };
+    if (x.n >= 360) return;
+    x.s1 += S.adc1; x.s2 += S.adc2; x.n++; P.wd.days[d] = x;
+    const ks = Object.keys(P.wd.days).sort(); while (ks.length > 60) delete P.wd.days[ks.shift()];
+    save();
+  }
+  function singleBad() { if (W.both) return 0; const b = [1, 2].filter(i => RANK[W.pad[i - 1].level] >= 2); return b.length === 1 ? b[0] : 0; }
+  function plan(bad) {
+    if (S.mode === 'running' || Math.abs(S.speed) >= 0.5) return { err: 'Stop the board first (not balancing, not rolling)' };
+    const good = bad === 1 ? 2 : 1, gv = volts(good), bv = volts(bad), gsw = P.fp['adc' + good];
+    if (!(gsw > 0)) return { err: 'ADC' + good + ' is switched off in Refloat (0 V): the board would have no working pad' };
+    if (gv > P.wd.early) return { err: 'ADC' + good + ' (the good pad) also reads high (' + gv.toFixed(2) + ' V). Both pads may be faulty: no single-pad emergency' };
+    if (bv >= 4.0) return { err: 'ADC' + bad + ' reads ' + bv.toFixed(2) + ' V: too close to 5.0 V, the switch-off may not hold on this controller' };
+    return { good, orig: { fault_adc1: P.fp.adc1, fault_adc2: P.fp.adc2, fault_is_dual_switch: !!P.fp.posi } };
+  }
+  function emergency(bad) {
+    let pick = bad;
+    const draw = () => {
+      const p = plan(pick), g = pick === 1 ? 2 : 1;
+      $('wdPads').innerHTML = [1, 2].map(i => '<span class="pill' + (i === pick ? ' on' : '') + '" data-p="' + i + '" style="' + (i === pick ? 'background:#ff2b4f;border-color:#ff2b4f' : '') + '">ADC' + i + (i === pick ? ' FAULTY' : ' OK') + ' · ' + volts(i).toFixed(2) + ' V</span>').join('');
+      $('wdPads').querySelectorAll('[data-p]').forEach(x => x.onclick = () => { pick = +x.dataset.p; draw(); });
+      $('wdPlan').innerHTML = 'Now: ADC1 ' + P.fp.adc1.toFixed(2) + ' V · ADC2 ' + P.fp.adc2.toFixed(2) + ' V · Posi ' + (P.fp.posi ? 'ON' : 'OFF')
+        + '<br><span style="color:var(--green)">New: ADC' + pick + ' 5.00 V (never reached: switched off) · ADC' + g + ' unchanged · Posi ON</span>'
+        + (p.err ? '<br><span style="color:#ff2b4f">' + esc(p.err) + '</span>' : '<br>Only ADC' + g + ' will engage the board. Your original values are kept for RESTORE.');
+    };
+    modal('<h3 style="color:#ff2b4f">⚠ EMERGENCY SENSOR CONFIGURATION</h3><div style="font-size:12px;line-height:1.4;color:#ead6ff"><b>This configuration is intended for emergency recovery when one footpad sensor has failed. It reduces rider-presence detection redundancy and may change engagement or stopping behavior. Replace the faulty sensor before your next ride.</b></div>'
+      + '<div class="pills" id="wdPads" style="margin:8px 0"></div><p class="ledHint" id="wdPlan"></p>'
+      + '<p class="ledHint" style="color:#c98bff">Not a repair and not guaranteed safe for riding. The heel-lift (half-switch) stop is gone; only the good pad tells the board you\'re on it. It works only while the bad pad reads under 5.0 V, so the app checks that first; check it on the bench on your controller.</p>'
+      + '<label style="display:flex;gap:8px;align-items:center;margin-top:8px;font-size:12px;color:#ead6ff"><input type="checkbox" id="wdOk"> I understand. The board is stopped and nobody is on it.</label>'
+      + '<div class="btns"><button data-close>CANCEL</button><button class="pri" id="wdY" style="background:#ff2b4f;border-color:#ff2b4f">APPLY</button></div>');
+    draw();
+    $('wdY').onclick = () => {
+      if (!$('wdOk').checked) return toast('Tick the box first');
+      const p = plan(pick); if (p.err) return toast(p.err);
+      P.wd.emerg = { pad: pick, orig: p.orig, t: Date.now(), applied: true };
+      P.fp['adc' + pick] = 5.0; P.fp.posi = true;
+      W.test = { pressed: false, released: false, badQuiet: true };
+      record(pick, 'emerg', volts(pick)); save();
+      $('modal').classList.remove('on');
+      toast('Emergency settings saved and read back (simulated). Do the PAD TEST before riding');
+      openWd();
+    };
+  }
+  function restore() {
+    const e = P.wd.emerg; if (!e) return;
+    modal('<h3>RESTORE ORIGINAL SETTINGS</h3><div style="font-size:13px;color:#ead6ff">Puts back ADC1 ' + e.orig.fault_adc1.toFixed(2) + ' V, ADC2 ' + e.orig.fault_adc2.toFixed(2) + ' V, Posi ' + (e.orig.fault_is_dual_switch ? 'ON' : 'OFF') + '.<br><br><b>Only after the sensor has been inspected, repaired or replaced and tested.</b> A still-faulty pad becomes active again.</div>'
+      + '<div class="btns"><button data-close>CANCEL</button><button class="pri" id="wdY">RESTORE</button></div>');
+    $('wdY').onclick = () => {
+      if (S.mode === 'running') return toast('Stop the board first');
+      P.fp = { adc1: e.orig.fault_adc1, adc2: e.orig.fault_adc2, posi: e.orig.fault_is_dual_switch };
+      P.wd.emerg = null; record(e.pad, 'restore', volts(e.pad)); save();
+      $('modal').classList.remove('on'); toast('Original settings restored. Test both pads before riding'); openWd();
+    };
+  }
+  function testStep() {
+    const e = P.wd.emerg; if (!e) return;
+    const goodOn = e.pad === 1 ? S.fpR : S.fpL, badOn = e.pad === 1 ? S.fpL : S.fpR;
+    // with the bad pad at 5.0 V the board never sees it
+    const badSeen = badOn && volts(e.pad) > P.fp['adc' + e.pad];
+    W.test = { pressed: W.test.pressed || goodOn, released: W.test.released || (W.test.pressed && !goodOn), badQuiet: W.test.badQuiet && !badSeen };
+  }
+  function drift() {
+    const ks = Object.keys(P.wd.days).sort(), today = day(Date.now()), t = P.wd.days[today];
+    if (!t || !t.n) return '';
+    const prev = ks.filter(k => k < today).slice(-7).map(k => P.wd.days[k]).filter(x => x.n);
+    if (prev.length < 2) return '';
+    return [1, 2].map(i => { const base = prev.reduce((a, x) => a + x['s' + i] / x.n, 0) / prev.length, d = t['s' + i] / t.n - base; return 'ADC' + i + ' resting ' + (d >= 0 ? '+' : '') + d.toFixed(2) + ' V vs last week' + (d >= 0.1 ? ' ⚠ rising' : ''); }).join(' · ');
+  }
+  let page = null;
+  function gauge(i) {
+    const v = volts(i), sw = swOf(i), lvl = classify(v, sw), c = COLOR[lvl], p = W.pad[i - 1], e = P.wd.emerg;
+    const pct = x => Math.max(0, Math.min(100, x / 3.3 * 100));
+    const mark = (x, col) => x > 0 && x <= 3.3 ? '<div style="position:absolute;top:-3px;bottom:-3px;width:2px;left:' + pct(x) + '%;background:' + col + '"></div>' : '';
+    const st = W.status === 'check' && p.cand !== 'ok' ? Math.round((Date.now() - p.since) / 1000) : 0;
+    return '<div style="flex:1;border:2px solid ' + c + ';border-radius:12px;padding:8px;text-align:center;box-shadow:0 0 10px ' + c + '55">'
+      + '<div style="font:700 12px Orbitron,monospace;color:#c98bff">ADC' + i + '</div><div style="font:700 24px Orbitron,monospace;color:' + c + '">' + v.toFixed(2) + '<span style="font-size:12px"> V</span></div>'
+      + '<div style="position:relative;height:8px;border-radius:4px;background:#1c1235;margin:6px 2px"><div style="height:100%;border-radius:4px;width:' + pct(v) + '%;background:' + c + '"></div>' + mark(P.wd.early, '#f5ff3b') + mark(P.wd.high, '#ff8a1f') + mark(sw, '#ff2b4f') + '</div>'
+      + '<div style="font:700 11px Orbitron,monospace;color:' + c + '">' + (e && e.pad === i ? 'SWITCHED OFF' : WORD[p.level !== 'ok' ? p.level : lvl]) + '</div>'
+      + '<div style="font-size:10px;color:#9d8cc0">' + (st ? 'above normal ' + st + ' s' : '&nbsp;') + '</div></div>';
+  }
+  function wdDraw() {
+    if (!page || !page.isConnected || page.style.display === 'none') return;
+    const e = P.wd.emerg, t = P.wd, sb = singleBad();
+    const stat = W.status === 'check' ? ['MONITORING', 'Board parked: checking both pads.', '#39ff7a'] : ['WAITING', 'Checks run when the board is stopped and parked on its tail (tilted ' + t.tail + '°+), so nobody is on it. (Simulator: Step off, set Pitch to 14°.)', '#f5ff3b'];
+    const LV = { early: 'EARLY', high: 'HIGH', crit: 'STUCK', 'crit-both': 'BOTH / GHOSTING', emerg: 'EMERGENCY ON', restore: 'RESTORED' };
+    const hist = t.hist.length ? t.hist.map(h => '<div style="display:flex;justify-content:space-between;gap:6px;font-size:11px;border-top:1px solid #3a2266;padding:3px 0"><span>' + fmtT(h.t) + '</span><span>' + (h.pad ? 'ADC' + h.pad : 'BOTH') + '</span><span style="color:' + (COLOR[h.level] || '#ff2b4f') + '">' + (LV[h.level] || h.level) + '</span><span>' + h.v.toFixed(2) + ' V' + (h.ack ? ' ✓' : '') + '</span></div>').join('') : '<p>No warnings yet.</p>';
+    const days = Object.keys(t.days).sort().slice(-7).reverse().map(k => { const x = t.days[k]; return '<div style="display:flex;justify-content:space-between;font-size:11px"><span>' + k.slice(5) + '</span><span>ADC1 ' + (x.s1 / x.n).toFixed(2) + ' V</span><span>ADC2 ' + (x.s2 / x.n).toFixed(2) + ' V</span></div>'; }).join('');
+    const tr = (ok, s) => '<div style="font-size:12px;color:' + (ok ? 'var(--green)' : '#c98bff') + '">' + (ok ? '✓ ' : '○ ') + s + '</div>';
+    const g = e ? (e.pad === 1 ? 2 : 1) : 0;
+    const sc = page.scrollTop;
+    page.innerHTML = '<div class="card"><b>GHOSTING PROTECTION</b><div style="text-align:center;font:700 12px Orbitron,monospace;color:' + stat[2] + '">' + stat[0] + '</div><p>' + stat[1] + '</p>'
+      + '<div style="display:flex;gap:8px">' + gauge(1) + gauge(2) + '</div>'
+      + '<p style="margin-top:8px">Switch voltage: ADC1 ' + P.fp.adc1.toFixed(2) + ' V · ADC2 ' + P.fp.adc2.toFixed(2) + ' V · Posi ' + (P.fp.posi ? 'ON' : 'OFF') + '</p>'
+      + '<p>Normal 0–' + t.early + ' V · Early > ' + t.early + ' V · High > ' + t.high + ' V · Stuck ≥ switch voltage · ' + t.dur + ' s</p></div>'
+      + (e ? '<div class="card" style="border-color:#ff2b4f"><b style="color:#ff2b4f">⚠ EMERGENCY SENSOR CONFIGURATION ON</b><p>ADC' + e.pad + ' switched off (5.0 V), Posi ON since ' + fmtT(e.t) + '. Only ADC' + g + ' engages the board. Replace the faulty sensor before your next ride.</p>'
+          + '<div style="font:700 11px Orbitron,monospace;color:#c98bff;text-align:center">PAD TEST (board stopped, on its tail)</div>'
+          + tr(W.test.pressed, 'Press ADC' + g + ': the board sees it') + tr(W.test.released, 'Release ADC' + g + ': it goes off') + tr(W.test.badQuiet && W.test.released, 'Touch ADC' + e.pad + ': it must stay off')
+          + '<div style="text-align:center;margin-top:8px"><span class="nb" id="wdRs" style="border-color:var(--green);color:var(--green)">RESTORE ORIGINAL SETTINGS</span></div></div>'
+        : '<div class="card"><b>GHOSTING PAD EMERGENCY</b><p>' + (W.both ? 'Both pads look stuck: no single-pad emergency. Stop using the board.' : sb ? 'ADC' + sb + ' reads high. If that sensor has failed, this switches it off so ADC' + (sb === 1 ? 2 : 1) + ' engages alone.' : 'Shows up when one pad reads HIGH or STUCK while the board is parked.') + '</p>'
+          + '<div style="text-align:center"><span class="nb" id="wdEm" style="' + (sb ? 'border-color:#ff2b4f;color:#ff2b4f' : 'opacity:.45') + '">EMERGENCY SETTINGS</span></div></div>')
+      + '<div class="card"><b>HISTORY</b>' + hist + (t.hist.length ? '<div style="text-align:center;margin-top:6px"><span class="nb" id="wdClr">CLEAR HISTORY</span></div>' : '') + '</div>'
+      + '<div class="card"><b>RESTING VOLTAGE (DAILY)</b><p>' + (drift() || 'Builds up over a few days of parking the board: a slow rise means a sensor is wearing out.') + '</p>' + days + '</div>'
+      + '<div class="card"><b>ADVANCED</b><div id="wdAdv"></div><div style="text-align:center"><span class="nb" id="wdDef">DEFAULTS</span></div></div>';
+    page.scrollTop = sc;
+    const q = id => page.querySelector('#' + id);
+    if (q('wdEm')) q('wdEm').onclick = () => sb ? emergency(sb) : toast(W.both ? 'Both pads look stuck: no single-pad emergency' : 'Only when one pad reads HIGH or STUCK while parked');
+    if (q('wdRs')) q('wdRs').onclick = restore;
+    if (q('wdClr')) q('wdClr').onclick = () => { P.wd.hist = []; save(); wdDraw(); };
+    [['early', 'EARLY ABOVE', 0.05, 0.1, 1.0, ' V'], ['high', 'HIGH ABOVE', 0.1, 0.3, 3.0, ' V'], ['dur', 'HOLD FOR', 1, 3, 60, ' s'], ['tail', 'PARKED TILT', 1, 5, 30, '°']].forEach(([k, l, st, mn, mx, un]) => {
+      const r = document.createElement('div'); r.className = 'row';
+      r.innerHTML = '<div class="l">' + l + '</div><span class="nb" data-d="-1">−</span><span style="min-width:62px;text-align:center;color:var(--green);font:700 13px Orbitron,monospace">' + t[k] + un + '</span><span class="nb" data-d="1">+</span>';
+      r.querySelectorAll('[data-d]').forEach(b => b.onclick = () => {
+        const v = Math.round(Math.max(mn, Math.min(mx, t[k] + st * +b.dataset.d)) * 100) / 100;
+        if (k === 'early' && v >= t.high) return toast('EARLY must stay under HIGH');
+        if (k === 'high' && v <= t.early) return toast('HIGH must stay over EARLY');
+        t[k] = v; save(); wdDraw();
+      });
+      q('wdAdv').appendChild(r);
+    });
+    q('wdDef').onclick = () => { Object.assign(P.wd, { early: 0.2, high: 1.0, dur: 10, tail: 10 }); save(); wdDraw(); };
+  }
+  function openWd() { $('btnSettings').click(); setTimeout(() => { const t = document.querySelector('#modalBox [data-tab="3"]'); if (t) t.click(); }, 30); }
+  window.openWatchdog = openWd;
+  window.__simP = () => P;  // for automated checks
+
+  // ---------- Settings: WATCHDOG tab, PREFERENCES › MAX AIR / UI ----------
+  $('btnSettings').addEventListener('click', () => setTimeout(() => {
+    const box = $('modalBox'), tabs = box.querySelector('.tabs'), p1 = box.querySelector('[data-pg="1"]'), p2 = box.querySelector('[data-pg="2"]');
+    if (!tabs || !p2 || box.querySelector('[data-tab="3"]')) return;
+    const t = document.createElement('div'); t.className = 'pill'; t.dataset.tab = '3'; t.textContent = 'WATCHDOG'; tabs.appendChild(t);
+    const pg = document.createElement('div'); pg.dataset.pg = '3'; pg.style.cssText = 'display:none;max-height:52vh;overflow:auto'; p2.after(pg);
+    box.querySelectorAll('[data-tab]').forEach(x => x.onclick = () => {
+      box.querySelectorAll('[data-tab]').forEach(y => y.classList.toggle('on', y === x));
+      box.querySelectorAll('[data-pg]').forEach(g => g.style.display = g.dataset.pg === x.dataset.tab ? '' : 'none');
+      page = x.dataset.tab === '3' ? pg : null; wdDraw();
+    });
+    // PREFERENCES: MAX AIR + UI
+    const card = document.createElement('div'), card2 = document.createElement('div'); card.className = card2.className = 'card';
+    const prefs = () => {
+      const recs = [P.air.cur.jumps ? Object.assign({ now: true }, P.air.cur) : null, ...P.air.trips].filter(Boolean).slice(0, 20)
+        .map(r => '<div style="display:flex;justify-content:space-between;font-size:11px;border-top:1px solid #3a2266;padding:3px 0"><span>' + (r.now ? 'This trip' : new Date(r.start).toLocaleDateString([], { month: 'short', day: 'numeric' })) + '</span><span>max ' + r.max.toFixed(2) + 's</span><span>total ' + r.total.toFixed(2) + 's</span><span>' + r.jumps + ' jumps</span></div>').join('');
+      card.innerHTML = '<b>MAX AIR</b><div class="row"><div class="l">Show MAX AIR on the home screen</div><div class="sw' + (P.airShow ? ' on' : '') + '" id="airSw"></div></div>'
+        + '<p>Air time off jumps, read from the tire: the board must be balancing with your feet on the pads, the tire spinning free, then a landing. 0.3 s and up. Just for fun: it can miss small hops.</p>'
+        + '<b style="margin-top:6px">AIR RECORDS · BEST ' + (P.air.best || 0).toFixed(2) + 's</b>' + (recs || '<p>No jumps yet.</p>')
+        + '<div style="text-align:center;margin-top:6px"><span class="nb" id="airClr">CLEAR RECORDS</span></div>';
+      card2.innerHTML = '<b>UI</b><div class="row"><div class="l">Swipe-up window overlaps the home screen<small>' + (P.sheetOverlap ? 'ON: slides over it, the home screen keeps its size' : 'OFF: the home screen shrinks to make room') + '</small></div><div class="sw' + (P.sheetOverlap ? ' on' : '') + '" id="uiOver"></div></div>';
+      card.querySelector('#airSw').onclick = () => { P.airShow = !P.airShow; save(); prefs(); layout(); airDraw(); };
+      card2.querySelector('#uiOver').onclick = () => { P.sheetOverlap = !P.sheetOverlap; save(); prefs(); applySheet(); };
+      const clr = card.querySelector('#airClr');
+      clr.onclick = () => { if (clr.dataset.sure) { P.air = { cur: { max: 0, total: 0, jumps: 0, start: Date.now() }, trips: [], best: 0 }; save(); prefs(); airDraw(); toast('Air records cleared'); } else { clr.dataset.sure = 1; clr.textContent = 'TAP AGAIN TO CLEAR'; } };
+    };
+    prefs();
+    p1.appendChild(card); p1.appendChild(card2);
+  }, 0));
+
+  // ---------- simulator: ADC volts, stuck pads, jump scenario ----------
+  let t0 = performance.now();
+  setInterval(() => {
+    S.adc1 = S.stuck1 ? 3.1 : S.fpL ? 2.9 : 0.05;
+    S.adc2 = S.stuck2 ? 3.1 : S.fpR ? 3.0 : 0.05;
+    airTrip();
+    airFeed(performance.now() - t0, S.mode === 'running', !!(S.fpL || S.fpR), !!S.wheelslip, S.motorA);
+  }, 50);
+  setInterval(() => { wdTick(); wdDraw(); airDraw(); }, 1000);
+  window.addEventListener('resize', () => setTimeout(airDraw, 50));
+  airDraw();
+})();
 })();
 </script>
 </body>

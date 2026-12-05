@@ -296,3 +296,17 @@ the board's own settings and features the way RF Glow's screen does.
   animation, so IDLE changes only show once it wakes (tester: "the app
   loses control after a few minutes"). The LEDS tab (SLCM view) now says
   "LIGHTS SNOOZING (idle 2+ min): press a footpad to see idle changes".
+
+## 2026-12-05 (Sat)
+
+**SLCM status bar caught up with the package (rf195-rf203)**
+- The LEDS screens come from the package's simulator again: SLCM STATUS BAR
+  ANIMATIONS with SIMPLE / ADVANCED (own COLOR 1 / COLOR 2 / SPEED per
+  row), CUSTOM removed, IDLE = BATTERY LEVEL / SNOOZE = KNIGHT RIDER by
+  default. FloPilot's own parts (units, MAX AIR, OVERLAP, light module
+  view, HORN layout) kept.
+- The app now sends the package's full light settings (46 bytes: per-row
+  colors / speed for SLCM r41+, duty bar start); old "follow Refloat" /
+  CUSTOM values are mapped as the package does.
+- DUTY BAR FROM in LEDS > STATUS BAR (SLCM view): the SLCM's own setting,
+  70 % until changed (needs package rf203 / 1.3.1-rf3). Tests added.

@@ -171,7 +171,15 @@ assert.equal(pickSetup({ hw: null }), null);
 const vp = vpSettings({ ledHead: true, ledBar: true, ledBeep: true, snzStyle: 2, ledHeadPct: 80, ledIdlePct: 70, ledRidePct: 60,
   ledAnimIdle: 3, ledAnimRide: 1, ledAnimDoze: 0, ledAnimBoot: 11, ledAnimShut: 0, ledColor: 300, ledHeadIdlePct: 50,
   ledSnoozeMin: 5, rideMode: 2, stSnz: 4, ride: { c1: 4, c2: 0, speed: 1.5 }, snz: { c1: 6, c2: 1, speed: 2 }, snzAdv: true });
-assert.deepEqual([...vp], [39, 80, 70, 60, 3, 1, 0, 11, 0, 1, 44, 50, 0x24, 1, 0, 150, 39, 29, 60, 0, 5, 2, 2, 4, 4, 0, 15, 6, 1, 20]);
+assert.deepEqual([...vp].slice(0, 30), [39, 80, 70, 60, 3, 1, 0, 11, 0, 1, 44, 50, 0x24, 1, 0, 150, 39, 29, 60, 0, 5, 2, 2, 4, 4, 0, 15, 6, 1, 20]);
+// rf203 layout (as the package's ledSender.send): 46 bytes, SIMPLE = speed 0, duty not set = 0 (SLCM: 70 %)
+assert.equal(vp.length, 46);
+assert.deepEqual([...vp].slice(30), [4, 25, 0, 4, 25, 0, 4, 25, 0, 4, 25, 0, 4, 25, 0, 0]);
+const vp2 = vpSettings({ ledAnimIdle: 128, ledAnimRide: 14, ledAnimDoze: 15, ledAnimBoot: 11, ledAnimShut: 0, slcmAdv: true,
+  slcmStyle: [1, 2, 30, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14], slcmDuty: 60 });
+assert.deepEqual([...vp2].slice(4, 9), [13, 0, 13, 11, 0], 'old follow-Refloat / CUSTOM values mapped as the package does');
+assert.deepEqual([...vp2].slice(30), [1, 2, 30, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 60]);
+assert.equal(vpSettings({ slcmDuty: 99 })[45], 85, 'duty capped below the danger floor');
 // the light module's name from COMMAND_LCM_DEVICE_INFO
 board.onPacket(Uint8Array.from([Comm.customAppData, Rf.pkgId, 27, ...[...'VPBL-r37'].map(c => c.charCodeAt(0)), 0]));
 assert.equal(board.lcmName, 'VPBL-r37');
