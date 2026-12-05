@@ -495,7 +495,7 @@ Item {
 
         function send() {
             if (!swSettings.ledConfigured) return;
-            var data = commands.createData(47, commands.c_LCM_VP_SETTINGS);
+            var data = commands.createData(48, commands.c_LCM_VP_SETTINGS);
             data.setUint8(2, (swSettings.ledHeadlights ? 1 : 0) | (swSettings.ledStatusBar ? 2 : 0) | (swSettings.ledBeep ? 4 : 0)
                 | (swSettings.ledSnoozeStyle === 2 ? 0x20 : 0));  // rf97: DARK snooze
             data.setUint8(3, swSettings.ledHeadlightPct);
@@ -522,6 +522,7 @@ Item {
             var st = slcmStyle();
             for (var si = 0; si < 15; si++)
                 data.setUint8(32 + si, si % 3 === 2 && !swSettings.slcmAdvanced ? 0 : st[si]);
+            data.setUint8(47, swSettings.slcmDutyFrom);  // rf203: SLCM duty bar start (0 = its 70 %)
             vescCommands.sendCustomAppData(data.buffer);
         }
 
@@ -2703,6 +2704,7 @@ Item {
         property int ledAnimDoze: 3  // rf195: KNIGHT RIDER (user; was 0)
         property string slcmStyle: ""  // rf195: SLCM own colors / speed per row, see ledSender.slcmStyle()
         property bool slcmAdvanced: false  // rf195: SLCM STATUS BAR ANIMATIONS: ADVANCED
+        property int slcmDutyFrom: 0  // rf203: SLCM riding duty bar start, 15-85 %, 0 = not set (70 %)
         property bool ledDozeBreath: true  // headlights breathe in snooze (SLCM; off = dark)
         property bool hideDisclaimer: false  // rf93 (unused since rf104)
         property string hideDisclaimerVer: ""  // rf104: "don't show again" for this package version only
@@ -10814,6 +10816,20 @@ Item {
                             width: parent.width
                             spacing: 0.14 * unit
                             visible: ledSender.slcmPresets
+                            // rf203: where the riding duty bar starts (the SLCM's own
+                            // setting, 0 = its 70 %; SLCM r41+)
+                            SwStepper {
+                                label: "DUTY BAR FROM"
+                                value: swSettings.slcmDutyFrom > 0 ? swSettings.slcmDutyFrom : 70
+                                from: 15; to: 85; step: 5; suffix: "%"
+                                onMoved: { swSettings.slcmDutyFrom = newValue; ledSender.changed(); }
+                            }
+                            SwLText {
+                                width: parent.width
+                                wrapMode: Text.WordWrap
+                                font.pixelSize: fontSizeSmall
+                                text: "Riding: the green duty bar shows from this duty (red from 90 %). Needs SLCM r41 or newer."
+                            }
                             // rf117: as when the SLCM was first tied in (rf71): brightness here,
                             // the SLCM presets (THE FUZZ, FIRE, ...) in ANIMATIONS
                             SwPill {
@@ -11208,7 +11224,7 @@ Item {
                         }
 
                         // rf195: SIMPLE (animations + one COLOR) / ADVANCED (own
-                        // COLOR 1 / COLOR 2 / SPEED per row, DUTY BAR FROM)
+                        // COLOR 1 / COLOR 2 / SPEED per row)
                         Row {
                             anchors.horizontalCenter: parent.horizontalCenter
                             spacing: 0.15 * unit
@@ -11297,15 +11313,6 @@ Item {
                             color: Qt.hsla(swSettings.ledColor / 360, 1.0, 0.5, 1.0)
                         }
 
-                        // rf195: Refloat's own leds.status.duty_threshold (written when
-                        // stopped, like every Refloat setting); the SLCM caps it at 85 %
-                        SwStepper {
-                            visible: swSettings.slcmAdvanced
-                            label: "DUTY BAR FROM"
-                            value: Math.min(85, Math.max(15, Math.round(ledSender.rfDutyTh * 20) * 5))
-                            from: 15; to: 85; step: 5; suffix: "%"
-                            onMoved: { if (!ledSender.rfLoaded) ledSender.fromConfig(); ledSender.rfDutyTh = newValue / 100; ledSender.changed(); }
-                        }
 
                         SwLText {
                             width: parent.width
@@ -11313,7 +11320,7 @@ Item {
                             font.pixelSize: fontSizeSmall
                             text: swSettings.slcmAdvanced
                                 ? "COLOR: one-color animations; COLOR 1 to COLOR 2: the color range of the others (rainbows: that part of the rainbow). "
-                                    + "SPEED 1.0x = normal. DUTY BAR FROM: riding shows the duty bar from this duty. Needs SLCM r41 or newer."
+                                    + "SPEED 1.0x = normal. Needs SLCM r41 or newer."
                                 : "OFF = nothing (riding still warns on low battery). STANDARD = battery, footpad sensors when stepped on. "
                                     + "BATTERY LEVEL: the battery gauge (live when riding). COLOR: for CLASSIC, COLOR SCAN, PULSE and WAVE."
                         }

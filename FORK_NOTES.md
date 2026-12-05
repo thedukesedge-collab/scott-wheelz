@@ -2411,3 +2411,17 @@ UI only (ui.qml.in + simulator); no firmware change.
   changes", estimated from the board's state (no ride, footpads or wheel
   movement for 2 minutes). UI only: no firmware, SLCM or link change.
 - Simulator: the same hint. Onboarding Tour checked: no change.
+
+### SLCM duty bar start: own setting, 70 % until changed (v1.2.3-rf203)
+- Since rf195 the SLCM's riding duty bar started at Refloat's own Status
+  Duty Threshold, whose default is 50 %: a green bar at about 15 mph on
+  some boards (tester feedback). It's now the SLCM's own setting: DUTY BAR
+  FROM in LEDS > STATUS BAR (SLCM view), 15-85 %, and until it's changed
+  the SLCM uses its 70 %, as before rf195. Refloat's threshold is left to
+  controller-driven LEDs.
+- Package: byte 45 of COMMAND_LCM_VP_SETTINGS (appended; shorter commands
+  keep the value), saved in EEPROM word 124 bits 16-23 next to the 'S'
+  magic, sent in the existing SLCM r41 byte (0 = not set = 70 %). No SLCM
+  change. Host tests extended.
+- UI: DUTY BAR FROM moved from ANIMATIONS > ADVANCED to the STATUS BAR
+  window. Simulator the same. Onboarding Tour checked: no change.

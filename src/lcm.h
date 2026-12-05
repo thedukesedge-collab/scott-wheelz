@@ -61,6 +61,7 @@ typedef enum {
 // CUSTOM was removed in r41 - but which is still sent: the layout never moves)
 #define LCM_SLCM_STYLE_REV 41
 #define LCM_VP_STYLE_LENGTH 15  // 5 rows (idle, riding, snooze, boot, shutdown) x c1, c2, speed
+#define LCM_VP_DUTY_FROM_MAX 85  // the SLCM's danger floor
 // idle animation value: follow Refloat's own Status Idle animation (mode,
 // colors, speed, timeout) - translated for the SLCM in each poll reply, so
 // changes in VESC Tool's Refloat Cfg reach the LCM too (rf72)
@@ -108,6 +109,10 @@ typedef struct {
     // index 0-31), speed (1-50 = 0.1-5.0 x, 0 = the animation's own colors
     // and speed); sent to SLCM r41+ as hues (see lcm_poll_response)
     uint8_t style[LCM_VP_STYLE_LENGTH];
+    // rf203: byte 45: where the SLCM's riding duty bar starts, 1-85 %; 0 =
+    // not set = the SLCM's own 70 % (before rf203 it followed Refloat's
+    // leds.status.duty_threshold, default 50 %: too early for most riders)
+    uint8_t duty_from;
 } LcmVpSettings;
 
 typedef struct {
