@@ -2500,3 +2500,6 @@ rider releases are tags `v1.3.x-rfN`, never marked "latest".
 - Same as v1.2.3-rf209: DMF pill with a foot-lift icon next to POSI under
   the footpad view; same setting and rules as CONTROL › DMF. Onboarding Tour
   checked: HOME SCREEN mentions POSI and DMF.
+
+### Bigger speedo, smaller dials, MAX AIR just above the dial (v1.3.1-rf10)
+- Same as v1.2.3-rf210. Layout only. Onboarding Tour checked: no change.

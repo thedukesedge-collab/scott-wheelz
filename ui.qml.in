@@ -15971,9 +15971,13 @@ Item {
                 id: neonSpeedo
                 Layout.fillWidth: true
                 // rf184: MAX AIR on: room for its box above the speedo
-                Layout.topMargin: swSettings.airShow ? 1.1 * unit : 0
-                Layout.preferredHeight: Math.max(1.8 * unit, Math.min(7 * unit, root.height - bottomSheet.minHeight - 0.1 * unit - bottomSheet.hudFixedHeight - (swSettings.airShow ? 1.1 * unit : 0)))
+                Layout.topMargin: swSettings.airShow ? 1.25 * unit : 0.45 * unit  // rf210: room for MAX AIR / SPEED CAP above the ticks
+                // rf210: + 0.75 unit: the fixed-height estimate left ~0.85 unit unused (spacers)
+                Layout.preferredHeight: Math.max(1.8 * unit, Math.min(7 * unit, root.height - bottomSheet.minHeight + 0.75 * unit - bottomSheet.hudFixedHeight - (swSettings.airShow ? 1.25 * unit : 0.45 * unit)))
 
+                // rf210: top of the dial's tick marks (1.13 x radius) minus a small gap:
+                // MAX AIR / SPEED CAP sit above it
+                readonly property real capTop: centerY - radius * 1.13 - 0.1 * unit
                 maxValue: preferences.speedDialMax
                 unitText: vescConfig.speedUnit
                 value: Math.abs(state.rtData["speed"]) * vescConfig.imperialFactor
@@ -16129,7 +16133,11 @@ Item {
                     visible: swSettings.airShow
                     anchors.horizontalCenter: parent.horizontalCenter
                     readonly property real gap: { neonSpeedo.y; boardNameRow.y; return -parent.mapFromItem(boardNameRow, 0, boardNameRow.height).y; }
-                    y: -(gap > height ? (gap + height) / 2 : gap)
+                    // rf210: sits just above the SPEED CAP note, which sits a small gap
+                    // above the top of the dial (never above the board name row)
+                    readonly property real badgeH: maxSpeed.shown ? 0.62 * unit + 0.04 * unit
+                                                   : (maxSpeed.ready && state.pkgState !== state.s_Connecting ? noLimitBadge.implicitHeight + 0.14 * unit : 0)
+                    y: Math.max(-gap, neonSpeedo.capTop - badgeH - height)
                     labelText: "MAX AIR"
                     valueText: airTime.cur.max.toFixed(2) + "s"
                     MouseArea {
@@ -16147,7 +16155,7 @@ Item {
                     anchors.horizontalCenter: parent.horizontalCenter
                     anchors.top: parent.top
                     // rf182: just under MAX AIR while it's shown
-                    anchors.topMargin: peakAirStat.visible ? peakAirStat.y + peakAirStat.height + 0.04 * unit : -0.08 * unit
+                    anchors.topMargin: peakAirStat.visible ? peakAirStat.y + peakAirStat.height + 0.04 * unit : neonSpeedo.capTop - height
                     width: noLimitBadge.implicitWidth + 0.3 * unit
                     height: noLimitBadge.implicitHeight + 0.1 * unit
                     radius: height / 2
@@ -16172,7 +16180,7 @@ Item {
                     anchors.horizontalCenter: parent.horizontalCenter
                     anchors.top: parent.top
                     // rf182: just under MAX AIR while it's shown
-                    anchors.topMargin: peakAirStat.visible ? peakAirStat.y + peakAirStat.height + 0.04 * unit : -0.08 * unit
+                    anchors.topMargin: peakAirStat.visible ? peakAirStat.y + peakAirStat.height + 0.04 * unit : neonSpeedo.capTop - height
                     // rf161: bigger and bolder so a set limit is obvious (kept
                     // between the TOP SPEED / MAX DUTY boxes)
                     width: Math.min(maxSpeedBadge.implicitWidth + 0.4 * unit, parent.width * 0.44)
@@ -16217,7 +16225,7 @@ Item {
                     anchors.bottom: parent.bottom
                     visible: parent.height >= 2.6 * unit  // hidden while the sheet squeezes the speedo
                     width: parent.width
-                    height: 1.9 * unit
+                    height: 1.45 * unit  // rf210: smaller (was 1.9), the speedo got bigger
 
                     SwNeonLabel {
                         id: currentDialLabel
