@@ -2786,6 +2786,7 @@ Item {
         // free-spin limiter (sent to the board, which doesn't save it)
         property bool freespinOn: false
         property bool tempF: false  // show temperatures in °F (tap the engine icon)
+        property bool sheetHintSeen: false  // rf211: "TAP OR SWIPE UP HERE" shown once, ever
         // horn-only sound settings (sent to the board, which doesn't save them)
         property real hornBeepStrength: 2.5   // V
         property int hornBeepFreq: 495        // Hz
@@ -16967,11 +16968,13 @@ Item {
     }
 
     // rf105: "TAP OR SWIPE UP HERE" - a neon hand pointing at the sheet handle
-    // when the UI opens (after the disclaimer / tour); gone once the sheet is
-    // opened or after 10 s
+    // the first time the UI ever opens (after the disclaimer / tour); gone once
+    // the sheet is opened or after 10 s, and not shown again (rf211)
     Item {
         id: sheetHint
-        property bool done: false
+        // rf211: only until it's been seen once (first start ever), not every start
+        property bool done: swSettings.sheetHintSeen
+        onDoneChanged: if (done) swSettings.sheetHintSeen = true
         readonly property bool show: !done && bottomSheet.fraction < 0.1 && !disclaimerDialog.visible && !rinkTour.visible
         visible: opacity > 0
         opacity: show ? 1 : 0

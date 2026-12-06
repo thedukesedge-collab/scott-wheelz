@@ -2521,3 +2521,9 @@ UI only (ui.qml.in + simulator); no firmware change.
   note on the ticks). Room above the dial: 1.25 unit with MAX AIR, 0.45
   without; never above the board name row.
 - Layout only. Simulator the same. Onboarding Tour checked: no change needed.
+
+### "TAP OR SWIPE UP HERE" only on the first start (v1.2.3-rf211)
+- The hint showed on every start. Now it shows until it has been seen once
+  (opened the swipe-up window, or 10 s on screen), stored in the app's
+  settings (swSettings.sheetHintSeen). Simulator the same. Onboarding Tour
+  checked: no change needed.

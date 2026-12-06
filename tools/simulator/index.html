@@ -791,8 +791,9 @@ function layout() {
 }
 
 // ---------- bottom sheet ----------
-let hintDone = false;
-setTimeout(() => { hintDone = true; sheetHintShow(); }, 14000);
+let hintDone = !!P.sheetHintSeen;  // rf211: only on the first start ever
+const hintSeen = () => { hintDone = true; if (!P.sheetHintSeen) { P.sheetHintSeen = true; save(); } };
+setTimeout(() => { hintSeen(); sheetHintShow(); }, 14000);
 function sheetHintShow() {
   const blocked = $('modal').classList.contains('on') || $('tour').classList.contains('on');
   $('sheetHint').style.opacity = !hintDone && sheetF < 0.1 && !blocked ? 1 : 0;
@@ -808,7 +809,7 @@ function applySheet() {
   $('sheetDismiss').style.height = px(Math.max(0, rootH - h));
   $('sheetDismiss').style.display = sheetF >= 0.5 ? 'block' : 'none';
   // rf105: the swipe-up hint sits on the sheet's top edge; gone once it's opened
-  if (sheetF > 0.1) hintDone = true;
+  if (sheetF > 0.1 && !hintDone) hintSeen();
   $('sheetHint').style.bottom = px(h + 2); sheetHintShow();
 }
 function setSheet(f) { sheetF = f; P.sheet = f; save(); $('sheet').classList.add('anim'); applySheet(); }
