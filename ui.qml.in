@@ -8755,7 +8755,7 @@ Item {
                 if (maxSpeed.pending === 3) {
                     maxSpeed.pending = 0;
                     maxSpeed.verified = -1;
-                    maxSpeed.verifyText = "\u26A0 Couldn't read the motor settings back to confirm the limit. Check Motor Settings \u203A General \u203A RPM in VESC Tool before riding.";
+                    maxSpeed.verifyText = "\u26A0 Couldn't read the motor settings back to confirm the cap. Check Motor Settings \u203A General \u203A RPM in VESC Tool before riding.";
                     VescIf.emitStatusMessage(maxSpeed.verifyText, false);
                 } else if (maxSpeed.pending) {
                     maxSpeed.pending = 0;
@@ -10333,7 +10333,7 @@ Item {
     BaseDialog {
         id: maxSpeedTerms
         parent: ApplicationWindow.overlay
-        title: "\u26A0 Max speed limiter"
+        title: "\u26A0 Speed cap"
         titleColor: "#ff2b4f"
         standardButtons: Dialog.Ok | Dialog.Cancel
 
@@ -10425,7 +10425,7 @@ Item {
     BaseDialog {
         id: maxSpeedPanel
         parent: ApplicationWindow.overlay
-        title: "Max speed"
+        title: "Speed cap"
         onOpened: if (maxSpeed.pending === 0) maxSpeed.verifyText = ""
         standardButtons: Dialog.Close
 
@@ -10442,13 +10442,13 @@ Item {
                 color: maxSpeed.limited ? swTheme.neonGreen : "#ead6ff"
                 text: !maxSpeed.ready ? "Set the wheel diameter and motor poles in VESC Tool (Motor Settings \u203A Additional Info) first."
                     : (maxSpeed.limited ? "Now: %1 %2 (Max ERPM %3)".arg(Math.round(maxSpeed.capKmh * vescConfig.imperialFactor)).arg(vescConfig.speedUnit).arg(Math.round(maxSpeed.maxErpm))
-                                        : "Now: no limit")
+                                        : "Now: no cap")
                       + " \u00B7 wheel %1 mm, %2 poles".arg(Math.round(maxSpeed.wheelD * 1000)).arg(maxSpeed.poles)
             }
 
             SwStepper {
                 visible: maxSpeed.ready
-                label: "LIMIT"
+                label: "CAP"
                 // rf107: the maths shown, so it can be checked
                 value: Math.round(maxSpeed.targetKmh * vescConfig.imperialFactor)
                 from: Math.ceil(maxSpeed.minKmh * vescConfig.imperialFactor)
@@ -10484,7 +10484,7 @@ Item {
                 spacing: 0.2 * unit
                 SwPill {
                     minWidth: 2.8 * unit
-                    label: "SET LIMIT"
+                    label: "SET CAP"
                     lit: true
                     onClicked: maxSpeed.request(1)
                 }
@@ -14295,7 +14295,7 @@ Item {
         // quiet attribution line); nothing in the tour touches the board
         readonly property var pages: [
             ["✦", "REFLOAT GLOW", "WELCOME", "Built on Refloat 1.2.3 by Lukáš Hrázký (lukash) and the Refloat community, reimagined with a Neon Future style theme and a bunch of extra features. Swipe through what's new; it takes a minute."],
-            ["◔", "HOME SCREEN", "MAIN VIEW", "Speed, duty and current on the neon speedo. The side and front views tilt with your board, the battery bar shows your real charge. TILT slider and MAX SPEED / DUTY right there (plus MAX AIR; turn it off in Settings › PREFERENCES). POSI under the footpad switches Refloat's Treat Both Sensors as One."],
+            ["◔", "HOME SCREEN", "MAIN VIEW", "Speed, duty and current on the neon speedo. The side and front views tilt with your board, the battery bar shows your real charge. TILT slider and TOP SPEED / MAX DUTY right there (plus MAX AIR; turn it off in Settings › PREFERENCES). POSI under the footpad switches Refloat's Treat Both Sensors as One."],
             ["≡", "PULL-UP SHEET", "SWIPE UP", "Drag the sheet up for TUNES, CONTROL, MIXER, DATA, BOARD STYLE and LEDS. Tap anywhere on the main view (except HORN) to put it away."],
             ["♫", "HORN", "HOME + CONTROL", "Hold HORN to beep through the motor, no extra hardware. Sound and volume (10/10 = 4 V) in CONTROL › HORN SETTINGS. It stays well within safe, low motor current."],
             ["⚙", "RIDE SETTINGS", "SETTINGS › RIDE", "Tap the gear, then RIDE. HAPTIC FEEDBACK: the warning tone at your duty or speed. PUSHBACK: when and how much the nose lifts (duty, speed, battery voltage). Both are Refloat's own settings and only save while the board is stopped.", "ride"],
@@ -14310,7 +14310,7 @@ Item {
             ["↻", "UPDATES", "LEDS › UPDATES", "NEW: update your light module (LCM) right from Refloat Glow over Bluetooth. No laptop, no cables, just a few taps. New Refloat Glow releases show up here too. (Your LCM needs the SLCM base firmware for Bluetooth updates.)", "updates"],
             ["⛨", "GHOSTING PROTECTION", "SETTINGS › WATCHDOG", "Refloat Glow watches both footpad sensors while your board is parked on its tail. A pad that keeps reading high with nobody on it gets a warning; both pads stuck = ghosting alert. One failed pad? WATCHDOG's emergency setting can switch it off until you replace the sensor."],
             ["★", "CREDIT WHERE IT'S DUE", "THE ORIGINAL", "Refloat Glow builds on Refloat by Lukáš Hrázký (lukash), which itself builds on the Float package by Mitch Lustig, Dado Mista and Nico Aleman. Their work made this project possible. Full credit and appreciation go to the original developers and community.", "credit"],
-            ["⚠", "SAME RIDE", "RIDE WITH CONFIDENCE", "Underneath the new interface, Refloat Glow retains Refloat 1.2.3's core riding behavior, including balance, pushback, footpad handling and alerts. Most additions focus on customization, lighting and sounds. Optional settings such as MAX SPEED can change how your board behaves, so review them carefully."]
+            ["⚠", "SAME RIDE", "RIDE WITH CONFIDENCE", "Underneath the new interface, Refloat Glow retains Refloat 1.2.3's core riding behavior, including balance, pushback, footpad handling and alerts. Most additions focus on customization, lighting and sounds. Optional settings such as SPEED CAP can change how your board behaves, so review them carefully."]
         ]
 
         MouseArea { anchors.fill: parent }  // block the screen behind (spotlight included)
@@ -15354,7 +15354,7 @@ Item {
                         color: swTheme.neonPurple
                         font.family: "Exan"
                         font.pixelSize: 0.2 * unit
-                        text: "MAX SPEED LIMIT: OFF"
+                        text: "SPEED CAP: OFF"
                     }
                 }
 
@@ -15386,7 +15386,7 @@ Item {
                         font.family: "Exan"
                         font.bold: true
                         font.pixelSize: 0.36 * unit
-                        text: "\u26A0 MAX %1 %2".arg(Math.round(maxSpeed.capKmh * vescConfig.imperialFactor)).arg(vescConfig.speedUnit.toUpperCase())
+                        text: "\u26A0 CAP %1 %2".arg(Math.round(maxSpeed.capKmh * vescConfig.imperialFactor)).arg(vescConfig.speedUnit.toUpperCase())
                     }
                 }
 
@@ -17847,8 +17847,8 @@ Item {
                         Item { width: parent.width; height: 0.4 * unit }
                         Text {
                             anchors.horizontalCenter: parent.horizontalCenter
-                            text: maxSpeed.shown ? "\u26A0 MAX SPEED LIMIT: %1 %2 \u203A".arg(Math.round(maxSpeed.capKmh * vescConfig.imperialFactor)).arg(vescConfig.speedUnit.toUpperCase())
-                                                 : "Max speed limiter \u203A"
+                            text: maxSpeed.shown ? "\u26A0 SPEED CAP: %1 %2 \u203A".arg(Math.round(maxSpeed.capKmh * vescConfig.imperialFactor)).arg(vescConfig.speedUnit.toUpperCase())
+                                                 : "Speed cap \u203A"
                             color: maxSpeed.shown ? "#FFB300" : "#5c5470"
                             font.family: maxSpeed.shown ? "Exan" : font.family
                             font.pixelSize: 0.2 * unit

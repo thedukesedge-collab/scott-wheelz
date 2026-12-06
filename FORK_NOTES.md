@@ -2487,3 +2487,13 @@ UI only (ui.qml.in + simulator); no firmware change.
 - Simulator the same. Onboarding Tour checked: the HOME SCREEN slide now
   mentions POSI under the footpad.
 - No firmware change.
+
+### MAX SPEED renamed SPEED CAP (v1.2.3-rf207)
+- So the limit isn't confused with the ride's peak (TOP SPEED, unchanged):
+  the speedo badge reads "⚠ CAP 31 MPH" / "SPEED CAP: OFF", CONTROL's link
+  "Speed cap ›", the page "Speed cap" with CAP / SET CAP. Wording only:
+  same VESC Max ERPM writer, checks and warnings as rf96 / rf107.
+- Simulator: same, and the cap badge's text is set again (a comment had
+  swallowed it, so the sim showed an empty badge).
+- Onboarding Tour checked: HOME SCREEN now says TOP SPEED / MAX DUTY; SAME
+  RIDE says SPEED CAP.
