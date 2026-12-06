@@ -2486,3 +2486,8 @@ rider releases are tags `v1.3.x-rfN`, never marked "latest".
   Refloat's fault_is_dual_switch, Refloat's warning first, board stopped
   only, read back; can't be turned off during the Ghosting Pad Emergency.
   Onboarding Tour checked: HOME SCREEN slide mentions POSI.
+
+### MAX SPEED renamed SPEED CAP (v1.3.1-rf7)
+- Same as v1.2.3-rf207: the limit is SPEED CAP everywhere (badge "⚠ CAP 31
+  MPH"), the ride's peak stays TOP SPEED. Wording only. Onboarding Tour
+  checked: HOME SCREEN / SAME RIDE wording updated.
