@@ -2495,3 +2495,8 @@ rider releases are tags `v1.3.x-rfN`, never marked "latest".
 ### POSI / DMF dialog buttons fit (v1.3.1-rf8)
 - Same as v1.2.3-rf208: the dialog buttons say "Turn on" so they fit on a
   phone. Onboarding Tour checked: no change needed.
+
+### DMF pill on the home screen (v1.3.1-rf9)
+- Same as v1.2.3-rf209: DMF pill with a foot-lift icon next to POSI under
+  the footpad view; same setting and rules as CONTROL › DMF. Onboarding Tour
+  checked: HOME SCREEN mentions POSI and DMF.
