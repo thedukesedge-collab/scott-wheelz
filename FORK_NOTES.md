@@ -2491,3 +2491,7 @@ rider releases are tags `v1.3.x-rfN`, never marked "latest".
 - Same as v1.2.3-rf207: the limit is SPEED CAP everywhere (badge "⚠ CAP 31
   MPH"), the ride's peak stays TOP SPEED. Wording only. Onboarding Tour
   checked: HOME SCREEN / SAME RIDE wording updated.
+
+### POSI / DMF dialog buttons fit (v1.3.1-rf8)
+- Same as v1.2.3-rf208: the dialog buttons say "Turn on" so they fit on a
+  phone. Onboarding Tour checked: no change needed.

@@ -9962,7 +9962,7 @@ Item {
         title: "⚠ Disable moving faults"
         titleColor: "#ff2b4f"
         standardButtons: Dialog.Ok | Dialog.Cancel
-        onOpened: standardButton(Dialog.Ok).text = "Turn DMF on"
+        onOpened: standardButton(Dialog.Ok).text = "Turn on"
         onAccepted: dmfCfg.set(true)
         Text {
             width: dmfConfirm.availableWidth
@@ -9981,7 +9981,7 @@ Item {
         title: "\u26A0 POSI (both sensors as one)"
         titleColor: "#ffb21f"
         standardButtons: Dialog.Ok | Dialog.Cancel
-        onOpened: standardButton(Dialog.Ok).text = "Turn POSI on"
+        onOpened: standardButton(Dialog.Ok).text = "Turn on"
         onAccepted: posiCfg.set(true)
         Text {
             width: posiConfirm.availableWidth
