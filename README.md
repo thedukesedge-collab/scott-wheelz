@@ -7,7 +7,7 @@ the print files; it is separate from the Refloat Glow firmware on `main`.
 All files are STL, oriented flat (baseplate level, screw holes vertical) and
 ready to slice.
 
-## XR / Atom (`xrwing_atom.pint_base/`) - front v84, rear v83
+## XR / Atom (`xrwing_atom.pint_base/`) - front v85, rear v83
 
 | Folder | Wing tilt (inward) | For |
 |---|---|---|
@@ -19,15 +19,15 @@ ready to slice.
 - Screw holes: countersunk, slotted ±0.75 mm side to side (1.5 mm travel).
   Front holes 197 mm apart, rear 198.5 mm.
 - Front: light bar notch 1.8 mm deep; cable guard 31.8 mm below the rail top,
-  its tire-side face 5.75 mm (middle) to 21.95 mm (corners) from the screw
-  line; wing set 1.25 mm toward the light bar notch.
+  its tire-side face 4.75 mm (middle) to 20.95 mm (corners) from the screw
+  line (v85: tucked 1 mm further from the tire, side to side); wing set 1.25 mm toward the light bar notch.
 - Front v84: footpad end face extended 0.85 mm (bottom) to 0.6 mm (top) to
   close the gap to the footpad; plate top sloped down 0.8 mm at the footpad
   edge between the screw holes and the light bar notch.
 - Rear: splash lip 3.75 mm.
 - Rail strips 18 mm wide at the tire end, flush with the rail.
 
-## Pint ext adapter (`pint-ext-adapter/`) - front v8, rear v7
+## Pint ext adapter (`pint-ext-adapter/`) - front v9, rear v7
 
 Fits the same center fender on extended rails (12.6" hole to hole instead of
 11.5") with a 1/2" taller tire: wing raised 7 mm and moved 14 mm toward the
