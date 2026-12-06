@@ -384,6 +384,9 @@ function write(values, noLimit, msg, ok, fail) {
   if (err) fail(err);
 }
 
+// home › POSI asks this before turning Posi off (simulator posiPill)
+if (typeof window !== "undefined") window.RF_EMERG = () => { try { const e = bstore().emerg; return !!(e && e.applied); } catch (x) { return false; } };
+
 function protect() {
   const e = bstore().emerg;
   ledSync.protect = e && e.applied ? new Map([['fault_adc' + e.pad, EMERG_V], ['fault_is_dual_switch', true]]) : null;

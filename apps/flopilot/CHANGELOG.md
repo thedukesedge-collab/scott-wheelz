@@ -335,3 +335,10 @@ the board's own settings and features the way RF Glow's screen does.
   (until the board is turned off). Stock Refloat / older RF Glow: asked 4
   times, then the old guess is used. Settings text updated; protocol test
   added. NOT ride-tested.
+
+**POSI toggle on the home screen (package rf206 / 1.3.1-rf6)**
+- POSI ON / OFF pill under the footpad view: Refloat's own "Treat Both
+  Sensors as One (Posi)" (fault_is_dual_switch), works with stock Refloat
+  too. Refloat's warning before it turns on; saved only with the board
+  stopped. Stays on while the Ghosting Pad Emergency is active (and the
+  settings sync now never writes the emergency's footpad settings back).

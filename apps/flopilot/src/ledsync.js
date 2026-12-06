@@ -38,6 +38,7 @@ function desired(P) {
     'is_beeper_enabled': P.ctrlBeep !== false,
     'persistent_fatal_error': P.fatalPersist !== false,
     'fault_moving_fault_disabled': !!P.dmf,  // CONTROL › DMF (confirmed in the UI before it's turned on)
+    'fault_is_dual_switch': !!P.posi,  // home › POSI (confirmed in the UI before it's turned on)
   };
   // 1.3 renamed it (and the bar also follows motor / battery current there):
   // both names are listed, only the one the board has is written
@@ -87,6 +88,7 @@ export function fromConfig(P, c) {
   P.ctrlBeep = g('is_beeper_enabled');
   P.fatalPersist = g('persistent_fatal_error');
   P.dmf = g('fault_moving_fault_disabled');
+  P.posi = g('fault_is_dual_switch');
   const r2 = v => Math.round(v * 100) / 100;
   P.hap = Object.assign(P.hap || {}, { str: r2(g('haptic.duty.strength')), duty: Math.round(g('tiltback_duty') * 100), spd: g('tiltback_speed') });
   if (P.hap.str > 0) P.hap.last = P.hap.str;
@@ -225,7 +227,8 @@ export class LedSync {
     if (!P || !this.last) return;
     const want = desired(P), seen = JSON.stringify(want);
     if (seen !== this.lastSeen) { this.lastSeen = seen; this.changedAt = now; return; }
-    const keys = Object.keys(want).filter(k => this.cfg.has(k) && !same(want[k], this.last[k]));
+    // Ghosting Pad Emergency: the footpad settings it set (incl. POSI) are never synced back
+    const keys = Object.keys(want).filter(k => this.cfg.has(k) && !same(want[k], this.last[k]) && !(this.protect && this.protect.has(k)));
     if (!keys.length || now - this.changedAt < 1500) return;
     // safety: config writes only with the board stopped (as the package does)
     if (b.pkgState === Rf.sRunning) return;
