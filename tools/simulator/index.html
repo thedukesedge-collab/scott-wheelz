@@ -287,6 +287,7 @@
     <div class="spacer"></div>
     <div id="hudRow">
       <canvas id="footpad" class="abs"></canvas>
+      <div class="abs pill" id="posiPill" title="Refloat's Treat Both Sensors as One (Posi)">POSI OFF</div><!-- rf206 -->
       <canvas id="roll" class="abs"></canvas>
       <div class="abs" id="consumption" style="text-align:center"><div class="neonV" id="whmiV"></div><div class="neonL" id="whmiL"></div></div>
       <div class="abs" id="battCur" style="text-align:center"><div><span class="neonV" id="bcV"></span><span class="neonL" id="bcU"> A</span></div><canvas id="bcBar"></canvas><div class="neonL" id="bcL">BATTERY AMPS</div></div>
@@ -733,6 +734,8 @@ function layout() {
   const sidePad = (halfW - 2 * footS) / 4;
   ctxFoot = sizeCanvas($('footpad'), footS, footS);
   css($('footpad'), { left: px(sidePad), top: px(0) });
+  // rf206: POSI toggle under the footpad (Refloat's fault_is_dual_switch)
+  css($('posiPill'), { left: px(sidePad + footS / 2), top: px(footS + 0.04 * u), transform: 'translateX(-50%)', fontSize: px(0.19 * u), padding: px(0.03 * u) + ' ' + px(0.16 * u), lineHeight: px(0.26 * u), whiteSpace: 'nowrap', zIndex: 3 });
   ctxRoll = sizeCanvas($('roll'), footS, footS);
   css($('roll'), { left: px(halfW - sidePad - footS), top: px(0) });
   css($('consumption'), { left: 0, bottom: px(0.1 * u), width: px(1.3 * u) });
@@ -857,7 +860,7 @@ $('btnEdit').onclick = () => {
 // rf87: Neon Future tour (SETTINGS > PREFERENCES > SHOW TIPS & TRICKS), same pages as rinkTour in ui.qml.in
 const TOUR = [
   ["✦", "REFLOAT GLOW", "WELCOME", "Built on Refloat 1.2.3 by Lukáš Hrázký (lukash) and the Refloat community, reimagined with a Neon Future style theme and a bunch of extra features. Swipe through what's new; it takes a minute."],
-  ["◔", "HOME SCREEN", "MAIN VIEW", "Speed, duty and current on the neon speedo. The side and front views tilt with your board, the battery bar shows your real charge. TILT slider and MAX SPEED / DUTY right there (plus MAX AIR; turn it off in Settings › PREFERENCES)."],
+  ["◔", "HOME SCREEN", "MAIN VIEW", "Speed, duty and current on the neon speedo. The side and front views tilt with your board, the battery bar shows your real charge. TILT slider and MAX SPEED / DUTY right there (plus MAX AIR; turn it off in Settings › PREFERENCES). POSI under the footpad switches Refloat's Treat Both Sensors as One."],
   ["≡", "PULL-UP SHEET", "SWIPE UP", "Drag the sheet up for TUNES, CONTROL, MIXER, DATA, BOARD STYLE and LEDS. Tap anywhere on the main view (except HORN) to put it away."],
   ["♫", "HORN", "HOME + CONTROL", "Hold HORN to beep through the motor, no extra hardware. Sound and volume (10/10 = 4 V) in CONTROL › HORN SETTINGS. It stays well within safe, low motor current."],
   ["⚙", "RIDE SETTINGS", "SETTINGS › RIDE", "Tap the gear, then RIDE. HAPTIC FEEDBACK: the warning tone at your duty or speed. PUSHBACK: when and how much the nose lifts (duty, speed, battery voltage). Both are Refloat's own settings and only save while the board is stopped.", "ride"],
@@ -3229,6 +3232,28 @@ $('dmfPill').onclick = () => {
   $('dmfYes').onclick = () => { P.dmf = true; save(); renderDmf(); $('modal').classList.remove('on'); toast('DMF on'); };
 };
 renderDmf();
+
+// ---------- rf206: POSI: Refloat's Treat Both Sensors as One (fault_is_dual_switch) ----------
+// Home screen, under the footpad. Same rules as DMF: Refloat's own setting,
+// its warning before it turns on, saved only while the board is stopped.
+function renderPosi() { const on = !!P.posi; $('posiPill').textContent = on ? 'POSI ON' : 'POSI OFF'; $('posiPill').classList.toggle('on', on); }
+function setPosi(v) {
+  if (S.mode === 'running') { toast('Stop the board first: POSI only saves while the board is stopped'); return; }
+  P.posi = v; if (P.fp) P.fp.posi = v; save(); renderPosi();
+  toast(v ? 'POSI on: both sensors work as one' : 'POSI off: ADC1 and ADC2 work separately again (heel lift works)');
+}
+$('posiPill').onclick = () => {
+  if (S.mode === 'running') { toast('Stop the board first: POSI only saves while the board is stopped'); return; }
+  if (P.posi) {
+    { const e = P.wd && P.wd.emerg; if (e && e.applied) { toast('POSI stays on: footpad emergency mode is active (Settings \u203A WATCHDOG \u203A Ghosting Pad Emergency)'); return; } }
+    setPosi(false); return;
+  }
+  modal('<h3 style="color:#ffb21f">\u26A0 POSI (BOTH SENSORS AS ONE)</h3><div style="font-size:13px;line-height:1.45;color:#d6ffe4">Refloat treats both footpad sensors as one single-zone sensor. It can help keep the board engaged, especially at low speed.<br><br>'
+    + '<b style="color:#ffb21f">Refloat\'s warning: it turns off the Half Switch Fault (heel-lift dismount) and can add ghosting risk if a sensor is stuck.</b></div>'
+    + '<div class="btns"><button data-close>CANCEL</button><button class="pri" id="posiYes">TURN POSI ON</button></div>');
+  $('posiYes').onclick = () => { $('modal').classList.remove('on'); setPosi(true); };
+};
+renderPosi();
 
 // ===================== rf182: ported from the FloPilot app =====================
 // MAX AIR, WATCHDOG (Ghosting Protection), UI overlap option. Same rules as

@@ -2475,3 +2475,15 @@ UI only (ui.qml.in + simulator); no firmware change.
 - NOT hardware-verified: thresholds need a bench drop test and real riding.
 - Onboarding Tour checked: no change needed (the HOME SCREEN slide only
   mentions MAX AIR and where to turn it off).
+
+### POSI toggle on the home screen (v1.2.3-rf206)
+- A POSI ON / POSI OFF pill under the footpad view switches Refloat's own
+  "Treat Both Sensors as One (Posi)" (fault_is_dual_switch); nothing new is
+  stored. Turning it on shows Refloat's warning first (turns off the Half
+  Switch Fault / heel-lift dismount, ghosting risk with a stuck sensor).
+  Saved only while the board is stopped, then read back (cfgVerify), like
+  DMF. It can't be turned off while the Ghosting Pad Emergency (Settings ›
+  WATCHDOG) is active, since that relies on Posi.
+- Simulator the same. Onboarding Tour checked: the HOME SCREEN slide now
+  mentions POSI under the footpad.
+- No firmware change.
