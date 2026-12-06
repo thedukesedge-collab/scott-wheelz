@@ -9826,6 +9826,46 @@ Item {
         property Timer poll: Timer { interval: 1500; repeat: true; running: true; onTriggered: dmfCfg.refresh() }
     }
 
+    // rf206: POSI (home screen, under the footpad) - Refloat's own
+    // fault_is_dual_switch ("Treat Both Sensors as One"), with Refloat's warning
+    // before it turns on. Written only while the board is stopped, then read
+    // back. The footpad watchdog's emergency mode also turns it on (wdEmerg).
+    QtObject {
+        id: posiCfg
+        property bool on: false
+        property bool known: false
+        function refresh() {
+            var c = packageConfig.pkgConfig;
+            known = !!c && VescIf.isPortConnected();
+            if (c) on = c.getParamBool("fault_is_dual_switch");
+        }
+        function ask() {
+            if (mainItem.boardRunning) { VescIf.emitStatusMessage("Stop the board first: POSI only saves while the board is stopped", false); return; }
+            if (on) {
+                // the footpad watchdog's emergency mode relies on POSI (one pad switched off)
+                var e = watchdog.emerg();
+                if (e && e.applied) { VescIf.emitStatusMessage("POSI stays on: footpad emergency mode is active (Settings \u203A WATCHDOG \u203A Ghosting Pad Emergency). Restore the original settings there after the sensor is fixed.", false); return; }
+                set(false);
+            } else posiConfirm.open();
+        }
+        function set(v) {
+            if (!packageConfig.checkConfig()) { VescIf.emitStatusMessage("Refloat's settings aren't loaded yet", false); return; }
+            if (mainItem.boardRunning) { VescIf.emitStatusMessage("Stop the board first: POSI only saves while the board is stopped", false); return; }
+            var c = packageConfig.pkgConfig;
+            if (c.getParamBool("fault_is_dual_switch") === v) { on = v; return; }
+            c.updateParamBool("fault_is_dual_switch", v);
+            packageConfig.writeConfig();
+            cfgVerify.start({"fault_is_dual_switch": v ? 1 : 0});
+            on = v;
+            VescIf.emitStatusMessage(v ? "POSI on: both sensors work as one" : "POSI off: ADC1 and ADC2 work separately again (heel lift works)", true);
+        }
+        property Connections conns: Connections {
+            target: packageConfig
+            function onUpdate() { posiCfg.refresh(); }
+        }
+        property Timer poll: Timer { interval: 1500; repeat: true; running: true; onTriggered: posiCfg.refresh() }
+    }
+
     // rf204: VESC Tool's Battery Capacity (motor config si_battery_ah), the
     // source of the P count on the BATTERY GAUGE page. Written only after
     // batAhConfirm, read-modify-write like MAX SPEED, board stopped, read back.
@@ -9932,6 +9972,25 @@ Item {
             lineHeight: 1.15
             text: "While you ride forward above twice the Half State Fault ERPM, with the board within 40° of level, lifting off the footpad sensor won't disengage the board. Outside that, the sensor works as usual.\n\n"
                 + "Refloat's warning: needs correct speed calibration and a tail-heavy board. The board WILL ghost if your normal speeds read negative or the board is nose-heavy."
+        }
+    }
+
+    BaseDialog {
+        id: posiConfirm
+        parent: ApplicationWindow.overlay
+        title: "\u26A0 POSI (both sensors as one)"
+        titleColor: "#ffb21f"
+        standardButtons: Dialog.Ok | Dialog.Cancel
+        onOpened: standardButton(Dialog.Ok).text = "Turn POSI on"
+        onAccepted: posiCfg.set(true)
+        Text {
+            width: posiConfirm.availableWidth
+            wrapMode: Text.WordWrap
+            color: "#ead6ff"
+            font.pixelSize: 0.3 * unit
+            lineHeight: 1.15
+            text: "Refloat treats both footpad sensors as one single-zone sensor. It can help keep the board engaged, especially at low speed.\n\n"
+                + "Refloat's warning: it turns off the Half Switch Fault (heel-lift dismount) and can add ghosting risk if a sensor is stuck."
         }
     }
 
@@ -15044,7 +15103,7 @@ Item {
         // quiet attribution line); nothing in the tour touches the board
         readonly property var pages: [
             ["✦", "REFLOAT GLOW", "WELCOME", "Built on Refloat 1.3.1 by Lukáš Hrázký (lukash) and the Refloat community, reimagined with a Neon Future style theme and a bunch of extra features. Swipe through what's new; it takes a minute."],
-            ["◔", "HOME SCREEN", "MAIN VIEW", "Speed, duty and current on the neon speedo. The side and front views tilt with your board, the battery bar shows your real charge. TILT slider and MAX SPEED / DUTY right there (plus MAX AIR; turn it off in Settings › PREFERENCES)."],
+            ["◔", "HOME SCREEN", "MAIN VIEW", "Speed, duty and current on the neon speedo. The side and front views tilt with your board, the battery bar shows your real charge. TILT slider and MAX SPEED / DUTY right there (plus MAX AIR; turn it off in Settings › PREFERENCES). POSI under the footpad switches Refloat's Treat Both Sensors as One."],
             ["≡", "PULL-UP SHEET", "SWIPE UP", "Drag the sheet up for TUNES, CONTROL, MIXER, DATA, BOARD STYLE and LEDS. Tap anywhere on the main view (except HORN) to put it away."],
             ["♫", "HORN", "HOME + CONTROL", "Hold HORN to beep through the motor, no extra hardware. Sound and volume (10/10 = 4 V) in CONTROL › HORN SETTINGS. It stays well within safe, low motor current."],
             ["⚙", "RIDE SETTINGS", "SETTINGS › RIDE", "Tap the gear, then RIDE. HAPTIC FEEDBACK: the warning tone at your duty or speed. PUSHBACK: when and how much the nose lifts (duty, speed, battery voltage). Both are Refloat's own settings and only save while the board is stopped.", "ride"],
@@ -16402,6 +16461,22 @@ Item {
 
                                 font.pixelSize: fontSizeSmall
                                 text: "%1V".arg(toFixed1Zero(parent.rightVoltage))
+                            }
+
+                            // rf206: POSI toggle (Refloat's Treat Both Sensors as One)
+                            SwPill {
+                                anchors.top: parent.bottom
+                                anchors.topMargin: 0.04 * unit
+                                anchors.horizontalCenter: footpadCanvas.horizontalCenter
+                                z: 4
+                                minWidth: 1.5 * unit
+                                implicitHeight: 0.42 * unit
+                                labelSize: 0.19 * unit
+                                label: posiCfg.on ? "POSI ON" : "POSI OFF"
+                                lit: posiCfg.on
+                                enabledLook: posiCfg.known
+                                visible: VescIf.isPortConnected()
+                                onClicked: posiCfg.ask()
                             }
                         }
 

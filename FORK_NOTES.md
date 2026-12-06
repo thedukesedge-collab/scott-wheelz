@@ -2480,3 +2480,9 @@ rider releases are tags `v1.3.x-rfN`, never marked "latest".
   COMMAND_AIR_TIME (131) reports them; the UI polls it, with the old
   tire-based guess as the fallback. NOT hardware-verified. Onboarding Tour
   checked: no change needed.
+
+### POSI toggle on the home screen (v1.3.1-rf6)
+- Same as v1.2.3-rf206: POSI ON / OFF pill under the footpad view for
+  Refloat's fault_is_dual_switch, Refloat's warning first, board stopped
+  only, read back; can't be turned off during the Ghosting Pad Emergency.
+  Onboarding Tour checked: HOME SCREEN slide mentions POSI.
