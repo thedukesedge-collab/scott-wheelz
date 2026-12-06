@@ -142,6 +142,11 @@
   .bigBeep { margin: 18px auto 4px; width: 230px; height: 64px; line-height: 64px; text-align: center; border: 3px solid var(--green); border-radius: 999px; color: var(--green); font-family: Orbitron, monospace; font-size: 17px; cursor: pointer; }
   .bigBeep:active { background: var(--green); color: var(--bg); }
   .pill.on { background: var(--green); border-color: var(--green); color: var(--bg); }
+  /* rf209: DMF foot-lift icon (shoe lifts off the deck while DMF is on) */
+  .padPill .ml { opacity: 0 } .padPill .cut { stroke: var(--bg) } .padPill:not(.on) .cut { stroke: #0b0718 }
+  @keyframes dmfLift { 0%,30% { transform: translateY(0) } 50%,80% { transform: translateY(-4px) } 100% { transform: translateY(0) } }
+  @keyframes dmfMl { 0%,35% { opacity: 0 } 50%,80% { opacity: 1 } 100% { opacity: 0 } }
+  .padPill.on .shoe { animation: dmfLift 1.6s ease-in-out infinite } .padPill.on .ml { animation: dmfMl 1.6s ease-in-out infinite }
   .fly { margin: 8px auto; width: 70%; border: 3px solid var(--purple); border-radius: 12px; background: #140a26; color: var(--purple); text-align: center; padding: 12px 4px; font-family: Orbitron, monospace; letter-spacing: .08em; cursor: pointer; box-shadow: 0 0 10px rgba(177,76,255,.3); }
   .fly.spin { border-color: var(--green); color: var(--green); background: #0e2a1a; box-shadow: 0 0 18px rgba(57,255,122,.8); }
   .fly.dis { opacity: .4; }
@@ -287,7 +292,7 @@
     <div class="spacer"></div>
     <div id="hudRow">
       <canvas id="footpad" class="abs"></canvas>
-      <div class="abs pill" id="posiPill" title="Refloat's Treat Both Sensors as One (Posi)">POSI OFF</div><!-- rf206 -->
+      <div class="abs" id="padPills"><div class="pill padPill" id="posiPill" title="Refloat's Treat Both Sensors as One (Posi)">POSI</div><div class="pill padPill" id="dmfHome" title="Refloat's Disable Moving Faults"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1.5" y="19.5" width="21" height="2.6" rx="1.3" fill="currentColor"/><g class="ml" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M8 18.6v-1.4M12 18.6v-1.4M16 18.6v-1.4"/></g><g class="shoe"><path d="M3 17V7.6c0-1 .7-1.6 1.6-1.6h2.8l2.8 4 5.8 1.3c2.8.6 4.9 2.1 4.9 4v1.7z" fill="currentColor"/><path class="cut" d="M3.3 15.4h17.6M6 9.3h2M6.6 11.2h2.2" stroke-width="1" stroke-linecap="round"/></g></svg>DMF</div></div><!-- rf206 POSI, rf209 DMF -->
       <canvas id="roll" class="abs"></canvas>
       <div class="abs" id="consumption" style="text-align:center"><div class="neonV" id="whmiV"></div><div class="neonL" id="whmiL"></div></div>
       <div class="abs" id="battCur" style="text-align:center"><div><span class="neonV" id="bcV"></span><span class="neonL" id="bcU"> A</span></div><canvas id="bcBar"></canvas><div class="neonL" id="bcL">BATTERY AMPS</div></div>
@@ -750,7 +755,9 @@ function layout() {
   ctxFoot = sizeCanvas($('footpad'), footS, footS);
   css($('footpad'), { left: px(sidePad), top: px(0) });
   // rf206: POSI toggle under the footpad (Refloat's fault_is_dual_switch)
-  css($('posiPill'), { left: px(sidePad + footS / 2), top: px(footS + 0.04 * u), transform: 'translateX(-50%)', fontSize: px(0.19 * u), padding: px(0.03 * u) + ' ' + px(0.16 * u), lineHeight: px(0.26 * u), whiteSpace: 'nowrap', zIndex: 3 });
+  css($('padPills'), { left: px(Math.max(0.05 * u, sidePad + footS / 2 - 1.15 * u)), top: px(footS + 0.04 * u), display: 'flex', gap: px(0.1 * u), zIndex: 3 });
+  for (const id of ['posiPill', 'dmfHome']) css($(id), { fontSize: px(0.19 * u), padding: px(0.03 * u) + ' ' + px(0.16 * u), lineHeight: px(0.3 * u), whiteSpace: 'nowrap', display: 'inline-flex', alignItems: 'center', gap: px(0.06 * u) });
+  css($('dmfHome').querySelector('svg'), { width: px(0.34 * u), height: px(0.34 * u) });
   ctxRoll = sizeCanvas($('roll'), footS, footS);
   css($('roll'), { left: px(halfW - sidePad - footS), top: px(0) });
   css($('consumption'), { left: 0, bottom: px(0.1 * u), width: px(1.3 * u) });
@@ -896,7 +903,7 @@ $('btnEdit').onclick = () => {
 // rf87: Neon Future tour (SETTINGS > PREFERENCES > SHOW TIPS & TRICKS), same pages as rinkTour in ui.qml.in
 const TOUR = [
   ["✦", "REFLOAT GLOW", "WELCOME", "Built on Refloat 1.2.3 by Lukáš Hrázký (lukash) and the Refloat community, reimagined with a Neon Future style theme and a bunch of extra features. Swipe through what's new; it takes a minute."],
-  ["◔", "HOME SCREEN", "MAIN VIEW", "Speed, duty and current on the neon speedo. The side and front views tilt with your board, the battery bar shows your real charge. TILT slider and TOP SPEED / MAX DUTY right there (plus MAX AIR, if you turn it on in Settings › PREFERENCES). POSI under the footpad switches Refloat's Treat Both Sensors as One."],
+  ["◔", "HOME SCREEN", "MAIN VIEW", "Speed, duty and current on the neon speedo. The side and front views tilt with your board, the battery bar shows your real charge. TILT slider and TOP SPEED / MAX DUTY right there (plus MAX AIR, if you turn it on in Settings › PREFERENCES). POSI and DMF under the footpad switch Refloat's Treat Both Sensors as One and Disable Moving Faults."],
   ["≡", "PULL-UP SHEET", "SWIPE UP", "Drag the sheet up for TUNES, CONTROL, MIXER, DATA, BOARD STYLE and LEDS. Tap anywhere on the main view (except HORN) to put it away."],
   ["♫", "HORN", "HOME + CONTROL", "Hold HORN to beep through the motor, no extra hardware. Sound and volume (10/10 = 4 V) in CONTROL › HORN SETTINGS. It stays well within safe, low motor current."],
   ["⚙", "RIDE SETTINGS", "SETTINGS › RIDE", "Tap the gear, then RIDE. HAPTIC FEEDBACK: the warning tone at your duty or speed. PUSHBACK: when and how much the nose lifts (duty, speed, battery voltage). Both are Refloat's own settings and only save while the board is stopped.", "ride"],
@@ -2705,7 +2712,7 @@ $('ledHeadPill').onclick = ledToggle('ledHead');
  $('ledBarPill').onclick = ledToggle('ledBar'); $('ledBeepPill').onclick = ledToggle('ledBeep');
 
 // ---------- DMF: Refloat's Disable Moving Faults (fault_moving_fault_disabled) ----------
-function renderDmf() { $('dmfPill').textContent = P.dmf ? 'DMF ON' : 'DMF OFF'; $('dmfPill').classList.toggle('on', !!P.dmf); }
+function renderDmf() { $('dmfPill').textContent = P.dmf ? 'DMF ON' : 'DMF OFF'; $('dmfPill').classList.toggle('on', !!P.dmf); const h = $('dmfHome'); if (h) h.classList.toggle('on', !!P.dmf); }
 $('dmfPill').onclick = () => {
   if (P.dmf) { P.dmf = false; save(); renderDmf(); toast('DMF off: the footpad can stop the board again'); return; }
   modal('<h3 style="color:#ff2b4f">\u26A0 DISABLE MOVING FAULTS</h3><div style="font-size:13px;line-height:1.45;color:#d6ffe4">While you ride forward above twice the Half State Fault ERPM, with the board within 40\u00b0 of level, lifting off the footpad sensor won\'t disengage the board. Outside that, the sensor works as usual.<br><br>'
@@ -3328,7 +3335,7 @@ requestAnimationFrame(t => { last = t; requestAnimationFrame(frame); });
 setTimeout(() => toast('Tap SIMULATOR on the right edge to drive it'), 600);
 
 // ---------- rf182: DMF: Refloat's Disable Moving Faults (fault_moving_fault_disabled) ----------
-function renderDmf() { $('dmfPill').textContent = P.dmf ? 'DMF ON' : 'DMF OFF'; $('dmfPill').classList.toggle('on', !!P.dmf); }
+function renderDmf() { $('dmfPill').textContent = P.dmf ? 'DMF ON' : 'DMF OFF'; $('dmfPill').classList.toggle('on', !!P.dmf); const h = $('dmfHome'); if (h) h.classList.toggle('on', !!P.dmf); }
 $('dmfPill').onclick = () => {
   if (P.dmf) { P.dmf = false; save(); renderDmf(); toast('DMF off: the footpad can stop the board again'); return; }
   modal('<h3 style="color:#ff2b4f">\u26A0 DISABLE MOVING FAULTS</h3><div style="font-size:13px;line-height:1.45;color:#d6ffe4">While you ride forward above twice the Half State Fault ERPM, with the board within 40\u00b0 of level, lifting off the footpad sensor won\'t disengage the board. Outside that, the sensor works as usual.<br><br>'
@@ -3341,7 +3348,7 @@ renderDmf();
 // ---------- rf206: POSI: Refloat's Treat Both Sensors as One (fault_is_dual_switch) ----------
 // Home screen, under the footpad. Same rules as DMF: Refloat's own setting,
 // its warning before it turns on, saved only while the board is stopped.
-function renderPosi() { const on = !!P.posi; $('posiPill').textContent = on ? 'POSI ON' : 'POSI OFF'; $('posiPill').classList.toggle('on', on); }
+function renderPosi() { const on = !!P.posi; $('posiPill').classList.toggle('on', on); }
 function setPosi(v) {
   if (S.mode === 'running') { toast('Stop the board first: POSI only saves while the board is stopped'); return; }
   P.posi = v; if (P.fp) P.fp.posi = v; save(); renderPosi();
@@ -3359,6 +3366,12 @@ $('posiPill').onclick = () => {
   $('posiYes').onclick = () => { $('modal').classList.remove('on'); setPosi(true); };
 };
 renderPosi();
+// rf209: DMF on the home screen too (same setting and warning as CONTROL)
+$('dmfHome').onclick = () => {
+  if (S.mode === 'running') { toast('Stop the board first: DMF only saves while the board is stopped'); return; }
+  $('dmfPill').onclick();
+};
+renderDmf();
 
 // ===================== rf182: ported from the FloPilot app =====================
 // MAX AIR, WATCHDOG (Ghosting Protection), UI overlap option. Same rules as

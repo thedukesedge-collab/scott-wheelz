@@ -347,3 +347,9 @@ the board's own settings and features the way RF Glow's screen does.
 - The limit reads SPEED CAP everywhere (badge "⚠ CAP 45 MPH", in the
   rider's units); the ride's peak stays TOP SPEED. The cap badge had lost
   its text (empty pill when a cap was set): fixed.
+
+**DMF pill on the home screen (package rf209 / 1.3.1-rf9)**
+- DMF pill with a foot-lift icon next to POSI under the footpad (the
+  sneaker lifts off the deck while DMF is on). Same setting, warning and
+  board-stopped rule as CONTROL › DMF. POSI pill now reads just POSI (lit =
+  on).
