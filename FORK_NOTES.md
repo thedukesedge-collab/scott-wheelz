@@ -2502,3 +2502,12 @@ UI only (ui.qml.in + simulator); no firmware change.
 - The POSI dialog's "Turn POSI on" button ran off the right edge on a
   phone (tester screenshot); POSI and DMF dialogs now say "Turn on". Wording
   only. Onboarding Tour checked: no change needed.
+
+### DMF pill on the home screen (v1.2.3-rf209)
+- Under the footpad view, next to POSI: a DMF pill with a foot-lift icon (a
+  high-top sneaker over the deck; while DMF is on it lifts off and the gap
+  lines show). Same Refloat setting (fault_moving_fault_disabled), warning,
+  board-stopped rule and read-back as CONTROL › DMF; both stay in sync.
+- The POSI pill now reads just POSI (lit = on), so both fit side by side.
+- Simulator the same. Onboarding Tour checked: HOME SCREEN mentions POSI and
+  DMF under the footpad.
