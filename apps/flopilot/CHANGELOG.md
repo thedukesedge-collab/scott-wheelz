@@ -342,3 +342,8 @@ the board's own settings and features the way RF Glow's screen does.
   too. Refloat's warning before it turns on; saved only with the board
   stopped. Stays on while the Ghosting Pad Emergency is active (and the
   settings sync now never writes the emergency's footpad settings back).
+
+**MAX SPEED renamed SPEED CAP (package rf207 / 1.3.1-rf7)**
+- The limit reads SPEED CAP everywhere (badge "⚠ CAP 45 MPH", in the
+  rider's units); the ride's peak stays TOP SPEED. The cap badge had lost
+  its text (empty pill when a cap was set): fixed.

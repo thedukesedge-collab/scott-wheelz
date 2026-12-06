@@ -42,7 +42,7 @@ export function initBackup(link, ledSync, toast) {
     remove(show) {
       if (!link.live) return false;
       show('Saving to the board…', false);
-      mc.removeLimit().then(e => { if (e) show(e, false); else { const p = P(); if (p) p.msCap = 0; show('✔ Limit removed on the board', true); } });
+      mc.removeLimit().then(e => { if (e) show(e, false); else { const p = P(); if (p) p.msCap = 0; show('✔ Speed cap removed on the board', true); } });
       return true;
     },
   };
