@@ -2497,3 +2497,8 @@ UI only (ui.qml.in + simulator); no firmware change.
   swallowed it, so the sim showed an empty badge).
 - Onboarding Tour checked: HOME SCREEN now says TOP SPEED / MAX DUTY; SAME
   RIDE says SPEED CAP.
+
+### POSI / DMF dialog buttons fit (v1.2.3-rf208)
+- The POSI dialog's "Turn POSI on" button ran off the right edge on a
+  phone (tester screenshot); POSI and DMF dialogs now say "Turn on". Wording
+  only. Onboarding Tour checked: no change needed.
