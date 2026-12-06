@@ -24,8 +24,12 @@ ready to slice.
 - Rear: splash lip 3.75 mm.
 - Rail strips 18 mm wide at the tire end, flush with the rail.
 
-## Pint ext adapter (`pint-ext-adapter/`)
+## Pint ext adapter (`pint-ext-adapter/`) - v7
 
 Fits the same center fender on extended rails (12.6" hole to hole instead of
 11.5") with a 1/2" taller tire: wing raised 7 mm and moved 14 mm toward the
 tire on each side, 1° inward tilt.
+
+Built on the same base as XR / Atom v83 (slotted holes, 1.8 mm light bar
+notch, moved and longer front cable guard, 3.75 mm rear splash lip, 18 mm
+rail strips); only the wing differs.
