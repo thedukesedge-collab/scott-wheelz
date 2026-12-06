@@ -1,0 +1,31 @@
+# Onewheel drop-top fender bases
+
+3D-printable fender bases that carry an XR drop-top style wing, so a stock XR
+drop-top center fender clips onto Pint-format boards. This branch only holds
+the print files; it is separate from the Refloat Glow firmware on `main`.
+
+All files are STL, oriented flat (baseplate level, screw holes vertical) and
+ready to slice.
+
+## XR / Atom (`xr-atom/`) - v83
+
+| Folder | Wing tilt (inward) | For |
+|---|---|---|
+| `straight-rail/` | 4.0° front and rear | Straight rails (e.g. Floatwheel Atom) |
+| `wtf-rail/` | 0.5° front and rear | WTF rails (3.5° bend at each end) |
+
+- Wing, ribs and bar from the XR drop-top base, kept in their original
+  positions so the center fender clips on.
+- Screw holes: countersunk, slotted ±0.75 mm side to side (1.5 mm travel).
+  Front holes 197 mm apart, rear 198.5 mm.
+- Front: light bar notch 1.8 mm deep; cable guard 31.8 mm below the rail top,
+  its tire-side face 5.75 mm (middle) to 21.95 mm (corners) from the screw
+  line; wing set 1.25 mm toward the light bar notch.
+- Rear: splash lip 3.75 mm.
+- Rail strips 18 mm wide at the tire end, flush with the rail.
+
+## Pint ext adapter (`pint-ext-adapter/`)
+
+Fits the same center fender on extended rails (12.6" hole to hole instead of
+11.5") with a 1/2" taller tire: wing raised 7 mm and moved 14 mm toward the
+tire on each side, 1° inward tilt.
