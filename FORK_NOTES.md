@@ -2503,3 +2503,6 @@ rider releases are tags `v1.3.x-rfN`, never marked "latest".
 
 ### Bigger speedo, smaller dials, MAX AIR just above the dial (v1.3.1-rf10)
 - Same as v1.2.3-rf210. Layout only. Onboarding Tour checked: no change.
+
+### "TAP OR SWIPE UP HERE" only on the first start (v1.3.1-rf11)
+- Same as v1.2.3-rf211. Onboarding Tour checked: no change needed.
