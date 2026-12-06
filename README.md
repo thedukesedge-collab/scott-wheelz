@@ -7,7 +7,7 @@ the print files; it is separate from the Refloat Glow firmware on `main`.
 All files are STL, oriented flat (baseplate level, screw holes vertical) and
 ready to slice.
 
-## XR / Atom (`xr-atom/`) - v83
+## XR / Atom (`xrwing_atom.pint_base/`) - v83
 
 | Folder | Wing tilt (inward) | For |
 |---|---|---|
