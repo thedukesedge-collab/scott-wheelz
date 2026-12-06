@@ -722,8 +722,8 @@ function layout() {
   const midH = 1.1 * u, tiltH = 0.85 * u, hornH = 1.75 * u;
   // same budget as the package: (0.8 + 1.1 + 0.12 + 1.1 + 0.85 + 0.1 + 1.75 + 0.5 + 1.0) units + the stats row
   const fixed = 7.32 * u + Math.max(footS + 1.5 * u, pitchS);
-  const airRes = P.airShow ? 1.1 * u : 0;  // rf184: room above the speedo for MAX AIR
-  speedoH = clamp(hudH - fixed - airRes, 1.8 * u, 7 * u);
+  const airRes = P.airShow ? 1.25 * u : 0.45 * u;  // rf184 / rf210: room above the ticks for MAX AIR and the SPEED CAP note
+  speedoH = clamp(hudH - fixed - airRes + 0.75 * u, 1.8 * u, 7 * u);  // rf210: + 0.75 unit (the budget left that unused)
   speedoW = rootW;
   css($('speedoWrap'), { height: px(speedoH), width: px(speedoW), marginTop: px(airRes) });
   ctxSpeedo = sizeCanvas($('speedo'), speedoW, speedoH);
@@ -2861,7 +2861,7 @@ function drawSpeedo() {
   // rf96: a max speed limit is set: always shown under the speedo
   // current / duty dials (hidden if the speedo gets squeezed)
   if (h >= 2.6 * u) {
-    const ds = 1.9 * u;
+    const ds = 1.45 * u;  // rf210: smaller dials (was 1.9), bigger speedo
     drawDial(ctx, ds / 2, h - 0.35 * u - ds / 2, ds, S.motorA, -60, 80, true, 'A', 'CURRENT', h);
     drawDial(ctx, w - ds / 2, h - 0.35 * u - ds / 2, ds, S.duty * 100, 0, 100, false, '%', 'DUTY', h);
   }
@@ -3335,13 +3335,17 @@ renderDmf();
   // same size as TOP SPEED, centered above the speedo in the gap under the board name (layout units)
   function airDraw() {
     badge.style.display = P.airShow ? '' : 'none';
-    if (!P.airShow) { for (const id of ['msBadge', 'msOffBadge']) { const m = $(id); if (m) m.style.top = '-6px'; } return; }
+    // rf210: the SPEED CAP note sits a small gap above the dial's ticks, MAX AIR right above it
+    const R = Math.max(u, Math.min(speedoW * 0.46, (speedoH - 0.4 * u) / 1.58)), capTop = R * 1.08 + 0.05 * u - R * 1.13 - 0.1 * u;
+    const cap = [$('msBadge'), $('msOffBadge')].find(m => m && m.style.display !== 'none');
+    const capH = cap ? cap.offsetHeight + 2 : 0;
+    if (!P.airShow) { for (const id of ['msBadge', 'msOffBadge']) { const m = $(id); if (m) m.style.top = Math.round(capTop - m.offsetHeight) + 'px'; } return; }
     const ref = $('pkSpeed'), wrap = $('speedoWrap'), name = $('nameRow'), cs = getComputedStyle(ref);
     badge.style.width = cs.width; badge.style.height = cs.height; badge.style.paddingTop = cs.paddingTop;
     for (const k of ['.v', '.l']) { const s = getComputedStyle(ref.querySelector(k)); badge.querySelector(k).style.fontSize = s.fontSize; badge.querySelector(k).style.lineHeight = s.lineHeight; }
     const h = ref.offsetHeight, wt = wrap.offsetTop, nb = name.offsetTop + name.offsetHeight;
     badge.style.left = '50%'; badge.style.transform = 'translateX(-50%)';
-    badge.style.top = Math.round(Math.max(nb + 2, (nb + wt) / 2 - h / 2) - wt) + 'px';
+    badge.style.top = Math.round(Math.max(nb + 2 - wt, capTop - capH - h)) + 'px';
     badge.querySelector('.v').textContent = P.air.cur.max.toFixed(2) + 's';
     // the MAX SPEED badges move just under it
     for (const id of ['msBadge', 'msOffBadge']) { const m = $(id); if (m) m.style.top = (badge.offsetTop + badge.offsetHeight + 2) + 'px'; }

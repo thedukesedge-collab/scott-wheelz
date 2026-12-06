@@ -2511,3 +2511,13 @@ UI only (ui.qml.in + simulator); no firmware change.
 - The POSI pill now reads just POSI (lit = on), so both fit side by side.
 - Simulator the same. Onboarding Tour checked: HOME SCREEN mentions POSI and
   DMF under the footpad.
+
+### Bigger speedo, smaller dials, MAX AIR just above the dial (v1.2.3-rf210)
+- Speedo: + 0.75 unit of height (the main view's fixed-height estimate left
+  ~0.85 unit unused in the spacers), so the dial is bigger.
+- CURRENT / DUTY dials: 1.45 unit (was 1.9).
+- The SPEED CAP note now sits a small gap above the dial's tick marks and
+  MAX AIR right above it (was midway under the board name, which put the
+  note on the ticks). Room above the dial: 1.25 unit with MAX AIR, 0.45
+  without; never above the board name row.
+- Layout only. Simulator the same. Onboarding Tour checked: no change needed.
