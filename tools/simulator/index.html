@@ -737,8 +737,8 @@ function layout() {
   // same budget as the package: (0.8 + 1.1 + 0.12 + 1.1 + 0.85 + 0.1 + 1.75 + 0.5 + 1.0) units + the stats row
   const fixed = 7.32 * u + Math.max(footS + 1.5 * u, pitchS);
   // FloPilot: MAX AIR on: room above the speedo for its box
-  const airRes = typeof window.RF_AIRON === 'function' && window.RF_AIRON() ? 1.1 * u : 0;
-  speedoH = clamp(hudH - fixed - airRes, 1.8 * u, 7 * u);
+  const airRes = typeof window.RF_AIRON === 'function' && window.RF_AIRON() ? 1.25 * u : 0.45 * u;  // rf210: room above the ticks for MAX AIR and the SPEED CAP note
+  speedoH = clamp(hudH - fixed - airRes + 0.75 * u, 1.8 * u, 7 * u);  // rf210: + 0.75 unit (the budget left that unused)
   speedoW = rootW;
   css($('speedoWrap'), { height: px(speedoH), width: px(speedoW), marginTop: px(airRes) });
   ctxSpeedo = sizeCanvas($('speedo'), speedoW, speedoH);
@@ -806,8 +806,9 @@ function layout() {
 }
 
 // ---------- bottom sheet ----------
-let hintDone = false;
-setTimeout(() => { hintDone = true; sheetHintShow(); }, 14000);
+let hintDone = !!P.sheetHintSeen;  // rf211: only on the first start ever
+const hintSeen = () => { hintDone = true; if (!P.sheetHintSeen) { P.sheetHintSeen = true; save(); } };
+setTimeout(() => { hintSeen(); sheetHintShow(); }, 14000);
 function sheetHintShow() {
   const blocked = $('modal').classList.contains('on') || $('tour').classList.contains('on');
   $('sheetHint').style.opacity = !hintDone && sheetF < 0.1 && !blocked ? 1 : 0;
@@ -842,7 +843,7 @@ function applySheet() {
   $('sheetDismiss').style.height = px(Math.max(0, rootH - h));
   $('sheetDismiss').style.display = sheetF >= 0.5 ? 'block' : 'none';
   // rf105: the swipe-up hint sits on the sheet's top edge; gone once it's opened
-  if (sheetF > 0.1) hintDone = true;
+  if (sheetF > 0.1 && !hintDone) hintSeen();
   $('sheetHint').style.bottom = px(h + 2); sheetHintShow();
 }
 function setSheet(f) { sheetF = f; P.sheet = f; save(); $('sheet').classList.add('anim'); applySheet(); }
@@ -2962,7 +2963,7 @@ function drawSpeedo() {
   // rf96: a max speed limit is set: always shown under the speedo
   // current / duty dials (hidden if the speedo gets squeezed)
   if (h >= 2.6 * u) {
-    const ds = 1.9 * u;
+    const ds = 1.45 * u;  // rf210: smaller dials (was 1.9), bigger speedo
     drawDial(ctx, ds / 2, h - 0.35 * u - ds / 2, ds, S.motorA, -60, 80, true, 'A', 'CURRENT', h);
     drawDial(ctx, w - ds / 2, h - 0.35 * u - ds / 2, ds, S.duty * 100, 0, 100, false, '%', 'DUTY', h);
   }
@@ -3439,18 +3440,24 @@ renderDmf();
   // same size as TOP SPEED, centered above the speedo in the gap under the board name (layout units)
   function airDraw() {
     badge.style.display = P.airShow ? '' : 'none';
-    if (!P.airShow) { for (const id of ['msBadge', 'msOffBadge']) { const m = $(id); if (m) m.style.top = '-6px'; } return; }
+    // rf210: the SPEED CAP note sits a small gap above the dial's ticks, MAX AIR right above it
+    const capTop = window.RF_CAPTOP ? window.RF_CAPTOP() : -6;
+    const cap = [$('msBadge'), $('msOffBadge')].find(m => m && m.style.display !== 'none');
+    const capH = cap ? cap.offsetHeight + 2 : 0;
+    if (!P.airShow) { for (const id of ['msBadge', 'msOffBadge']) { const m = $(id); if (m) m.style.top = Math.round(capTop - m.offsetHeight) + 'px'; } return; }
     const ref = $('pkSpeed'), wrap = $('speedoWrap'), name = $('nameRow'), cs = getComputedStyle(ref);
     badge.style.width = cs.width; badge.style.height = cs.height; badge.style.paddingTop = cs.paddingTop;
     for (const k of ['.v', '.l']) { const s = getComputedStyle(ref.querySelector(k)); badge.querySelector(k).style.fontSize = s.fontSize; badge.querySelector(k).style.lineHeight = s.lineHeight; }
     const h = ref.offsetHeight, wt = wrap.offsetTop, nb = name.offsetTop + name.offsetHeight;
     badge.style.left = '50%'; badge.style.transform = 'translateX(-50%)';
-    badge.style.top = Math.round(Math.max(nb + 2, (nb + wt) / 2 - h / 2) - wt) + 'px';
+    badge.style.top = Math.round(Math.max(nb + 2 - wt, capTop - capH - h)) + 'px';
     badge.querySelector('.v').textContent = P.air.cur.max.toFixed(2) + 's';
     // the MAX SPEED badges move just under it
     for (const id of ['msBadge', 'msOffBadge']) { const m = $(id); if (m) m.style.top = (badge.offsetTop + badge.offsetHeight + 2) + 'px'; }
   }
   window.airDraw = airDraw;
+  // rf210: top of the dial's ticks minus a small gap, in speedoWrap coordinates (also used by FloPilot's airtime.js)
+  window.RF_CAPTOP = () => { const R = Math.max(u, Math.min(speedoW * 0.46, (speedoH - 0.4 * u) / 1.58)); return R * 1.08 + 0.05 * u - R * 1.13 - 0.1 * u; };
   const STAT = (v, l) => '<div style="flex:1;text-align:center;border:2px solid var(--purple);border-radius:8px;padding:6px 2px"><div style="font:700 17px Orbitron,monospace;color:var(--green)">' + v + '</div><div style="font:10px Orbitron,monospace;color:#c98bff">' + l + '</div></div>';
   function airDetails() {
     const c = P.air.cur;

@@ -353,3 +353,8 @@ the board's own settings and features the way RF Glow's screen does.
   sneaker lifts off the deck while DMF is on). Same setting, warning and
   board-stopped rule as CONTROL › DMF. POSI pill now reads just POSI (lit =
   on).
+
+**Bigger speedo; swipe-up hint once (package rf210-rf211 / 1.3.1-rf10-rf11)**
+- Speedo bigger, CURRENT / DUTY dials smaller, MAX AIR and the SPEED CAP
+  note sit just above the dial with a small gap.
+- "TAP OR SWIPE UP HERE" only shows on the first start ever.

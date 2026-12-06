@@ -125,9 +125,13 @@ function place(el) {
   // swipe-up window's animation, so the badge doesn't jump around)
   const h = ref.offsetHeight, wt = wrap.offsetTop;
   const nb = name ? name.offsetTop + name.offsetHeight : wt - h - 12;
-  // midway between the name row and the top of the speedo box, never over the name
-  const top = Math.max(nb + 2, (nb + wt) / 2 - h / 2);
-  el.style.top = Math.round(top - wt) + 'px';
+  // rf210: right above the SPEED CAP note, which sits a small gap above the
+  // dial's ticks (never over the name row); the note moves just under it
+  const cap = ['msBadge', 'msOffBadge'].map(id => document.getElementById(id)).find(m => m && m.style.display !== 'none');
+  const capH = cap ? cap.offsetHeight + 2 : 0;
+  const capTop = typeof window.RF_CAPTOP === 'function' ? window.RF_CAPTOP() : -6;
+  el.style.top = Math.round(Math.max(nb + 2 - wt, capTop - capH - h)) + 'px';
+  for (const id of ['msBadge', 'msOffBadge']) { const m = document.getElementById(id); if (m) m.style.top = (el.offsetTop + el.offsetHeight + 2) + 'px'; }
 }
 function draw() {
   const el = badge();
