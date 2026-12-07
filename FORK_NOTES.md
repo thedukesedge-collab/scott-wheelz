@@ -2506,3 +2506,7 @@ rider releases are tags `v1.3.x-rfN`, never marked "latest".
 
 ### "TAP OR SWIPE UP HERE" only on the first start (v1.3.1-rf11)
 - Same as v1.2.3-rf211. Onboarding Tour checked: no change needed.
+
+### Battery gauge APPLY; "Don't show me again" for DMF / POSI (v1.3.1-rf12)
+- Same as v1.2.3-rf212. No firmware change. Onboarding Tour checked:
+  BATTERY GAUGE slide updated.
