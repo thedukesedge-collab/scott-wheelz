@@ -1659,15 +1659,8 @@ Item {
         }
 
         function pickCell(name) {
-            var p = parallel;
-            swSettings.batCell = name;
+            swSettings.batCell = name;  // rf212: keeps the P count; APPLY checks VESC's capacity
             changed();
-            // rf204: keep the P count, offer VESC's capacity for the new cell
-            if (vescBattery.ah > 0) {
-                var ah = p * capOf(current) / 1000;
-                if (Math.abs(ah - vescBattery.ah) > 0.05) batAhConfirm.ask(p, ah);
-                else mirrorP();
-            }
         }
 
         // rf204: the P count mirrors VESC Tool's Battery Capacity (motor
@@ -1676,15 +1669,47 @@ Item {
         function capOf(c) { return c && c.cap > 0 ? c.cap : 3000; }
         readonly property int vescP: vescBattery.ah > 0 ? Math.max(1, Math.min(3, Math.round(vescBattery.ah * 1000 / capOf(current)))) : 0
         function mirrorP() {
-            if (vescP > 0 && vescP !== swSettings.batParallel) {
-                swSettings.batParallel = vescP;
-                if (synced) send(true);  // sag compensation follows
-            }
+            if (synced && vescP > 0 && vescP !== swSettings.batParallel) swSettings.batParallel = vescP;  // shown, applied with APPLY
         }
         function pickP(p) {
-            if (vescBattery.ah > 0 && p !== vescP) { batAhConfirm.ask(p, p * capOf(current) / 1000); return; }
             swSettings.batParallel = p;
             changed();
+        }
+        // rf212: the page is a draft: nothing goes to the board (or VESC Tool)
+        // until APPLY. "saved" = what the board had when the page loaded / last APPLY.
+        readonly property real packAh: parallel * capOf(current) / 1000
+        readonly property bool ahDiffers: vescBattery.ah <= 0 || Math.abs(packAh - vescBattery.ah) > 0.05
+        function key() { return JSON.stringify([swSettings.batCurveOn, pickCode(), resistance, points]); }
+        property string savedKey: ""
+        property var snap: null
+        property int boardP: 0  // P count in the board's saved pick (0 = none)
+        readonly property bool dirty: synced && savedKey !== "" && key() !== savedKey
+        readonly property var notices: {
+            var n = [];
+            if (!synced) return n;
+            if (vescBattery.ah <= 0) n.push("VESC Tool's Battery Capacity isn't set. APPLY can set it to " + packAh.toFixed(1) + " Ah.");
+            else if (ahDiffers) n.push("VESC Tool's Battery Capacity is " + vescBattery.ah.toFixed(1) + " Ah; " + parallel + "P x " + current.name + " is " + packAh.toFixed(1) + " Ah.");
+            if (boardP > 0 && vescP > 0 && boardP !== vescP) n.push("This board's gauge was saved as " + boardP + "P; VESC Tool's capacity works out to " + vescP + "P.");
+            if (vescBattery.type > 0) n.push("VESC Tool's Battery Type isn't Li-ion (3.0-4.2 V); these cell curves are for Li-ion.");
+            return n;
+        }
+        function reload() { synced = false; savedKey = ""; }
+        function apply() {
+            if (ahDiffers) batAhConfirm.ask(parallel, packAh); else doApply();
+        }
+        function doApply() {
+            send(true);
+            batteryRetry.restart();
+            savedKey = key();
+            snap = saveSnap();
+            boardP = parallel;
+            VescIf.emitStatusMessage("Battery gauge saved to the board", true);
+        }
+        function saveSnap() { return {on: swSettings.batCurveOn, size: swSettings.batSize, cell: swSettings.batCell, p: swSettings.batParallel, style: swSettings.batStyle, ra: swSettings.batResAuto, r: swSettings.batRes, c: swSettings.batCustom}; }
+        function discard() {
+            if (!snap) return;
+            swSettings.batCurveOn = snap.on; swSettings.batSize = snap.size; swSettings.batCell = snap.cell; swSettings.batParallel = snap.p;
+            swSettings.batStyle = snap.style; swSettings.batResAuto = snap.ra; swSettings.batRes = snap.r; swSettings.batCustom = snap.c;
         }
 
         // my cell: created from the selected cell the first time it's edited
@@ -1749,11 +1774,7 @@ Item {
             vescCommands.sendCustomAppData(data.buffer);
         }
 
-        function changed() {
-            synced = true;  // our settings win from now on
-            send(true);
-            batteryRetry.restart();
-        }
+        function changed() {}  // rf212: edits stay a draft until APPLY
 
         // reply: 0, enabled, resistance, 11 points, cells, voltage (u16 0.1 V), %,
         // pick (u16, rf204)
@@ -1768,12 +1789,13 @@ Item {
             percent = dv.getUint8(ind++);
             var pick = dv.byteLength >= ind + 2 ? dv.getUint16(ind) : 0;
             if (!synced) {
-                synced = true;
                 swSettings.batCurveOn = on;  // show what the board has
                 fromBoard(pick, res, pts);  // rf204: and this board's pack
-                mirrorP();  // the P count from VESC Tool's capacity
-            } else if (cells !== oldCells && oldCells !== 0 && swSettings.batResAuto) {
-                send(true);  // series count known now: auto sag compensation changed
+                boardP = (pick & 0x8000) ? Math.max(1, (pick >> 5) & 15) : 0;
+                snap = saveSnap();
+                synced = true;
+                savedKey = (pick & 0x8000) ? key() : "none";  // nothing saved on the board yet: APPLY to save
+                mirrorP();  // the P count from VESC Tool's capacity (a change shows as not applied)
             }
         }
 
@@ -2787,6 +2809,8 @@ Item {
         property bool freespinOn: false
         property bool tempF: false  // show temperatures in °F (tap the engine icon)
         property bool sheetHintSeen: false  // rf211: "TAP OR SWIPE UP HERE" shown once, ever
+        property bool dmfNoWarn: false  // rf212: "Don't show me again" on the DMF / POSI warnings
+        property bool posiNoWarn: false
         // horn-only sound settings (sent to the board, which doesn't save them)
         property real hornBeepStrength: 2.5   // V
         property int hornBeepFreq: 495        // Hz
@@ -4328,6 +4352,20 @@ Item {
     }
 
     // Refloat Glow: neon pill button
+    // rf212: "Don't show me again" tick row for a warning dialog
+    component NoWarnRow : Row {
+        property bool checked: false
+        spacing: 0.15 * unit
+        Rectangle {
+            width: 0.36 * unit; height: width; radius: 0.06 * unit
+            color: parent.checked ? swTheme.neonGreen : "transparent"
+            border.color: parent.checked ? swTheme.neonGreen : swTheme.neonPurple; border.width: 2
+            Text { anchors.centerIn: parent; text: "\u2713"; visible: parent.parent.checked; color: swTheme.background; font.pixelSize: 0.26 * unit }
+        }
+        Text { text: "Don't show me again"; color: "#ead6ff"; font.pixelSize: 0.28 * unit; anchors.verticalCenter: parent.verticalCenter }
+        TapHandler { onTapped: parent.checked = !parent.checked }
+    }
+
     component SwPill : Rectangle {
         id: pill
         property string label
@@ -8201,6 +8239,15 @@ Item {
                             }
                         }
 
+                        // rf212: warnings hidden with "Don't show me again"
+                        SwPill {
+                            visible: swSettings.dmfNoWarn || swSettings.posiNoWarn
+                            Layout.alignment: Qt.AlignHCenter
+                            minWidth: 5 * unit
+                            label: "SHOW DMF / POSI WARNINGS AGAIN"
+                            onClicked: { swSettings.dmfNoWarn = false; swSettings.posiNoWarn = false; VescIf.emitStatusMessage("DMF / POSI warnings will show again", true); }
+                        }
+
                         // rf182: MAX AIR (ported from FloPilot)
                         SettingsCard {
                             title: "MAX AIR"
@@ -9195,7 +9242,7 @@ Item {
                 var e = watchdog.emerg();
                 if (e && e.applied) { VescIf.emitStatusMessage("POSI stays on: footpad emergency mode is active (Settings \u203A WATCHDOG \u203A Ghosting Pad Emergency). Restore the original settings there after the sensor is fixed.", false); return; }
                 set(false);
-            } else posiConfirm.open();
+            } else if (swSettings.posiNoWarn) set(true); else posiConfirm.open();
         }
         function set(v) {
             if (!packageConfig.checkConfig()) { VescIf.emitStatusMessage("Refloat's settings aren't loaded yet", false); return; }
@@ -9223,11 +9270,13 @@ Item {
         property ConfigParams mc: VescIf.mcConfig()
         target: mc
         property real ah: mc.getParamDouble("si_battery_ah")
+        property int type: mc.getParamEnum("si_battery_type")  // rf212: 0 = Li-ion 3.0-4.2 V
         property int pending: 0  // 1 write, 2 verify
         property real want: 0
         function onParamChangedDouble(src, name, v) { if (name === "si_battery_ah") { ah = v; batteryCurve.mirrorP(); } }
         function onUpdated() {
             ah = mc.getParamDouble("si_battery_ah");
+            type = mc.getParamEnum("si_battery_type");
             if (pending === 1) apply();
             else if (pending === 2) verify();
             batteryCurve.mirrorP();
@@ -9287,21 +9336,35 @@ Item {
         property real newAh: 0
         function ask(p, a) { newP = p; newAh = Math.round(a * 100) / 100; open(); }
         onOpened: { standardButton(Dialog.Ok).text = "OVERWRITE"; standardButton(Dialog.Cancel).text = "KEEP"; }
-        onAccepted: {
-            swSettings.batParallel = newP;
-            batteryCurve.changed();
-            vescBattery.request(newAh);
-        }
-        onRejected: batteryCurve.mirrorP()  // back to VESC Tool's P count
+        // rf212: asked at APPLY; the gauge is saved either way
+        onAccepted: { vescBattery.request(newAh); batteryCurve.doApply(); }
+        onRejected: batteryCurve.doApply()
         Text {
             width: batAhConfirm.availableWidth
             wrapMode: Text.WordWrap
             color: "#ead6ff"
             font.pixelSize: 0.3 * unit
             lineHeight: 1.15
-            text: "Battery Capacity in VESC Tool is " + vescBattery.ah.toFixed(1) + " Ah. Overwrite it with " + batAhConfirm.newAh.toFixed(1)
+            text: (vescBattery.ah > 0 ? "Battery Capacity in VESC Tool is " + vescBattery.ah.toFixed(1) + " Ah. Overwrite it with " : "Battery Capacity in VESC Tool isn't set. Set it to ") + batAhConfirm.newAh.toFixed(1)
                 + " Ah (" + batAhConfirm.newP + "P x " + batteryCurve.current.name + " " + (batteryCurve.capOf(batteryCurve.current) / 1000).toFixed(1) + " Ah)?\n\n"
-                + "VESC uses it for its Wh and range estimates. Saved to the board's motor settings, only while it's stopped."
+                + "VESC uses it for its Wh and range estimates. Saved to the board's motor settings, only while it's stopped. KEEP leaves VESC Tool as it is; the gauge is saved either way."
+        }
+    }
+
+    // rf212: leaving the BATTERY GAUGE with changes that aren't applied
+    BaseDialog {
+        id: batDiscard
+        parent: ApplicationWindow.overlay
+        title: "Discard changes?"
+        standardButtons: Dialog.Ok | Dialog.Cancel
+        onOpened: { standardButton(Dialog.Ok).text = "DISCARD"; standardButton(Dialog.Cancel).text = "KEEP EDITING"; }
+        onAccepted: { batteryCurve.discard(); ledWindow.close(); }
+        Text {
+            width: batDiscard.availableWidth
+            wrapMode: Text.WordWrap
+            color: "#ead6ff"
+            font.pixelSize: 0.3 * unit
+            text: "Your battery gauge changes aren't applied. Discard them?"
         }
     }
 
@@ -9311,8 +9374,11 @@ Item {
         title: "⚠ Disable moving faults"
         titleColor: "#ff2b4f"
         standardButtons: Dialog.Ok | Dialog.Cancel
-        onOpened: standardButton(Dialog.Ok).text = "Turn on"
-        onAccepted: dmfCfg.set(true)
+        onOpened: { standardButton(Dialog.Ok).text = "Turn on"; dmfConfirmNoWarn.checked = false; }
+        onAccepted: { if (dmfConfirmNoWarn.checked) swSettings.dmfNoWarn = true; dmfCfg.set(true); }
+        Column {
+            width: dmfConfirm.availableWidth
+            spacing: 0.2 * unit
         Text {
             width: dmfConfirm.availableWidth
             wrapMode: Text.WordWrap
@@ -9322,6 +9388,8 @@ Item {
             text: "While you ride forward above twice the Half State Fault ERPM, with the board within 40° of level, lifting off the footpad sensor won't disengage the board. Outside that, the sensor works as usual.\n\n"
                 + "Refloat's warning: needs correct speed calibration and a tail-heavy board. The board WILL ghost if your normal speeds read negative or the board is nose-heavy."
         }
+        NoWarnRow { id: dmfConfirmNoWarn }
+        }
     }
 
     BaseDialog {
@@ -9330,8 +9398,11 @@ Item {
         title: "\u26A0 POSI (both sensors as one)"
         titleColor: "#ffb21f"
         standardButtons: Dialog.Ok | Dialog.Cancel
-        onOpened: standardButton(Dialog.Ok).text = "Turn on"
-        onAccepted: posiCfg.set(true)
+        onOpened: { standardButton(Dialog.Ok).text = "Turn on"; posiConfirmNoWarn.checked = false; }
+        onAccepted: { if (posiConfirmNoWarn.checked) swSettings.posiNoWarn = true; posiCfg.set(true); }
+        Column {
+            width: posiConfirm.availableWidth
+            spacing: 0.2 * unit
         Text {
             width: posiConfirm.availableWidth
             wrapMode: Text.WordWrap
@@ -9340,6 +9411,8 @@ Item {
             lineHeight: 1.15
             text: "Refloat treats both footpad sensors as one single-zone sensor. It can help keep the board engaged, especially at low speed.\n\n"
                 + "Refloat's warning: it turns off the Half Switch Fault (heel-lift dismount) and can add ghosting risk if a sensor is stuck."
+        }
+        NoWarnRow { id: posiConfirmNoWarn }
         }
     }
 
@@ -10604,7 +10677,8 @@ Item {
         modal: true
         dim: true
         padding: 0.25 * unit
-        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+        closePolicy: tryClose.dirty ? Popup.NoAutoClose : Popup.CloseOnEscape | Popup.CloseOnPressOutside
+        QtObject { id: tryClose; readonly property bool dirty: ledWindow.section === "battery" && batteryCurve.dirty }
 
         property string section: "head"
         readonly property var titles: ({"head": "HEAD/TAIL LIGHTS", "bar": "STATUS BAR", "anim": "STATUS BAR ANIMATIONS", "sound": "BEEPER", "battery": "BATTERY GAUGE", "fw": "LCM FIRMWARE", "updates": "UPDATES", "rgb": "HEAD/TAIL LIGHTS"})
@@ -10614,6 +10688,7 @@ Item {
             ledWindowFlick.contentY = 0;
             ledSender.fromConfig();  // Refloat's LED settings may have changed in VESC Tool
             if (which === "fw") lcmFw.forgetCheck();
+            if (which === "battery") batteryCurve.reload();  // rf212: start from the board's saved gauge
             open();
         }
 
@@ -10637,7 +10712,7 @@ Item {
                 SwPill {
                     minWidth: 1.8 * unit
                     label: "\u2039 BACK"
-                    onClicked: ledWindow.close()
+                    onClicked: if (tryClose.dirty) batDiscard.open(); else ledWindow.close()
                 }
 
                 SwNeonLabel {
@@ -11700,6 +11775,26 @@ Item {
                         spacing: 0.14 * unit
                         visible: ledWindow.section === "battery"
 
+                        // rf212: VESC Tool's battery settings that don't match
+                        Rectangle {
+                            visible: batteryCurve.notices.length > 0
+                            width: parent.width
+                            height: batNotes.implicitHeight + 0.24 * unit
+                            radius: 0.08 * unit
+                            color: "#2a1d00"
+                            border.color: "#FFB300"
+                            border.width: 2
+                            Text {
+                                id: batNotes
+                                anchors.centerIn: parent
+                                width: parent.width - 0.24 * unit
+                                wrapMode: Text.WordWrap
+                                color: "#FFB300"
+                                font.pixelSize: fontSizeSmall
+                                text: "\u26A0 " + batteryCurve.notices.join("\n\u26A0 ")
+                            }
+                        }
+
                         SwPill {
                             anchors.horizontalCenter: parent.horizontalCenter
                             minWidth: 3.4 * unit
@@ -11806,6 +11901,16 @@ Item {
                             minWidth: 3.4 * unit
                             label: "ADVANCED \u203A"
                             onClicked: batteryAdvanced.open()
+                        }
+
+                        // rf212: nothing is saved until APPLY
+                        SwPill {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            minWidth: 4.2 * unit
+                            label: batteryCurve.dirty ? "\u2713 APPLY" : "SAVED ON THE BOARD"
+                            lit: batteryCurve.dirty
+                            enabledLook: batteryCurve.synced
+                            onClicked: if (batteryCurve.dirty) batteryCurve.apply()
                         }
                     }
 
@@ -14306,7 +14411,7 @@ Item {
             ["♥", "MY MELODIES", "CONTROL › MY MELODIES", "All your saved tunes in one place. Tap one to make it your boot melody, ✎ to edit it on the tiles, ⧉ to copy, ✕ to delete. DEFAULT MELODY brings the original back; MELODY VOLUME sets how loud."],
             ["◢", "BOARD STYLE", "BOARD STYLE TAB", "Pick rails, tire and colors so the board on screen looks like yours."],
             ["◉", "LIGHTS", "LEDS TAB", "HEAD/TAIL LIGHTS: riding and idle effects, colors and brightness (RGB LEDs like Thor), SNOOZE before the board powers off. STATUS BAR: idle and riding animations. All linked with Refloat's settings."],
-            ["▮", "BATTERY GAUGE", "LEDS › BATTERY GAUGE", "Pick your cells and pack for a battery % you can trust, on screen and on the status bar. Saved on each board; the P count follows VESC Tool."],
+            ["▮", "BATTERY GAUGE", "LEDS › BATTERY GAUGE", "Pick your cells and pack, then APPLY, for a battery % you can trust, on screen and on the status bar. Saved on each board; the P count comes from VESC Tool."],
             ["♬", "BEEPER", "SETTINGS › RIDE › BEEPER", "Controller beeper on/off with a TEST BEEP and PERSISTENT FATAL BEEP, in Settings (gear) › RIDE. The light module's own beeper stays in LEDS › BEEPER."],
             ["↻", "UPDATES", "LEDS › UPDATES", "NEW: update your light module (LCM) right from Refloat Glow over Bluetooth. No laptop, no cables, just a few taps. New Refloat Glow releases show up here too. (Your LCM needs the SLCM base firmware for Bluetooth updates.)", "updates"],
             ["⛨", "GHOSTING PROTECTION", "SETTINGS › WATCHDOG", "Refloat Glow watches both footpad sensors while your board is parked on its tail. A pad that keeps reading high with nobody on it gets a warning; both pads stuck = ghosting alert. One failed pad? WATCHDOG's emergency setting can switch it off until you replace the sensor."],
@@ -15755,7 +15860,7 @@ Item {
                                     anchors.fill: parent
                                     onClicked: {
                                         if (mainItem.boardRunning) { VescIf.emitStatusMessage("Stop the board first: DMF only saves while the board is stopped", false); return; }
-                                        if (dmfCfg.on) dmfCfg.set(false); else dmfConfirm.open();
+                                        if (dmfCfg.on) dmfCfg.set(false); else if (swSettings.dmfNoWarn) dmfCfg.set(true); else dmfConfirm.open();
                                     }
                                 }
                             }
@@ -17607,7 +17712,7 @@ Item {
                             enabledLook: dmfCfg.known
                             onClicked: {
                                 if (!dmfCfg.known) { VescIf.emitStatusMessage("Refloat's settings aren't loaded yet", false); return; }
-                                if (dmfCfg.on) dmfCfg.set(false); else dmfConfirm.open();
+                                if (dmfCfg.on) dmfCfg.set(false); else if (swSettings.dmfNoWarn) dmfCfg.set(true); else dmfConfirm.open();
                             }
                         }
 

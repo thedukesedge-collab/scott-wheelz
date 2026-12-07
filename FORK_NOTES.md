@@ -2527,3 +2527,18 @@ UI only (ui.qml.in + simulator); no firmware change.
   (opened the swipe-up window, or 10 s on screen), stored in the app's
   settings (swSettings.sheetHintSeen). Simulator the same. Onboarding Tour
   checked: no change needed.
+
+### Battery gauge APPLY; "Don't show me again" for DMF / POSI (v1.2.3-rf212)
+- BATTERY GAUGE is a draft now: nothing goes to the board or VESC Tool
+  until APPLY (each tap used to be sent right away). On open it shows the
+  board's saved gauge with the P count from VESC Tool's Battery Capacity.
+  A warning box lists what doesn't match: VESC Tool's capacity not set or
+  not equal to P x cell Ah, the board's saved P vs VESC Tool's, VESC Tool's
+  Battery Type not Li-ion. APPLY asks before overwriting VESC Tool's
+  capacity (KEEP still saves the gauge). Leaving with changes not applied
+  asks "Discard changes?". Cutoff voltages are not compared (user).
+- DMF / POSI warnings: a "Don't show me again" tick; Settings › PREFERENCES
+  gets "SHOW DMF / POSI WARNINGS AGAIN" while either is hidden. The
+  board-stopped rule, read-back and the emergency POSI lock still apply.
+- No firmware change. Simulator the same. Onboarding Tour checked: BATTERY
+  GAUGE slide says "then APPLY" and the P count comes from VESC Tool.
