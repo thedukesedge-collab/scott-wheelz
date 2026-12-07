@@ -248,14 +248,19 @@ export function initControl(link, ledSync, toast) {
     if (Date.now() - batAsk > 5000) { batAsk = Date.now(); b.app([129, 0]); }
     const bat = window.__simBat ? window.__simBat() : null;
     if (!bat || !b.battery) return;
-    const k = JSON.stringify([p.batOn, p.batCell, p.batSize, p.batPar, p.batStyle, p.batResAuto, p.batRes, p.batCustom]);
-    const keyOf = () => JSON.stringify([p.batOn, p.batCell, p.batSize, p.batPar, p.batStyle, p.batResAuto, p.batRes, p.batCustom]);
+    // RF Glow rf212: the BATTERY GAUGE page is a draft; only its APPLY
+    // (p.batApplied counting up) sends it to the board
+    const k = p.batApplied || 0;
     if (batKey === null) {
       // first reply from this board: its own gauge (on/off, and since RF Glow
       // rf204 the pick it keeps: cell, P, size, style, auto sag)
       p.batOn = b.battery.on;
-      if (fromPick(p, b.battery)) toast('Battery gauge: this board\'s pack loaded');
-      batKey = keyOf(); render(); return;
+      const had = fromPick(p, b.battery);
+      p.batBoardP = had ? p.batPar : 0;
+      if (had) toast('Battery gauge: this board\'s pack loaded');
+      batKey = k; render();
+      if (window.__simBatLoaded) window.__simBatLoaded();
+      return;
     }
     if (k === batKey) return;
     batKey = k;

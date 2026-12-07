@@ -358,3 +358,11 @@ the board's own settings and features the way RF Glow's screen does.
 - Speedo bigger, CURRENT / DUTY dials smaller, MAX AIR and the SPEED CAP
   note sit just above the dial with a small gap.
 - "TAP OR SWIPE UP HERE" only shows on the first start ever.
+
+**Battery gauge APPLY; DMF / POSI "Don't show me again" (package rf212 / 1.3.1-rf12)**
+- BATTERY GAUGE edits stay on the screen until APPLY; a warning box lists
+  VESC Tool values that don't match (capacity, the board's saved P); APPLY
+  asks before overwriting VESC Tool's capacity; leaving asks "Discard
+  changes?". The app sends the gauge to the board only on APPLY.
+- DMF / POSI warnings get "Don't show me again" (reset in Settings ›
+  PREFERENCES).

@@ -496,6 +496,7 @@
         <p class="ledHint" id="slcmAnimHint"></p>
       </div>
       <div class="ledSec" data-s="battery">
+        <p id="batNotes" style="display:none;white-space:pre-line;margin:0;padding:8px 10px;border:2px solid #FFB300;border-radius:8px;background:#2a1d00;color:#FFB300;font-size:12px;line-height:1.4"></p><!-- rf212 -->
         <div class="pills"><div class="pill" id="batPill"></div></div>
         <p class="ledHint" id="batLive" style="text-align:center;color:var(--green)"></p>
         <div class="secTitle">1. Cell size</div><div class="pills" id="batSizes"></div>
@@ -504,6 +505,7 @@
         <div class="secTitle">4. Gauge</div><div class="pills" id="batStyles"></div>
         <p class="ledHint" id="batNote"></p>
         <div class="pills"><div class="pill" id="batAdvOpen">ADVANCED &#8250;</div></div>
+        <div class="pills"><div class="pill" id="batApply">SAVED ON THE BOARD</div></div><!-- rf212 -->
       </div>
       <div class="ledSec" data-s="rgb">
         <div class="pills"><div class="pill" id="rgbSimpleP">SIMPLE</div><div class="pill" id="rgbAdvP">ADVANCED &#8250;</div></div>
@@ -914,7 +916,7 @@ const TOUR = [
   ["♥", "MY MELODIES", "CONTROL › MY MELODIES", "All your saved tunes in one place. Tap one to make it your boot melody, ✎ to edit it on the tiles, ⧉ to copy, ✕ to delete. DEFAULT MELODY brings the original back; MELODY VOLUME sets how loud."],
   ["◢", "BOARD STYLE", "BOARD STYLE TAB", "Pick rails, tire and colors so the board on screen looks like yours."],
   ["◉", "LIGHTS", "LEDS TAB", "HEAD/TAIL LIGHTS: riding and idle effects, colors and brightness (RGB LEDs like Thor), SNOOZE before the board powers off. STATUS BAR: idle and riding animations. All linked with Refloat's settings."],
-  ["▮", "BATTERY GAUGE", "LEDS › BATTERY GAUGE", "Pick your cells and pack for a battery % you can trust, on screen and on the status bar. Saved on each board; the P count follows VESC Tool."],
+  ["▮", "BATTERY GAUGE", "LEDS › BATTERY GAUGE", "Pick your cells and pack, then APPLY, for a battery % you can trust, on screen and on the status bar. Saved on each board; the P count comes from VESC Tool."],
   ["♬", "BEEPER", "SETTINGS › RIDE › BEEPER", "Controller beeper on/off with a TEST BEEP and PERSISTENT FATAL BEEP, in Settings (gear) › RIDE. The light module's own beeper stays in LEDS › BEEPER."],
   ["↻", "UPDATES", "LEDS › UPDATES", "NEW: update your light module (LCM) right from Refloat Glow over Bluetooth. No laptop, no cables, just a few taps. New Refloat Glow releases show up here too. (Your LCM needs the SLCM base firmware for Bluetooth updates.)", "updates"],
   ["⛨", "GHOSTING PROTECTION", "SETTINGS › WATCHDOG", "FloPilot watches both footpad sensors while your board is parked on its tail. A pad that keeps reading high with nobody on it gets a warning; both pads stuck = ghosting alert. One failed pad? WATCHDOG's emergency setting can switch it off until you replace the sensor."],  // FloPilot app
@@ -2199,16 +2201,48 @@ if (P.simVescAh === undefined) P.simVescAh = 6.0;
 // until read), set(ah, done(text, ok)) }; the simulator keeps its own value
 const vescAh = () => window.RF_VESCAH ? window.RF_VESCAH.ah() : P.simVescAh;
 const vescP = () => vescAh() > 0 ? Math.max(1, Math.min(3, Math.round(vescAh() * 1000 / batCap()))) : 0;
-function batAskAh(p) {
-  const ah = Math.round(p * batCap() / 10) / 100;
-  const now = vescAh();
-  if (!(now > 0) || Math.abs(ah - now) < 0.05) { if (vescP()) P.batPar = vescP(); else P.batPar = p; save(); renderBattery(); return; }
-  modal('<h3>OVERWRITE VESC TOOL\'S VALUE?</h3><p style="color:#ead6ff;font-size:13px;line-height:1.45">Battery Capacity in VESC Tool is ' + now.toFixed(1) + ' Ah. Overwrite it with ' + ah.toFixed(1) + ' Ah (' + p + 'P x ' + batCur().name + ' ' + (batCap() / 1000).toFixed(1) + ' Ah)?</p><p style="color:#ead6ff;font-size:13px;line-height:1.45">VESC uses it for its Wh and range estimates. Saved to the board\'s motor settings, only while it\'s stopped.</p><div class="btns"><button data-close>KEEP</button><button class="pri" data-ok>OVERWRITE</button></div>',
+// rf212: the page is a draft: nothing goes to the board (or VESC Tool) until APPLY
+const batKeyNow = () => JSON.stringify([P.batOn, P.batSize, P.batCell, P.batPar, P.batStyle, P.batResAuto, P.batRes, P.batCustom]);
+let batSaved = '', batSnap = null;
+function batLoad() {  // page opened / board's gauge read: start from what's saved
+  batSnap = JSON.parse(JSON.stringify({ batOn: P.batOn, batSize: P.batSize, batCell: P.batCell, batPar: P.batPar, batStyle: P.batStyle, batResAuto: P.batResAuto, batRes: P.batRes, batCustom: P.batCustom }));
+  batSaved = P.batBoardP === 0 ? 'none' : batKeyNow();
+  if (vescP()) P.batPar = vescP();  // shown from VESC Tool's capacity; a change shows as not applied
+}
+window.__simBatLoaded = () => { batLoad(); renderBattery(); };
+const batDirty = () => batSaved !== '' && batKeyNow() !== batSaved;
+const batPackAh = () => Math.round(batPar() * batCap() / 10) / 100;
+const batAhDiffers = () => !(vescAh() > 0) || Math.abs(batPackAh() - vescAh()) > 0.05;
+function batNotices() {
+  const n = [], v = vescAh();
+  if (v === undefined) return n;
+  if (!(v > 0)) n.push("VESC Tool's Battery Capacity isn't set. APPLY can set it to " + batPackAh().toFixed(1) + ' Ah.');
+  else if (batAhDiffers()) n.push("VESC Tool's Battery Capacity is " + v.toFixed(1) + ' Ah; ' + batPar() + 'P x ' + batCur().name + ' is ' + batPackAh().toFixed(1) + ' Ah.');
+  if (P.batBoardP > 0 && vescP() && P.batBoardP !== vescP()) n.push("This board's gauge was saved as " + P.batBoardP + "P; VESC Tool's capacity works out to " + vescP() + 'P.');
+  return n;
+}
+function batCommit() {
+  batSnap = JSON.parse(JSON.stringify({ batOn: P.batOn, batSize: P.batSize, batCell: P.batCell, batPar: P.batPar, batStyle: P.batStyle, batResAuto: P.batResAuto, batRes: P.batRes, batCustom: P.batCustom }));
+  batSaved = batKeyNow();
+  P.batBoardP = batPar(); P.batApplied = (P.batApplied || 0) + 1; save(); renderBattery(); renderLedsSoft();
+  toast('Battery gauge saved to the board');
+}
+function batApply() {
+  if (!batDirty()) return;
+  if (!batAhDiffers()) { batCommit(); return; }
+  const ah = batPackAh(), now = vescAh();
+  modal('<h3>OVERWRITE VESC TOOL\'S VALUE?</h3><p style="color:#ead6ff;font-size:13px;line-height:1.45">' + (now > 0 ? 'Battery Capacity in VESC Tool is ' + now.toFixed(1) + ' Ah. Overwrite it with ' : "Battery Capacity in VESC Tool isn't set. Set it to ") + ah.toFixed(1) + ' Ah (' + batPar() + 'P x ' + batCur().name + ' ' + (batCap() / 1000).toFixed(1) + ' Ah)?</p><p style="color:#ead6ff;font-size:13px;line-height:1.45">VESC uses it for its Wh and range estimates. Saved to the board\'s motor settings, only while it\'s stopped. KEEP leaves VESC Tool as it is; the gauge is saved either way.</p><div class="btns"><button id="batKeep">KEEP</button><button class="pri" data-ok>OVERWRITE</button></div>',
     () => {
-      P.batPar = p; save(); renderBattery();
-      if (window.RF_VESCAH) { window.RF_VESCAH.set(ah, (t, ok) => { toast(t); renderBattery(); }); return; }
-      P.simVescAh = ah; renderBattery(); toast("VESC Tool's Battery Capacity is now " + ah.toFixed(1) + ' Ah');
+      if (window.RF_VESCAH) window.RF_VESCAH.set(ah, (t) => { toast(t); renderBattery(); });
+      else { P.simVescAh = ah; toast("VESC Tool's Battery Capacity is now " + ah.toFixed(1) + ' Ah'); }
+      batCommit();
     });
+  $('batKeep').onclick = () => { $('modal').classList.remove('on'); batCommit(); };
+}
+function batLeave(close) {  // leaving with changes that aren't applied
+  if (!batDirty()) { close(); return; }
+  modal('<h3>DISCARD CHANGES?</h3><p style="color:#ead6ff;font-size:13px;line-height:1.45">Your battery gauge changes aren\'t applied. Discard them?</p><div class="btns"><button data-close>KEEP EDITING</button><button class="pri" data-ok>DISCARD</button></div>',
+    () => { if (batSnap) Object.assign(P, JSON.parse(JSON.stringify(batSnap))); batSaved = ''; save(); renderLedsSoft(); close(); });
 }
 const batAutoRes = () => Math.round(batCur().ir * SIM_CELLS / batPar() / 2);
 function batLive() {
@@ -2220,9 +2254,10 @@ function batEdit(fn) { const c = P.batCustom ? JSON.parse(JSON.stringify(P.batCu
 const pills = (box, list, on, click) => { $(box).innerHTML = ''; list.forEach(n => { const d = document.createElement('div'); d.className = 'pill' + (on(n) ? ' on' : ''); d.textContent = n; d.onclick = () => { click(n); save(); renderBattery(); renderLedsSoft(); }; $(box).appendChild(d); }); };
 function renderBattery() {
   pills('batSizes', ['18650', '21700'], n => P.batSize === n, n => { P.batSize = n; const l = batOfSize(n); if (!l.includes(P.batCell)) P.batCell = l[0]; });
-  pills('batCells', batOfSize(P.batSize), n => P.batCell === n, n => { const p = batPar(); P.batCell = n; setTimeout(() => batAskAh(p), 0); });
-  if (vescP()) P.batPar = vescP();
-  pills('batPar', ['1P', '2P', '3P'], n => batPar() === +n[0], n => { const p = +n[0]; if (vescP() && p !== vescP()) setTimeout(() => batAskAh(p), 0); else P.batPar = p; });
+  pills('batCells', batOfSize(P.batSize), n => P.batCell === n, n => { P.batCell = n; });
+  pills('batPar', ['1P', '2P', '3P'], n => batPar() === +n[0], n => { P.batPar = +n[0]; });
+  const notes = batNotices(); $('batNotes').style.display = notes.length ? '' : 'none'; $('batNotes').textContent = '\u26A0 ' + notes.join('\n\u26A0 ');
+  $('batApply').textContent = batDirty() ? '\u2713 APPLY' : 'SAVED ON THE BOARD'; $('batApply').classList.toggle('on', batDirty());
   const va = vescAh();
   $('batVesc').textContent = va === undefined ? "Reading VESC Tool's Battery Capacity..." : va > 0 ? 'VESC Tool: ' + va.toFixed(1) + ' Ah = ' + vescP() + 'P of ' + batCur().name + ' (' + (batCap() / 1000).toFixed(1) + ' Ah)' : "VESC Tool's Battery Capacity isn't set: pick the P count here.";
   pills('batStyles', STYLES, n => STYLES.indexOf(n) - 1 === P.batStyle, n => P.batStyle = STYLES.indexOf(n) - 1);
@@ -2247,6 +2282,7 @@ function renderBattery() {
   $('batAdvNote').textContent = 'AUTO = cell resistance × series ÷ parallel: ' + c.ir + ' mΩ × ' + SIM_CELLS + ' ÷ ' + batPar() + ' ≈ ' + 2 * batAutoRes() + ' mΩ' + (c.irEst ? ' (cell resistance estimated)' : '') + ". It adds back the voltage drop while riding so the gauge doesn't dip under load.";
 }
 $('batPill').onclick = () => { P.batOn = !P.batOn; save(); renderLedsSoft(); };
+$('batApply').onclick = () => batApply();
 $('batAdvOpen').onclick = () => { $('batAdv').style.display = 'flex'; renderBattery(); };
 $('batAdvBack').onclick = () => { $('batAdv').style.display = 'none'; renderBattery(); };
 $('batName').onchange = () => { batEdit(x => x.name = $('batName').value.trim() || 'MY CELL'); renderLedsSoft(); };
@@ -2267,13 +2303,14 @@ const ledWin = w => {
   $('ledWinTitle').textContent = LED_TITLES[w];
   document.querySelectorAll('.ledSec').forEach(x => x.classList.toggle('on', x.dataset.s === w));
   if (w === 'fw') { fwForget(); fwFitPaint(); }
+  if (w === 'battery') { batLoad(); renderBattery(); }  // rf212
   if (w === 'updates' && typeof updPaint === 'function') updPaint();
   if (w === 'rgb' || w === 'head') renderRgb();
   $('slcmFooter').style.display = w === 'updates' || w === 'rgb' || ((P.simSetup || 'slcm') !== 'slcm' && (w === 'head' || w === 'bar')) ? 'none' : '';
 };
 document.querySelectorAll('.ledTile').forEach(t => t.onclick = () => ledWin(t.dataset.w));
-$('ledWinBack').onclick = () => { fwForget(); ledWin(null); };
-$('ledWinDim').onclick = () => { fwForget(); ledWin(null); };
+$('ledWinBack').onclick = () => { fwForget(); if (curLedWin === 'battery') batLeave(() => ledWin(null)); else ledWin(null); };
+$('ledWinDim').onclick = () => { fwForget(); if (curLedWin === 'battery') batLeave(() => ledWin(null)); else ledWin(null); };
 $('slcmSimpleP').onclick = () => { P.slcmAdv = false; P.ledCfg = true; save(); renderLeds(); };
 $('slcmAdvP').onclick = () => { P.slcmAdv = true; P.ledCfg = true; save(); renderLeds(); };
 $('barSimpleP').onclick = () => { P.barAdv = false; save(); renderRf(); renderApply(); };
@@ -2312,7 +2349,7 @@ $('fatalHelp').onclick = e => { e.stopPropagation();
 };
 // any change inside an ADVANCED view while AUTO APPLY is off waits
 $('ledWin').addEventListener('click', e => {
-  if (!manual() || e.target.closest('.autoCard') || e.target.closest('#applyBar') || e.target.id === 'ledWinBack' || e.target.closest('#rgbSimpleP,#rgbAdvP,#barSimpleP,#barAdvP')) return;
+  if (!manual() || curLedWin === 'battery' || e.target.closest('.autoCard') || e.target.closest('#applyBar') || e.target.id === 'ledWinBack' || e.target.closest('#rgbSimpleP,#rgbAdvP,#barSimpleP,#barAdvP')) return;
   if (e.target.closest('.stepBtn,.pill,.sw')) { P.ledPending = true; save(); setTimeout(renderApply, 0); }
 }, true);
 $('ctrlBeepPill').onclick = () => { P.ctrlBeep = P.ctrlBeep === false; save(); renderLedsSoft(); renderCtl(); };
@@ -2716,10 +2753,11 @@ $('ledHeadPill').onclick = ledToggle('ledHead');
 function renderDmf() { $('dmfPill').textContent = P.dmf ? 'DMF ON' : 'DMF OFF'; $('dmfPill').classList.toggle('on', !!P.dmf); const h = $('dmfHome'); if (h) h.classList.toggle('on', !!P.dmf); }
 $('dmfPill').onclick = () => {
   if (P.dmf) { P.dmf = false; save(); renderDmf(); toast('DMF off: the footpad can stop the board again'); return; }
+  if (P.dmfNoWarn) { P.dmf = true; save(); renderDmf(); toast('DMF on'); return; }  // rf212
   modal('<h3 style="color:#ff2b4f">\u26A0 DISABLE MOVING FAULTS</h3><div style="font-size:13px;line-height:1.45;color:#d6ffe4">While you ride forward above twice the Half State Fault ERPM, with the board within 40\u00b0 of level, lifting off the footpad sensor won\'t disengage the board. Outside that, the sensor works as usual.<br><br>'
     + '<b style="color:#ff2b4f">Refloat\'s warning: needs correct speed calibration and a tail-heavy board. The board WILL ghost if your normal speeds read negative or the board is nose-heavy.</b></div>'
-    + '<div class="btns"><button data-close>CANCEL</button><button class="pri" id="dmfYes">TURN DMF ON</button></div>');
-  $('dmfYes').onclick = () => { P.dmf = true; save(); renderDmf(); $('modal').classList.remove('on'); toast('DMF on'); };
+    + '<label style="display:flex;align-items:center;gap:8px;margin-top:10px;font-size:13px;color:#ead6ff"><input type="checkbox" id="dmfNoWarn" style="width:18px;height:18px;accent-color:#39ff7a"> Don\'t show me again</label><div class="btns"><button data-close>CANCEL</button><button class="pri" id="dmfYes">TURN ON</button></div>');
+  $('dmfYes').onclick = () => { if ($('dmfNoWarn').checked) P.dmfNoWarn = true; P.dmf = true; save(); renderDmf(); $('modal').classList.remove('on'); toast('DMF on'); };
 };
 renderDmf();
 // ---------- flywheel ----------
@@ -3339,10 +3377,11 @@ setTimeout(() => toast('Tap SIMULATOR on the right edge to drive it'), 600);
 function renderDmf() { $('dmfPill').textContent = P.dmf ? 'DMF ON' : 'DMF OFF'; $('dmfPill').classList.toggle('on', !!P.dmf); const h = $('dmfHome'); if (h) h.classList.toggle('on', !!P.dmf); }
 $('dmfPill').onclick = () => {
   if (P.dmf) { P.dmf = false; save(); renderDmf(); toast('DMF off: the footpad can stop the board again'); return; }
+  if (P.dmfNoWarn) { P.dmf = true; save(); renderDmf(); toast('DMF on'); return; }  // rf212
   modal('<h3 style="color:#ff2b4f">\u26A0 DISABLE MOVING FAULTS</h3><div style="font-size:13px;line-height:1.45;color:#d6ffe4">While you ride forward above twice the Half State Fault ERPM, with the board within 40\u00b0 of level, lifting off the footpad sensor won\'t disengage the board. Outside that, the sensor works as usual.<br><br>'
     + '<b style="color:#ff2b4f">Refloat\'s warning: needs correct speed calibration and a tail-heavy board. The board WILL ghost if your normal speeds read negative or the board is nose-heavy.</b></div>'
-    + '<div class="btns"><button data-close>CANCEL</button><button class="pri" id="dmfYes">TURN DMF ON</button></div>');
-  $('dmfYes').onclick = () => { P.dmf = true; save(); renderDmf(); $('modal').classList.remove('on'); toast('DMF on'); };
+    + '<label style="display:flex;align-items:center;gap:8px;margin-top:10px;font-size:13px;color:#ead6ff"><input type="checkbox" id="dmfNoWarn" style="width:18px;height:18px;accent-color:#39ff7a"> Don\'t show me again</label><div class="btns"><button data-close>CANCEL</button><button class="pri" id="dmfYes">TURN ON</button></div>');
+  $('dmfYes').onclick = () => { if ($('dmfNoWarn').checked) P.dmfNoWarn = true; P.dmf = true; save(); renderDmf(); $('modal').classList.remove('on'); toast('DMF on'); };
 };
 renderDmf();
 
@@ -3361,10 +3400,11 @@ $('posiPill').onclick = () => {
     { const e = window.RF_EMERG ? { applied: window.RF_EMERG() } : P.wd && P.wd.emerg; if (e && e.applied) { toast('POSI stays on: footpad emergency mode is active (Settings \u203A WATCHDOG \u203A Ghosting Pad Emergency)'); return; } }
     setPosi(false); return;
   }
+  if (P.posiNoWarn) { setPosi(true); return; }  // rf212
   modal('<h3 style="color:#ffb21f">\u26A0 POSI (BOTH SENSORS AS ONE)</h3><div style="font-size:13px;line-height:1.45;color:#d6ffe4">Refloat treats both footpad sensors as one single-zone sensor. It can help keep the board engaged, especially at low speed.<br><br>'
     + '<b style="color:#ffb21f">Refloat\'s warning: it turns off the Half Switch Fault (heel-lift dismount) and can add ghosting risk if a sensor is stuck.</b></div>'
-    + '<div class="btns"><button data-close>CANCEL</button><button class="pri" id="posiYes">TURN POSI ON</button></div>');
-  $('posiYes').onclick = () => { $('modal').classList.remove('on'); setPosi(true); };
+    + '<label style="display:flex;align-items:center;gap:8px;margin-top:10px;font-size:13px;color:#ead6ff"><input type="checkbox" id="posiNoWarn" style="width:18px;height:18px;accent-color:#39ff7a"> Don\'t show me again</label><div class="btns"><button data-close>CANCEL</button><button class="pri" id="posiYes">TURN ON</button></div>');
+  $('posiYes').onclick = () => { if ($('posiNoWarn').checked) P.posiNoWarn = true; save(); $('modal').classList.remove('on'); setPosi(true); };
 };
 renderPosi();
 // rf209: DMF on the home screen too (same setting and warning as CONTROL)
@@ -3681,9 +3721,11 @@ renderDmf();
       card.innerHTML = '<b>MAX AIR</b><div class="row"><div class="l">Show MAX AIR on the home screen</div><div class="sw' + (P.airShow ? ' on' : '') + '" id="airSw"></div></div>'
         + '<p>Air time off jumps, counted by the board itself (Refloat Glow rf205 / 1.3.1-rf5 and up): free fall on its motion sensor while balancing, then a landing. 0.25 s and up, even with the phone away (shown when you reconnect, until the board is turned off). Stock Refloat: a guess from the tire that can miss jumps. Just for fun.</p>'
         + '<b style="margin-top:6px">AIR RECORDS · BEST ' + (P.air.best || 0).toFixed(2) + 's</b>' + (recs || '<p>No jumps yet.</p>')
-        + '<div style="text-align:center;margin-top:6px"><span class="nb" id="airClr">CLEAR RECORDS</span></div>';
+        + '<div style="text-align:center;margin-top:6px"><span class="nb" id="airClr">CLEAR RECORDS</span></div>'
+        + (P.dmfNoWarn || P.posiNoWarn ? '<div style="text-align:center;margin-top:10px"><span class="nb" id="noWarnReset">SHOW DMF / POSI WARNINGS AGAIN</span></div>' : '');  // rf212
       card2.innerHTML = '<b>UI</b><div class="row"><div class="l">Swipe-up window overlaps the home screen<small>' + (P.sheetOverlap ? 'ON: slides over it, the home screen keeps its size' : 'OFF: the home screen shrinks to make room') + '</small></div><div class="sw' + (P.sheetOverlap ? ' on' : '') + '" id="uiOver"></div></div>';
       card.querySelector('#airSw').onclick = () => { P.airShow = !P.airShow; save(); prefs(); layout(); airDraw(); };
+      { const r = card.querySelector('#noWarnReset'); if (r) r.onclick = () => { P.dmfNoWarn = P.posiNoWarn = false; save(); prefs(); toast('DMF / POSI warnings will show again'); }; }
       card2.querySelector('#uiOver').onclick = () => { P.sheetOverlap = !P.sheetOverlap; save(); prefs(); applySheet(); };
       const clr = card.querySelector('#airClr');
       clr.onclick = () => { if (clr.dataset.sure) { P.air = { cur: { max: 0, total: 0, jumps: 0, start: Date.now() }, trips: [], best: 0 }; save(); prefs(); airDraw(); toast('Air records cleared'); } else { clr.dataset.sure = 1; clr.textContent = 'TAP AGAIN TO CLEAR'; } };
