@@ -7,7 +7,7 @@ the print files; it is separate from the Refloat Glow firmware on `main`.
 All files are STL, oriented flat (baseplate level, screw holes vertical) and
 ready to slice.
 
-## XR / Atom (`xrwing_atom.pint_base/`) - front v90, rear v83
+## XR / Atom (`xrwing_atom.pint_base/`) - front v91, rear v83
 
 | Folder | Wing tilt (inward) | For |
 |---|---|---|
@@ -24,7 +24,7 @@ ready to slice.
   countersinks re-cut 1 mm deeper to match.
 - Front cable guard: 34.8 mm below the rail top, tire-side face 1.75 mm
   (middle) to 17.95 mm (corners) from the screw line, sloping smoothly up into
-  the wing (no rib); v88 re-surfaces the inside of the wing base as one faired surface: no crease at the wing bend, no fin at the guard ends, rounded rib bottoms; v89 also straightens the inside of the wing corners (no line from the rib to the wing edge) and smooths out the bump at the top of the straight wing-end edges; v90 evens out the straight wing-end edge strips top to bottom.
+  the wing (no rib); v88 re-surfaces the inside of the wing base as one faired surface: no crease at the wing bend, no fin at the guard ends, rounded rib bottoms; v89 also straightens the inside of the wing corners (no line from the rib to the wing edge) and smooths out the bump at the top of the straight wing-end edges; v91 fairs the wing-end edges so they run smoothly from the straight section into the top of the wing.
 - Front wing set 2.25 mm toward the light bar notch.
 - Rear: splash lip 3.75 mm.
 - Rail strips 18 mm wide at the tire end, flush with the rail.
@@ -51,6 +51,6 @@ same lean), with its contour continued down to the base.
 | `straight-rail/` | XR / Atom straight-rail wing (4.0°) |
 | `wtf-rail/` | XR / Atom WTF wing (0.5°) |
 
-Same base as XR / Atom front v90 / rear v83 (slotted holes, footpad fixes,
+Same base as XR / Atom front v91 / rear v83 (slotted holes, footpad fixes,
 1 mm lower plate, cable guard 1.75 mm from the screw line, 3.75 mm rear lip).
 Front v2 wing moved 1 mm toward the light bar notch along with the XR wing.
