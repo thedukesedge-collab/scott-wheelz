@@ -2521,3 +2521,6 @@ rider releases are tags `v1.3.x-rfN`, never marked "latest".
 ### Start notice / Onboarding Tour for first-time riders (v1.3.1-rf15)
 - Same as v1.2.3-rf215. NOT verified on a phone. Onboarding Tour checked:
   no change needed.
+
+### X7 rail redrawn; two axle bolts on every rail (v1.3.1-rf16)
+- Same as v1.2.3-rf216. Display only. Onboarding Tour checked: no change.
