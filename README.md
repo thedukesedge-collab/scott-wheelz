@@ -7,7 +7,7 @@ the print files; it is separate from the Refloat Glow firmware on `main`.
 All files are STL, oriented flat (baseplate level, screw holes vertical) and
 ready to slice.
 
-## XR / Atom (`xrwing_atom.pint_base/`) - front v95, rear v85
+## XR / Atom (`xrwing_atom.pint_base/`) - front v96, rear v85
 
 | Folder | Wing tilt (inward) | For |
 |---|---|---|
@@ -39,7 +39,7 @@ Built on the same base as XR / Atom v83 (slotted holes, 1.8 mm light bar
 notch, moved and longer front cable guard, 3.75 mm rear splash lip, 18 mm
 rail strips); only the wing differs.
 
-## Pint wing on the Atom base (`pintwing_atom.pint_base/`) - front v5 (straight) / v4 (WTF), rear v1
+## Pint wing on the Atom base (`pintwing_atom.pint_base/`) - front v6 (straight) / v5 (WTF), rear v1
 
 For a Pint center fender on the XR / Atom base. The Pint wing (from the
 aftermarket Pint DTF model) is placed so its clip bar sits exactly where the
@@ -51,7 +51,7 @@ same lean), with its contour continued down to the base.
 | `straight-rail/` | XR / Atom straight-rail wing (4.0°) |
 | `wtf-rail/` | XR / Atom WTF wing (0.5°) |
 
-Same base as XR / Atom front v95 / rear v85 (slotted holes, footpad fixes,
+Same base as XR / Atom front v96 / rear v85 (slotted holes, footpad fixes,
 1 mm lower plate, cable guard 1.75 mm from the screw line, 3.75 mm rear lip).
 Front v2 wing moved 1 mm toward the light bar notch along with the XR wing; front v3 removes the wing-to-plate fillet ledge; straight front v4 trims the wing-end overhang flush (WTF had none).
 
@@ -61,3 +61,6 @@ Front v2 wing moved 1 mm toward the light bar notch along with the XR wing; fron
 - Cable guard 2 mm longer side to side at each end (ends at x 27.2 / 194.8).
 - Light bar notch narrowed 0.5 mm per side (59 mm wide), still 1.8 mm deep.
 - Everything else kept: faired wing, no guard-to-wing rib, 1 mm lower plate, trimmed wing ends, fillet-ledge fix.
+
+### Front v96 (XR) / Pint wing front v6 (straight) + v5 (WTF)
+- Cable guard bottom corners rounded to a larger radius (~12 mm), similar to the stock Pint guard. Nothing else changed from v95.
