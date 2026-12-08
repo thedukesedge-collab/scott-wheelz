@@ -371,3 +371,6 @@ the board's own settings and features the way RF Glow's screen does.
 - ♯ adds the six sharps as piano black keys between the MIXER tiles (sent
   as levels 12-17; older packages play them as G5). LABELS shows each
   tile's number and note.
+
+**X7 rail shape (package rf214 / 1.3.1-rf14)**
+- BOARD STYLE › Rails: X7 (raised middle over the hub, ramps to flat ends).
