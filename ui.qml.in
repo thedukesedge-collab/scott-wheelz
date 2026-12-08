@@ -1445,10 +1445,16 @@ Item {
         }
         // release SLCM vs the fitted light module: "newer", "same", "older",
         // "other", "unknown" (release doesn't say), "nolcm" (no SLCM with
-        // the bootloader answered), "" (not checked)
+        // the bootloader answered), "" (not checked), "package" (rf218: this
+        // package's own SLCM is newer than the light module's and at least
+        // as new as the release's - offered straight from the package)
         readonly property var relSlcm: rel && rel.slcm ? lcmFw.parseVer(rel.slcm) : null
+        readonly property bool pkgLcmNewer: lcmFw.hasBootloader && lcmFw.builtinImage && !!lcmFw.pkgVer
+            && lcmFw.pkgVer.rev > 0 && lcmFw.lcmVer.rev > 0 && lcmFw.pkgVer.rev > lcmFw.lcmVer.rev
+        readonly property bool lcmNew: lcmFit === "newer" || lcmFit === "package"
         readonly property string lcmFit: {
             if (!rel) return "";
+            if (pkgLcmNewer && (!relSlcm || lcmFw.pkgVer.rev >= relSlcm.rev)) return "package";
             if (!rel.hexUrl) return "missing";
             if (!relSlcm) return "unknown";
             if (!lcmFw.hasBootloader) return "nolcm";
@@ -1579,6 +1585,17 @@ Item {
                 dlMessage = "Downloaded and checked: SLCM " + lcmFw.verText(lcmFw.parseVer(h.slcm.replace(/^VPBL-/, ""))) + " (" + h.size + " bytes).";
                 updatePrompt.open();
             });
+        }
+
+        // rf218: update from the SLCM built into this package (same flow
+        // as LEDS > LCM firmware tools: CHECK LCM, confirm, FLASH)
+        function flashBuiltin() {
+            if (lcmFw.active || !lcmFw.builtinImage) return;
+            lcmFw.usePicked = false;
+            lcmFw.progress = 0;
+            lcmFw.message = "SLCM " + lcmFw.verText(lcmFw.pkgVer) + " from this package: ready.";
+            ledWindow.show("fw");
+            lcmFw.check();
         }
 
         // hand the downloaded image to the normal flash flow
@@ -12637,7 +12654,7 @@ Item {
                             font.pixelSize: fontSizeSmall
                             color: updater.phase === 3 ? "#FFB300" : swTheme.neonGreen
                             text: updater.message !== "" ? updater.message
-                                : "Checks GitHub for the latest bench-tested rider release (never dev builds). Needs internet."
+                                : "Checks GitHub for the latest bench-tested rider release (never dev builds) and this package's own SLCM. Needs internet."
                         }
 
                         // package
@@ -12695,7 +12712,7 @@ Item {
                             width: parent.width
                             height: slcmCol.implicitHeight + 0.3 * unit
                             radius: 0.08 * unit
-                            readonly property bool attention: updater.lcmFit === "newer" || updater.lcmFit === "other" || updater.lcmFit === "unknown"
+                            readonly property bool attention: updater.lcmNew || updater.lcmFit === "other" || updater.lcmFit === "unknown"
                             readonly property color tone: attention ? "#FFB300" : (updater.lcmFit === "same" ? swTheme.neonGreen : swTheme.neonPurple)
                             color: attention ? "#2A1F00" : (updater.lcmFit === "same" ? "#0d2a12" : "#140c26")
                             border.color: tone
@@ -12712,7 +12729,7 @@ Item {
                                     color: parent.parent.tone === swTheme.neonPurple ? "#c98bff" : parent.parent.tone
                                     font.family: "Exan"
                                     font.pixelSize: 0.26 * unit
-                                    text: updater.lcmFit === "newer" ? "LCM UPDATE AVAILABLE"
+                                    text: updater.lcmNew ? "LCM UPDATE AVAILABLE"
                                         : updater.lcmFit === "same" ? "LCM UP TO DATE"
                                         : updater.lcmFit === "older" ? "LCM NEWER THAN THE RELEASE"
                                         : updater.lcmFit === "other" ? "DIFFERENT LCM BUILD"
@@ -12727,6 +12744,7 @@ Item {
                                     readonly property string relText: updater.relSlcm ? "SLCM " + lcmFw.verText(updater.relSlcm) : ""
                                     readonly property string lcmText: "SLCM " + lcmFw.verText(lcmFw.lcmVer)
                                     text: updater.lcmFit === "newer" ? "The release has " + relText + ", your light module runs " + lcmText + "."
+                                        : updater.lcmFit === "package" ? "This package has SLCM " + lcmFw.verText(lcmFw.pkgVer) + ", your light module runs " + lcmText + "."
                                         : updater.lcmFit === "same" ? "Your light module runs " + lcmText + ", the release's build. You can still reflash it."
                                         : updater.lcmFit === "older" ? "Your light module runs " + lcmText + ", newer than the release's " + relText + ". Flashing would downgrade it."
                                         : updater.lcmFit === "other" ? "Your light module runs " + lcmText + ", a different build from the release's " + relText + " (e.g. a custom build)."
@@ -12738,7 +12756,7 @@ Item {
                                         : ""
                                 }
                                 SwPill {
-                                    visible: !!updater.rel && updater.rel.hexUrl !== "" && updater.lcmFit !== "nolcm" && updater.dlState !== 2
+                                    visible: !!updater.rel && updater.rel.hexUrl !== "" && updater.lcmFit !== "nolcm" && updater.lcmFit !== "package" && updater.dlState !== 2
                                     anchors.horizontalCenter: parent.horizontalCenter
                                     minWidth: 3.6 * unit
                                     label: updater.dlState === 1 ? "DOWNLOADING..."
@@ -12747,6 +12765,15 @@ Item {
                                     lit: updater.lcmFit === "newer"
                                     enabledLook: updater.dlState !== 1 && !lcmFw.active
                                     onClicked: updater.download()
+                                }
+                                SwPill {
+                                    visible: updater.lcmFit === "package"
+                                    anchors.horizontalCenter: parent.horizontalCenter
+                                    minWidth: 3.6 * unit
+                                    label: "UPDATE LCM"
+                                    lit: true
+                                    enabledLook: !lcmFw.active
+                                    onClicked: updater.flashBuiltin()
                                 }
                                 SwPill {
                                     visible: updater.dlState === 2
@@ -20115,12 +20142,12 @@ Item {
                                 Layout.columnSpan: 2
                                 title: "UPDATES"
                                 glyph: "\u21BB"
-                                lit: updater.pkgFit === "newer" || updater.lcmFit === "newer"
+                                lit: updater.pkgFit === "newer" || updater.lcmNew
                                 summary: updater.phase === 1 ? "CHECKING..."
                                     : updater.phase !== 2 ? "CHECK FOR UPDATES"
-                                    : updater.pkgFit === "newer" && updater.lcmFit === "newer" ? "PACKAGE + LCM UPDATE AVAILABLE"
+                                    : updater.pkgFit === "newer" && updater.lcmNew ? "PACKAGE + LCM UPDATE AVAILABLE"
                                     : updater.pkgFit === "newer" ? "PACKAGE UPDATE AVAILABLE"
-                                    : updater.lcmFit === "newer" ? "LCM UPDATE AVAILABLE"
+                                    : updater.lcmNew ? "LCM UPDATE AVAILABLE"
                                     : "UP TO DATE \u00B7 CHECK AGAIN"
                                 onClicked: ledWindow.show("updates")
                             }

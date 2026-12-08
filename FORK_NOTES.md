@@ -2524,3 +2524,10 @@ rider releases are tags `v1.3.x-rfN`, never marked "latest".
 
 ### X7 rail redrawn; two axle bolts on every rail (v1.3.1-rf16)
 - Same as v1.2.3-rf216. Display only. Onboarding Tour checked: no change.
+
+### SLCM r42 timer fix; UPDATES offers this package's own SLCM (v1.3.1-rf17)
+- Same as v1.2.3-rf217 (SLCM: 32-bit timer ids that are never reused, so the
+  power button can't go dead until a restart; host test timer_test.c) and
+  v1.2.3-rf218 (CHECK FOR UPDATES offers the package's built-in SLCM when
+  it's newer than the light module's and at least as new as the release's).
+  SLCM hardware NOT VERIFIED. Onboarding Tour checked: no change needed.
