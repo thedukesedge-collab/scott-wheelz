@@ -2577,3 +2577,12 @@ UI only (ui.qml.in + simulator); no firmware change.
   test accepts the selected page anywhere up the parent chain.
 - NOT verified on a phone here: a first start needs a clean install.
 - Onboarding Tour checked: no change needed.
+
+### X7 rail redrawn; two axle bolts on every rail (v1.2.3-rf216)
+- X7 redrawn from the user's photo (rf214's shape didn't match): a short
+  steep bend up just ahead of the axle, a long gentle slope down behind it,
+  wings rising slightly to the nose / tail, ends cut back underneath, a
+  bevel line and the round button near the nose.
+- Every rail (STRAIGHT, WTF, ATOM, X7) shows two axle bolts, one either
+  side of the axle (ATOM had four, the others none). Display only.
+- Simulator the same. Onboarding Tour checked: no change needed.

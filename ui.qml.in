@@ -16318,8 +16318,8 @@ Item {
                                     return railLerp(x, [-97, -33, -12, 12, 33, 97], [0, 3.2, -1.2, -1.2, 3.2, 0]);
                                 case 2:  // Atom: flat middle, deck sweeps up into both kicks
                                     return railLerp(x, [-97, -80, -40, 40, 80, 97], [-5, -2, 0, 0, -2, -5]);
-                                case 3:  // rf214 X7: raised flat middle over the hub, long straight ramps down to flat ends
-                                    return railLerp(x, [-97, -46, -20, 20, 46, 97], [4, 4, -8, -8, 4, 4]);
+                                case 3:  // rf214 X7: a steep bend up just ahead of the axle, a long gentle slope down behind it, wings rising to the ends
+                                    return railLerp(x, [-97, -36.5, -12.5, 25.5, 97], [0, 3.5, -4.5, 3.5, 0]);
                                 default:
                                     return 0;
                                 }
@@ -16358,17 +16358,17 @@ Item {
                                 if (sw_rail === 3) {
                                     // rf214 X7: straight segments between the kinks, ends cut
                                     // at an angle back underneath (a pointed nose / tail)
-                                    var x7 = [-97, -46, -20, 20, 46, 97];
+                                    var x7 = [-97, -36.5, -12.5, 25.5, 97];
                                     context.beginPath();
-                                    context.moveTo(x7[0], railY(x7[0]) - 6);
+                                    context.moveTo(x7[0], railY(x7[0]) - 5.5);
                                     for (var k7 = 1; k7 < x7.length; k7++) {
-                                        context.lineTo(x7[k7], railY(x7[k7]) - 6);
+                                        context.lineTo(x7[k7], railY(x7[k7]) - 5.5);
                                     }
-                                    context.lineTo(87, railY(87) + 6);
+                                    context.lineTo(87, railY(87) + 5.5);
                                     for (var m7 = x7.length - 2; m7 >= 1; m7--) {
-                                        context.lineTo(x7[m7], railY(x7[m7]) + 6);
+                                        context.lineTo(x7[m7], railY(x7[m7]) + 5.5);
                                     }
-                                    context.lineTo(-87, railY(-87) + 6);
+                                    context.lineTo(-87, railY(-87) + 5.5);
                                     context.closePath();
                                     return;
                                 }
@@ -16491,18 +16491,16 @@ Item {
                                 }
 
                                 if (sw_rail === 3) {
-                                    // rf214 X7: the bevel line along the rail and the two
-                                    // axle bolts on the raised middle
+                                    // rf214 X7: the bevel line along the rail and the round
+                                    // button near the nose
                                     context.beginPath();
-                                    var xb7 = [-92, -46, -20, 20, 46, 92];
-                                    context.moveTo(xb7[0], railY(xb7[0]) - 1);
-                                    for (var b7 = 1; b7 < xb7.length; b7++) context.lineTo(xb7[b7], railY(xb7[b7]) - 1);
+                                    var xb7 = [-92, -36.5, -12.5, 25.5, 92];
+                                    context.moveTo(xb7[0], railY(xb7[0]) - 1.5);
+                                    for (var b7 = 1; b7 < xb7.length; b7++) context.lineTo(xb7[b7], railY(xb7[b7]) - 1.5);
                                     glow(context, purple, 0.8 * u);
                                     context.beginPath();
-                                    for (var bx7 of [-9, 9]) {
-                                        context.moveTo(bx7 + 1.8, railY(0) + 1);
-                                        context.arc(bx7, railY(0) + 1, 1.8, 0, 2 * Math.PI);
-                                    }
+                                    context.moveTo(-80 + 2.2, railY(-80));
+                                    context.arc(-80, railY(-80), 2.2, 0, 2 * Math.PI);
                                     glow(context, green, 1 * u);
                                 }
 
@@ -16553,15 +16551,16 @@ Item {
                                     }
                                     glow(context, green, 1 * u);
 
-                                    // axle bolts in the rail
-                                    context.beginPath();
-                                    for (var ax of [-11, -6, 6, 11]) {
-                                        context.moveTo(ax + 1.8, railY(0) + 2);
-                                        context.arc(ax, railY(0) + 2, 1.8, 0, 2 * Math.PI);
-                                    }
-                                    glow(context, green, 1 * u);
-
                                 }
+
+                                // rf215: two axle bolts on every rail, either side of the axle
+                                context.beginPath();
+                                for (var ax of [-6.5, 6.5]) {
+                                    var ay = railY(ax) + (atom ? 2 : 0);
+                                    context.moveTo(ax + 1.8, ay);
+                                    context.arc(ax, ay, 1.8, 0, 2 * Math.PI);
+                                }
+                                glow(context, green, 1 * u);
 
                                 // hub motor
                                 for (var h = 0; h < (atom ? 0 : 2); h++) {
