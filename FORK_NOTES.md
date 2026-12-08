@@ -2558,3 +2558,11 @@ UI only (ui.qml.in + simulator); no firmware change.
   it (was a 3-way BLANK / NOTES / 123 cycle).
 - Simulator the same. Onboarding Tour checked: MIXER TAB mentions ♯ and
   LABELS.
+
+### X7 rail shape (v1.2.3-rf214)
+- BOARD STYLE › Rails gets X7: a raised flat middle over the hub with long
+  straight ramps down to flat nose / tail sections, ends cut back
+  underneath, a bevel line along the rail and two axle bolts on the raised
+  middle, in the same neon line style as the other rails. Rail pills
+  narrowed so four fit. Display only.
+- Simulator the same. Onboarding Tour checked: no change needed.
