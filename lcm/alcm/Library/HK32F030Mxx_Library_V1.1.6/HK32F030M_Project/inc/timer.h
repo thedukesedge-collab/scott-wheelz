@@ -26,7 +26,7 @@
 #define TIMER_CALLBACK_NAME(module, e) module##_##e##_timer_callback
 #define TIMER_CALLBACK(module, e) void TIMER_CALLBACK_NAME(module, e)(uint32_t system_tick)
 
-typedef uint8_t timer_id_t;
+typedef uint32_t timer_id_t;
 
 /**
  * @brief Initialize the timer module.

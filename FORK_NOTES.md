@@ -2586,3 +2586,26 @@ UI only (ui.qml.in + simulator); no firmware change.
 - Every rail (STRAIGHT, WTF, ATOM, X7) shows two axle bolts, one either
   side of the axle (ATOM had four, the others none). Display only.
 - Simulator the same. Onboarding Tour checked: no change needed.
+
+### SLCM r42: power button could go dead until a restart (v1.2.3-rf217)
+- Report: an XRV wouldn't power off with the button (normal hold or the 3 s
+  hard off) while the lights kept working normally; a restart (reflash of the
+  same r41) fixed it.
+- Cause (in ALCM's timer table, likely also behind stock ALCM's "sometimes
+  won't power off"): timer ids were 8-bit and handed out again after ~255
+  new timers. Modules keep a timer's id after it fired or was cancelled; the
+  button driver asks "is my debounce timer running?" by that id. Once the
+  old id belonged to another live timer (e.g. an animation), the answer was
+  "yes", debounce never started again and every button press was ignored -
+  hold-to-off and the 3 s hard off included. Stale ids could also cancel
+  another module's timer (idle auto-off, buzzer, button hold).
+- Fix (timer.c / timer.h only): ids are 32-bit and only count up, so an id is
+  never reused while the LCM is on. Button logic, power, bootloader,
+  hand-over and update protocol unchanged. Flash: 14,684 of 14,720 bytes
+  (36 free, r41 had 16); RAM +76 bytes.
+- Host test tools/lcm_vp_test/timer_test.c (in run.sh / CI): a stale id never
+  looks running or cancels a live timer over 200,000 timers; it fails on the
+  r41 code.
+- No package (controller / QML) change. Hardware: NOT VERIFIED. Bench
+  checklist: app update r41 -> r42 -> r41 -> r42; hold-to-off and 3 s hard
+  off with the motor plugged in, also after a long idle session.

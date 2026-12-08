@@ -15,4 +15,7 @@ gcc -Wall -Wno-unused-parameter -I"$work" "$work/test.c" "$work/lcm.c" "$work/ba
 cp "$here/../../src/air_time.c" "$here/../../src/air_time.h" "$here/air_test.c" "$work/"
 gcc -Wall -I"$work" "$work/air_test.c" "$work/air_time.c" -o "$work/air"
 "$work/air"
+alcm="$here/../../lcm/alcm/Library/HK32F030Mxx_Library_V1.1.6/HK32F030M_Project"
+gcc -Wall -include stdint.h -I"$alcm/inc" "$here/timer_test.c" "$alcm/src/timer.c" -o "$work/timer"
+"$work/timer"
 rm -rf "$work"
