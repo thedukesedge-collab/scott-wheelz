@@ -2514,3 +2514,6 @@ rider releases are tags `v1.3.x-rfN`, never marked "latest".
 ### MIXER sharps (piano black keys); LABELS on / off (v1.3.1-rf13)
 - Same as v1.2.3-rf213 (incl. the haptic_feedback.c sharp levels 12-17).
   Onboarding Tour checked: MIXER TAB mentions ♯ and LABELS.
+
+### X7 rail shape (v1.3.1-rf14)
+- Same as v1.2.3-rf214. Display only. Onboarding Tour checked: no change.

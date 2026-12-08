@@ -2852,7 +2852,7 @@ Item {
         id: swSettings
         category: "scottWheelz"  // old name kept so saved settings survive the rename
 
-        property int railStyle: 0  // 0 straight, 1 WTF, 2 Atom
+        property int railStyle: 0  // 0 straight, 1 WTF, 2 Atom, 3 X7 (rf214)
         property int tireStyle: 0  // 0 treaded, 1 slick
         property bool flipView: false  // side view mirrored: nose on the right
         property real sheetFraction: 0      // bottom sheet: 0 = collapsed, 1 = fully up
@@ -17117,6 +17117,8 @@ Item {
                                     return railLerp(x, [-97, -33, -12, 12, 33, 97], [0, 3.2, -1.2, -1.2, 3.2, 0]);
                                 case 2:  // Atom: flat middle, deck sweeps up into both kicks
                                     return railLerp(x, [-97, -80, -40, 40, 80, 97], [-5, -2, 0, 0, -2, -5]);
+                                case 3:  // rf214 X7: raised flat middle over the hub, long straight ramps down to flat ends
+                                    return railLerp(x, [-97, -46, -20, 20, 46, 97], [4, 4, -8, -8, 4, 4]);
                                 default:
                                     return 0;
                                 }
@@ -17149,6 +17151,23 @@ Item {
                                     }
                                     context.lineTo(-84, railY(-84) + 7);
                                     context.lineTo(-96, railY(-96) - 2);
+                                    context.closePath();
+                                    return;
+                                }
+                                if (sw_rail === 3) {
+                                    // rf214 X7: straight segments between the kinks, ends cut
+                                    // at an angle back underneath (a pointed nose / tail)
+                                    var x7 = [-97, -46, -20, 20, 46, 97];
+                                    context.beginPath();
+                                    context.moveTo(x7[0], railY(x7[0]) - 6);
+                                    for (var k7 = 1; k7 < x7.length; k7++) {
+                                        context.lineTo(x7[k7], railY(x7[k7]) - 6);
+                                    }
+                                    context.lineTo(87, railY(87) + 6);
+                                    for (var m7 = x7.length - 2; m7 >= 1; m7--) {
+                                        context.lineTo(x7[m7], railY(x7[m7]) + 6);
+                                    }
+                                    context.lineTo(-87, railY(-87) + 6);
                                     context.closePath();
                                     return;
                                 }
@@ -17268,6 +17287,22 @@ Item {
                                         context.closePath();
                                         glow(context, green, 1.5 * u);
                                     }
+                                }
+
+                                if (sw_rail === 3) {
+                                    // rf214 X7: the bevel line along the rail and the two
+                                    // axle bolts on the raised middle
+                                    context.beginPath();
+                                    var xb7 = [-92, -46, -20, 20, 46, 92];
+                                    context.moveTo(xb7[0], railY(xb7[0]) - 1);
+                                    for (var b7 = 1; b7 < xb7.length; b7++) context.lineTo(xb7[b7], railY(xb7[b7]) - 1);
+                                    glow(context, purple, 0.8 * u);
+                                    context.beginPath();
+                                    for (var bx7 of [-9, 9]) {
+                                        context.moveTo(bx7 + 1.8, railY(0) + 1);
+                                        context.arc(bx7, railY(0) + 1, 1.8, 0, 2 * Math.PI);
+                                    }
+                                    glow(context, green, 1 * u);
                                 }
 
                                 // tire
@@ -19658,10 +19693,10 @@ Item {
                             spacing: 0.12 * unit
 
                             Repeater {
-                                model: ["STRAIGHT", "WTF", "ATOM"]
+                                model: ["STRAIGHT", "WTF", "ATOM", "X7"]
 
                                 Rectangle {
-                                    width: 2.5 * unit
+                                    width: (index === 0 ? 2.3 : 1.85) * unit  // rf214: four fit a phone
                                     height: 0.75 * unit
                                     radius: height / 2
                                     property bool selected: swSettings.railStyle === index
@@ -19674,7 +19709,7 @@ Item {
                                         text: modelData
                                         color: parent.selected ? swTheme.background : swTheme.neonPurple
                                         font.family: "Exan"
-                                        font.pixelSize: 0.28 * unit
+                                        font.pixelSize: 0.26 * unit
                                     }
 
                                     MouseArea {
