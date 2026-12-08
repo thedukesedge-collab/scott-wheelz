@@ -2609,3 +2609,19 @@ UI only (ui.qml.in + simulator); no firmware change.
 - No package (controller / QML) change. Hardware: NOT VERIFIED. Bench
   checklist: app update r41 -> r42 -> r41 -> r42; hold-to-off and 3 s hard
   off with the motor plugged in, also after a long idle session.
+
+### UPDATES offers this package's own SLCM (v1.2.3-rf218)
+- CHECK FOR UPDATES only looked at the latest rider release on GitHub, so a
+  package carrying a newer SLCM (e.g. a dev package with SLCM r42 while the
+  rider release has r41) never suggested it there; only LEDS › LCM firmware
+  tools did.
+- Now, when the package's built-in SLCM is newer than the light module's and
+  at least as new as the release's, the SLCM card says LCM UPDATE AVAILABLE
+  ("This package has SLCM r.., your light module runs r..") with UPDATE LCM,
+  which opens the normal LCM firmware flow with the built-in image (CHECK
+  LCM, confirm, FLASH). No download. The UPDATES tile lights up the same
+  way. Rider releases are unaffected: their package carries the release's
+  SLCM. Same version checks as before (revision numbers; unknown or
+  pre-rf65 builds are never offered).
+- Simulator the same (pretend LCM r21 + release SAME shows it). Onboarding
+  Tour checked: no change needed (UPDATES page wording still fits).

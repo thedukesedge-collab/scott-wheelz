@@ -528,7 +528,7 @@
           <div id="updCheckBtn" class="bigBeep">&#8635;&nbsp; CHECK FOR UPDATES</div>
           <p id="updMsg" style="text-align:center;font-size:12px;color:var(--green);margin:6px 8px"></p>
           <div class="fwFit" id="updPkg" style="margin:6px;display:none"><div id="updPkgTitle" class="nf" style="font-size:13px;margin-bottom:4px"></div><div id="updPkgText" style="color:#ead6ff"></div><div class="pills" style="margin-top:6px"><div class="pill on" id="updPkgDl">DOWNLOAD PACKAGE</div></div></div>
-          <div class="fwFit" id="updLcm" style="margin:6px;display:none"><div id="updLcmTitle" class="nf" style="font-size:13px;margin-bottom:4px"></div><div id="updLcmText" style="color:#ead6ff"></div><div class="pills" style="margin-top:6px"><div class="pill" id="updDl">DOWNLOAD UPDATE</div><div class="pill on" id="updFlash" style="display:none">FLASH UPDATE</div></div><div id="updDlMsg" style="margin-top:4px"></div></div>
+          <div class="fwFit" id="updLcm" style="margin:6px;display:none"><div id="updLcmTitle" class="nf" style="font-size:13px;margin-bottom:4px"></div><div id="updLcmText" style="color:#ead6ff"></div><div class="pills" style="margin-top:6px"><div class="pill" id="updDl">DOWNLOAD UPDATE</div><div class="pill on" id="updPkgLcm" style="display:none">UPDATE LCM</div><div class="pill on" id="updFlash" style="display:none">FLASH UPDATE</div></div><div id="updDlMsg" style="margin-top:4px"></div></div>
           <p id="updNotes" style="font-size:11px;color:var(--text);margin:6px 8px;white-space:pre-wrap;display:none"></p>
           <div class="pills"><div class="pill" id="updPage">OPEN RELEASE PAGE</div></div>
       </div>
@@ -2554,8 +2554,12 @@ function updPkgFit() {
   for (let i = 0; i < 4; i++) if (a[i] !== b[i]) return a[i] > b[i] ? 'newer' : 'older';
   return 'same';
 }
+// rf218: this package's own SLCM (built in) is offered when it's newer than
+// the light module's and at least as new as the release's
+const UPD_PKG_SLCM = 'r23-4db43fd';
 function updLcmFit() {
   const r = UPD.rel; if (!r) return '';
+  { const l = updLcmVer(); if (l && verRev(UPD_PKG_SLCM) > verRev(l) && (!r.slcm || verRev(UPD_PKG_SLCM) >= verRev(r.slcm))) return 'package'; }
   if (!r.hexUrl) return 'missing';
   if (!r.slcm) return 'unknown';
   const l = updLcmVer(); if (!l) return 'nolcm';
@@ -2566,13 +2570,13 @@ function updPaint() {
   const l = updLcmVer();
   { const pf = updPkgFit(), lf = updLcmFit();
     $('ltUpd').textContent = UPD.phase === 1 ? 'CHECKING...' : UPD.phase !== 2 ? 'CHECK FOR UPDATES'
-      : pf === 'newer' && lf === 'newer' ? 'PACKAGE + LCM UPDATE AVAILABLE' : pf === 'newer' ? 'PACKAGE UPDATE AVAILABLE' : lf === 'newer' ? 'LCM UPDATE AVAILABLE' : 'UP TO DATE · CHECK AGAIN'; }
+      : pf === 'newer' && (lf === 'newer' || lf === 'package') ? 'PACKAGE + LCM UPDATE AVAILABLE' : pf === 'newer' ? 'PACKAGE UPDATE AVAILABLE' : (lf === 'newer' || lf === 'package') ? 'LCM UPDATE AVAILABLE' : 'UP TO DATE · CHECK AGAIN'; }
   $('updInstalled').textContent = 'This package: Refloat Glow ' + PKG_VER + '\nLight module: ' + (l ? 'SLCM ' + verTxt(l) : 'no SLCM with the bootloader');
   $('updInstalled').style.whiteSpace = 'pre-wrap';
   document.querySelectorAll('#updSim .pill').forEach(x => x.classList.toggle('on', x.dataset.k === (P.updSim || 'newer')));
   $('updCheckBtn').innerHTML = UPD.phase === 1 ? 'CHECKING...' : '&#8635;&nbsp; CHECK FOR UPDATES';
   $('updCheckBtn').style.opacity = UPD.phase === 1 || UPD.dl === 1 ? 0.5 : 1;
-  $('updMsg').textContent = UPD.msg || 'Checks GitHub for the latest rider release. Only tagged, bench-tested releases are offered, never development builds. Needs the phone’s internet connection.';
+  $('updMsg').textContent = UPD.msg || 'Checks GitHub for the latest rider release. Only tagged, bench-tested releases are offered, never development builds; this package’s own SLCM is offered too when it’s newer. Needs the phone’s internet connection.';
   $('updMsg').style.color = UPD.phase === 3 ? '#FFB300' : 'var(--green)';
   const r = UPD.rel, pf = updPkgFit(), lf = updLcmFit();
   $('updPkg').style.display = $('updLcm').style.display = r ? '' : 'none';
@@ -2583,12 +2587,13 @@ function updPaint() {
   $('updPkgText').textContent = pf === 'newer' ? r.version + ' is out (you have ' + PKG_VER + '). Download it, then install it in VESC Tool › VESC Packages. Update the package first, then the light module.'
     : pf === 'same' ? 'You have the latest release, ' + PKG_VER + '.' : pf === 'older' ? 'You have ' + PKG_VER + ', newer than the latest release (' + r.version + '): a development build.' : 'Latest release: ' + r.version + '.';
   $('updPkgDl').parentNode.style.display = pf === 'newer' && r.pkgUrl ? '' : 'none';
-  const att = lf === 'newer' || lf === 'other' || lf === 'unknown';
+  const att = lf === 'newer' || lf === 'package' || lf === 'other' || lf === 'unknown';
   $('updLcm').className = 'fwFit' + (att ? '' : lf === 'same' ? ' ok' : ' idle');
-  $('updLcmTitle').textContent = { newer: 'LCM UPDATE AVAILABLE', same: 'LCM UP TO DATE', older: 'LCM NEWER THAN THE RELEASE', other: 'DIFFERENT LCM BUILD' }[lf] || 'LIGHT MODULE (SLCM)';
+  $('updLcmTitle').textContent = { newer: 'LCM UPDATE AVAILABLE', package: 'LCM UPDATE AVAILABLE', same: 'LCM UP TO DATE', older: 'LCM NEWER THAN THE RELEASE', other: 'DIFFERENT LCM BUILD' }[lf] || 'LIGHT MODULE (SLCM)';
   const rt = 'SLCM ' + verTxt(r.slcm), lt = 'SLCM ' + verTxt(l);
   $('updLcmText').textContent = {
     newer: 'The release has ' + rt + ', your light module runs ' + lt + '.',
+    package: 'This package has SLCM ' + verTxt(UPD_PKG_SLCM) + ', your light module runs ' + lt + '.',
     same: 'Your light module runs ' + lt + ', the release’s build. You can still reflash it.',
     older: 'Your light module runs ' + lt + ', newer than the release’s ' + rt + '. Flashing would downgrade it.',
     other: 'Your light module runs ' + lt + ', a different build from the release’s ' + rt + '.',
@@ -2596,7 +2601,8 @@ function updPaint() {
     missing: 'This release has no SLCM.hex.',
     nolcm: (r.slcm ? 'The release has ' + rt + '. ' : '') + 'No SLCM with the bootloader answered. A light module needs SLCM.hex flashed once with an ST-Link before it can update from the app.'
   }[lf] || '';
-  $('updDl').style.display = r.hexUrl && lf !== 'nolcm' && UPD.dl !== 2 ? '' : 'none';
+  $('updDl').style.display = r.hexUrl && lf !== 'nolcm' && lf !== 'package' && UPD.dl !== 2 ? '' : 'none';
+  $('updPkgLcm').style.display = lf === 'package' ? '' : 'none';
   $('updDl').textContent = UPD.dl === 1 ? 'DOWNLOADING...' : lf === 'same' ? 'DOWNLOAD TO REFLASH' : lf === 'older' ? 'DOWNLOAD (DOWNGRADE)' : 'DOWNLOAD UPDATE';
   $('updDl').classList.toggle('on', lf === 'newer');
   $('updFlash').style.display = UPD.dl === 2 ? '' : 'none';
@@ -2675,6 +2681,12 @@ $('npDim').onclick = npClose;
 $('updCheckBtn').onclick = updCheck;
 $('updDl').onclick = updDownload;
 $('updFlash').onclick = () => updPrompt(true);
+$('updPkgLcm').onclick = () => {  // rf218: update from this package's own SLCM
+  if (FW.active) return;
+  FW.usePicked = false; FW.p = 0;
+  ledWin('fw'); fwSrcPaint(); fwPaint('SLCM ' + verTxt(UPD_PKG_SLCM) + ' from this package: ready.');
+  $('fwCheckBtn').onclick();
+};
 $('updLater').onclick = $('updPromptDim').onclick = () => updPrompt(false);
 $('updGo').onclick = () => {
   updPrompt(false); if (!UPD.hex || FW.active) return;
