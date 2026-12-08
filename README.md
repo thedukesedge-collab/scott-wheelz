@@ -7,7 +7,7 @@ the print files; it is separate from the Refloat Glow firmware on `main`.
 All files are STL, oriented flat (baseplate level, screw holes vertical) and
 ready to slice.
 
-## XR / Atom (`xrwing_atom.pint_base/`) - front v96, rear v85
+## XR / Atom (`xrwing_atom.pint_base/`) - front v97, rear v85
 
 | Folder | Wing tilt (inward) | For |
 |---|---|---|
@@ -39,7 +39,7 @@ Built on the same base as XR / Atom v83 (slotted holes, 1.8 mm light bar
 notch, moved and longer front cable guard, 3.75 mm rear splash lip, 18 mm
 rail strips); only the wing differs.
 
-## Pint wing on the Atom base (`pintwing_atom.pint_base/`) - front v6 (straight) / v5 (WTF), rear v1
+## Pint wing on the Atom base (`pintwing_atom.pint_base/`) - front v7 (straight) / v6 (WTF), rear v1
 
 For a Pint center fender on the XR / Atom base. The Pint wing (from the
 aftermarket Pint DTF model) is placed so its clip bar sits exactly where the
@@ -51,7 +51,7 @@ same lean), with its contour continued down to the base.
 | `straight-rail/` | XR / Atom straight-rail wing (4.0°) |
 | `wtf-rail/` | XR / Atom WTF wing (0.5°) |
 
-Same base as XR / Atom front v96 / rear v85 (slotted holes, footpad fixes,
+Same base as XR / Atom front v97 / rear v85 (slotted holes, footpad fixes,
 1 mm lower plate, cable guard 1.75 mm from the screw line, 3.75 mm rear lip).
 Front v2 wing moved 1 mm toward the light bar notch along with the XR wing; front v3 removes the wing-to-plate fillet ledge; straight front v4 trims the wing-end overhang flush (WTF had none).
 
@@ -64,3 +64,8 @@ Front v2 wing moved 1 mm toward the light bar notch along with the XR wing; fron
 
 ### Front v96 (XR) / Pint wing front v6 (straight) + v5 (WTF)
 - Cable guard bottom corners rounded to a larger radius (~12 mm), similar to the stock Pint guard. Nothing else changed from v95.
+
+### Front v97 (XR) / Pint wing front v7 (straight) + v6 (WTF)
+- Cable guard corners back at the exact v85 position (the extra 2 mm corner pull-back from v95 is reverted); middle still at v85.
+- Cable guard 1.3 mm shorter than v95/v96: bottom 1.5 mm below v85 (33.3 mm below the rail top).
+- Keeps the 2 mm longer guard ends, larger rounded guard corners, 59 mm notch and all wing/plate work.
