@@ -95,6 +95,12 @@ uint16_t melody_level_hz(uint8_t level) {
     if (level == 0) {
         return 0;
     }
+    // Refloat Glow rf213: the sharps (black keys) F#4 G#4 A#4 C#5 D#5 F#5
+    // as levels 12-17 (11 is the controller beep), same safe range
+    if (level >= 12 && level <= 17) {
+        static const uint16_t sharp_hz[6] = {370, 415, 466, 554, 622, 740};
+        return sharp_hz[level - 12];
+    }
     if (level > 10) {
         level = 10;
     }

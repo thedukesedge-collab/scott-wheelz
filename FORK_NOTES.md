@@ -2542,3 +2542,19 @@ UI only (ui.qml.in + simulator); no firmware change.
   board-stopped rule, read-back and the emergency POSI lock still apply.
 - No firmware change. Simulator the same. Onboarding Tour checked: BATTERY
   GAUGE slide says "then APPLY" and the P count comes from VESC Tool.
+
+### MIXER sharps (piano black keys); LABELS on / off (v1.2.3-rf213)
+- MIXER ♯ pill: the six sharps in range (F#4 G#4 A#4 C#5 D#5 F#5) as piano
+  black keys on the gaps between the tiles (F# G# A# on the top row, C# D#
+  F# on the bottom one, none at E-F / B-C like a piano). The white tiles
+  keep their size and layout. Off by default.
+- Controller (haptic_feedback.c melody_level_hz): levels 12-17 = the sharps
+  (370 415 466 554 622 740 Hz, inside the existing safe 300-1000 Hz range);
+  11 is still the beep. Older packages cap levels above 10 at G5, so a melody
+  with sharps sent to them plays those as G5. Melody storage unchanged
+  (one level byte per note). Only the idle horn / melody tones change;
+  nothing in riding or balance.
+- Tile labels: LABELS on shows each tile's number with its note name under
+  it (was a 3-way BLANK / NOTES / 123 cycle).
+- Simulator the same. Onboarding Tour checked: MIXER TAB mentions ♯ and
+  LABELS.
