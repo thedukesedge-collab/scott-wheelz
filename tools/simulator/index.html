@@ -874,7 +874,7 @@ const TOUR = [
   ["≡", "PULL-UP SHEET", "SWIPE UP", "Drag the sheet up for TUNES, CONTROL, MIXER, DATA, BOARD STYLE and LEDS. Tap anywhere on the main view (except HORN) to put it away."],
   ["♫", "HORN", "HOME + CONTROL", "Hold HORN to beep through the motor, no extra hardware. Sound and volume (10/10 = 4 V) in CONTROL › HORN SETTINGS. It stays well within safe, low motor current."],
   ["⚙", "RIDE SETTINGS", "SETTINGS › RIDE", "Tap the gear, then RIDE. HAPTIC FEEDBACK: the warning tone at your duty or speed. PUSHBACK: when and how much the nose lifts (duty, speed, battery voltage). Both are Refloat's own settings and only save while the board is stopped.", "ride"],
-  ["♪", "THE MIXER", "MIXER TAB", "Your board is an instrument. Ten neon tiles, ten notes, played right through the motor. Tap and hold a tile in LIVE to jam."],
+  ["♪", "THE MIXER", "MIXER TAB", "Your board is an instrument. Ten neon tiles, ten notes, played right through the motor. Tap and hold a tile in LIVE to jam. \u266F adds the sharps as piano black keys; LABELS shows each tile's number and note."],
   ["●", "RECORD A MELODY", "MIXER › REC", "Hit REC, then play your tune on the tiles: recording starts with your first note. The timeline fills as you go; CLEAR to start over."],
   ["▶", "PLAY & SAVE", "MIXER › PLAY / SAVE", "PLAY to hear it back, SAVE to keep it, DONE to make it the melody your board plays when it boots."],
   ["♥", "MY MELODIES", "CONTROL › MY MELODIES", "All your saved tunes in one place. Tap one to make it your boot melody, ✎ to edit it on the tiles, ⧉ to copy, ✕ to delete. DEFAULT MELODY brings the original back; MELODY VOLUME sets how loud."],
@@ -1603,13 +1603,16 @@ $('melTest').onclick = () => { if (S.mode !== 'ready') { toast('Melody test work
 // ---------- CUSTOM MELODY pad ----------
 // MIXER: real notes E4..G5 (white keys), REC works like a custom iOS vibration:
 // the first tap starts an 8 s take, a playhead sweeps across, gaps become rests
-const NOTE_HZ = [330, 349, 392, 440, 494, 523, 587, 659, 698, 784], NOTE_NAMES = ['E4', 'F4', 'G4', 'A4', 'B4', 'C5', 'D5', 'E5', 'F5', 'G5'];
-const noteHz = l => NOTE_HZ[Math.max(1, Math.min(10, l)) - 1];
+// levels 1-10 white keys, 11 the controller beep, rf213: 12-17 the sharps (F#4 G#4 A#4 C#5 D#5 F#5)
+const NOTE_HZ = [330, 349, 392, 440, 494, 523, 587, 659, 698, 784, 784, 370, 415, 466, 554, 622, 740], NOTE_NAMES = ['E4', 'F4', 'G4', 'A4', 'B4', 'C5', 'D5', 'E5', 'F5', 'G5', '\u266A', 'F#4', 'G#4', 'A#4', 'C#5', 'D#5', 'F#5'];
+const noteHz = l => NOTE_HZ[Math.max(1, Math.min(17, l)) - 1];
+const noteOf = l => (NOTE_NAMES[l - 1] || '').replace(/[0-9]/, '');
+const SHARP_OF = [0, 12, 13, 14, 0, 15, 16, 0, 17, 0];  // rf213: black key on a white tile's right edge
 // rf199: REC_MS = the rider's LENGTH (3-8 s, P.melLen, default 4 s; the board allows 8 s)
 let REC_MS = 4000;
 const PAD_NOTE_MS = 2000, MAX_ENTRIES = 64, SAVED_MAX = 12;
 const padTotal = () => P.rec.reduce((a, n) => a + n[1], 0);
-const tileCol = l => l === 11 ? '#ff8a1f' : (l => { const f = (l - 1) / 9; return 'rgb(' + Math.round(177 * (1 - f) + 57 * f) + ',' + Math.round(76 * (1 - f) + 255 * f) + ',' + Math.round(255 * (1 - f) + 122 * f) + ')'; })(l);
+const tileCol = l => l === 11 ? '#ff8a1f' : (l => { const f = ((l > 11 ? [2.5, 3.5, 4.5, 6.5, 7.5, 9.5][l - 12] : l) - 1) / 9; return 'rgb(' + Math.round(177 * (1 - f) + 57 * f) + ',' + Math.round(76 * (1 - f) + 255 * f) + ',' + Math.round(255 * (1 - f) + 122 * f) + ')'; })(l);
 let hold = null, liveOsc = null, mxRec = false, armed = false, take = null, playT0 = 0;
 function liveStart(level) {
   if (toneRest) return;
@@ -1648,7 +1651,7 @@ function renderPad() {
   padBlocks().forEach(([l, s, e]) => {
     const b = document.createElement('div'), w = Math.max(3, W * (e - s) / REC_MS - 1);
     b.style.cssText = 'position:absolute;top:2px;bottom:2px;border-radius:3px;font:700 10px Orbitron,monospace;color:#05060d;display:flex;align-items:center;justify-content:center;background:' + tileCol(l) + ';left:' + (W * s / REC_MS) + 'px;width:' + w + 'px';
-    b.textContent = w > 14 ? (l === 11 ? '\u266A' : NOTE_NAMES[l - 1][0]) : ''; line.appendChild(b);
+    b.textContent = w > 14 ? noteOf(l) : ''; line.appendChild(b);
   });
   const ph = take ? Date.now() - take.t0 : playT0 ? Date.now() - playT0 : -1;
   if (ph >= 0) { const h = document.createElement('div'); h.style.cssText = 'position:absolute;top:0;bottom:0;width:2px;background:' + (take ? '#ff4d6d' : 'var(--green)') + ';left:' + (W * Math.min(1, ph / REC_MS) - 1) + 'px'; line.appendChild(h); }
@@ -1656,12 +1659,15 @@ function renderPad() {
   document.querySelectorAll('#padTiles .tile').forEach(t => {
     const l = +t.dataset.l, on = hold && hold.l === l;
     t.style.background = on ? tileCol(l) : '#140a26'; t.style.color = on ? '#05060d' : tileCol(l);
-    // rf149: tile labels: 0 blank, 1 note names, 2 numbers
-    const nm = NOTE_NAMES[l - 1], lb = P.mixerLabels | 0, want = lb === 1 ? nm[0] + '<small>' + nm[1] + '</small>' : lb === 2 ? String(l) : '';
-    if (t.innerHTML !== want) t.innerHTML = want;
-    t.style.font = '700 24px Orbitron, monospace'; t.style.display = 'flex'; t.style.alignItems = 'center'; t.style.justifyContent = 'center';
+    // rf149 / rf213: tile labels: blank, or the number with the note name under it
+    const lab = t.querySelector('.lab'), sh = !!P.mixerSharps;
+    lab.style.display = P.mixerLabels ? '' : 'none'; lab.style.marginTop = sh ? '40%' : '0';
+    lab.firstChild.style.fontSize = sh ? '18px' : '22px'; lab.firstChild.style.color = on ? '#05060d' : tileCol(l); lab.lastChild.style.color = on ? '#05060d' : '#ead6ff';
+    const k = t.querySelector('.bkey');
+    if (k) { const kl = +k.dataset.l, kon = hold && hold.l === kl; k.style.display = sh ? 'flex' : 'none'; k.style.background = kon ? tileCol(kl) : '#0d0618'; k.lastChild.style.display = P.mixerLabels ? '' : 'none'; k.lastChild.style.color = kon ? '#05060d' : '#ead6ff'; }
   });
-  $('mxNotes').classList.toggle('on', (P.mixerLabels | 0) !== 0); $('mxNotes').textContent = ['BLANK', 'NOTES', '123'][P.mixerLabels | 0];
+  $('mxNotes').classList.toggle('on', !!P.mixerLabels); $('mxNotes').textContent = 'LABELS';
+  $('mxSharp').classList.toggle('on', !!P.mixerSharps);
   const idle = S.mode === 'ready' ? '' : ' (The board plays notes only when idle.)';
   $('padHint').textContent = (take ? 'Recording... tap the tiles. It stops by itself at ' + REC_MS / 1000 + ' s.' : armed ? 'Your first tap starts a ' + REC_MS / 1000 + ' s recording (LENGTH: 3-8 s). Gaps between taps are kept; each note stops at 2 s.' : 'PLAY to hear it, SAVE to keep it, DONE to use it at boot. CLEAR to record again.') + idle;
   $('mxHint').textContent = !mxRec ? (S.mode === 'ready' ? 'TAP TO PLAY' : 'BOARD PLAYS WHEN IDLE') : take ? '● REC  ' + (Math.min(REC_MS, Date.now() - take.t0) / 1000).toFixed(1) + ' / ' + (REC_MS / 1000).toFixed(1) + ' s' : armed ? 'TAP A TILE TO START' : (padTotal() / 1000).toFixed(1) + ' s MELODY';
@@ -1677,14 +1683,29 @@ function takeFinish() {
   if (ev.length) { P.rec = buildTake(ev); save(); } else armed = true;
   renderPad();
 }
-for (let l = 1; l <= 10; l++) {
-  const t = document.createElement('div'); t.className = 'tile'; t.dataset.l = l; t.innerHTML = '';  // rf85: blank tiles
-  t.style.cssText = 'border:3px solid ' + tileCol(l) + ';border-radius:12px;display:flex;align-items:center;justify-content:center;font:700 22px Orbitron,monospace;touch-action:none;user-select:none;cursor:pointer';
-  t.addEventListener('pointerdown', e => {
-    e.preventDefault(); padRelease();
+function padPress(l, el, e) {
+    e.preventDefault(); e.stopPropagation(); padRelease();
     if (mxRec && armed && !take) { take = { t0: Date.now(), ev: [] }; playT0 = 0; requestAnimationFrame(takeTick); }
-    t.setPointerCapture(e.pointerId); hold = { l, t: Date.now() }; if (S.mode === 'ready') liveStart(l);
+    el.setPointerCapture(e.pointerId); hold = { l, t: Date.now() }; if (S.mode === 'ready') liveStart(l);
     const tick = () => { if (!hold) return; if (Date.now() - hold.t >= PAD_NOTE_MS) { padRelease(); return; } if (!take) renderPad(); hold.raf = requestAnimationFrame(tick); }; tick();
+}
+for (let l = 1; l <= 10; l++) {
+  const t = document.createElement('div'); t.className = 'tile'; t.dataset.l = l;  // rf85: blank tiles
+  t.innerHTML = '<div class="lab" style="display:none;text-align:center;line-height:1.1;pointer-events:none"><div>' + l + '</div><div style="font-size:11px">' + NOTE_NAMES[l - 1] + '</div></div>';
+  t.style.cssText = 'position:relative;z-index:' + (10 - (l - 1) % 5) + ';border:3px solid ' + tileCol(l) + ';border-radius:12px;display:flex;align-items:center;justify-content:center;font:700 22px Orbitron,monospace;touch-action:none;user-select:none;cursor:pointer';
+  // rf213: SHARPS: a piano black key on the gap to the next tile
+  if (SHARP_OF[l - 1]) {
+    const kl = SHARP_OF[l - 1], k = document.createElement('div'); k.className = 'bkey'; k.dataset.l = kl;
+    k.style.cssText = 'position:absolute;top:-3px;left:calc(100% + 4px);transform:translateX(-50%);width:62%;height:56%;display:none;align-items:flex-end;justify-content:center;padding-bottom:4px;box-sizing:border-box;border:2px solid ' + tileCol(kl) + ';border-radius:8px;background:#0d0618;touch-action:none;cursor:pointer';
+    k.innerHTML = '<span></span><span style="font:700 10px Orbitron,monospace">' + noteOf(kl) + '</span>';
+    k.addEventListener('pointerdown', e => padPress(kl, k, e));
+    k.addEventListener('pointerup', e => { e.stopPropagation(); padRelease(); }); k.addEventListener('pointercancel', padRelease);
+    t.appendChild(k);
+  }
+  t.addEventListener('pointerdown', e => {
+    if (false) {
+    }
+    padPress(l, t, e);
   });
   t.addEventListener('pointerup', padRelease); t.addEventListener('pointercancel', padRelease);
   $('padTiles').appendChild(t);
@@ -1695,8 +1716,10 @@ function padRelease() {
   hold = null; renderPad();
 }
 // rf133: controller beep; in REC it goes into the take (level 11)
-$('mxBeep').after($('mxNotes'));  // same order as the package: LIVE, REC, BEEP, NOTES
-$('mxNotes').onclick = () => { P.mixerLabels = ((P.mixerLabels | 0) + 1) % 3; save(); renderPad(); };
+$('mxBeep').after($('mxNotes'));  // same order as the package: LIVE, REC, BEEP, LABELS, SHARP
+{ const sp = document.createElement('div'); sp.className = 'pill'; sp.id = 'mxSharp'; sp.textContent = '\u266F'; $('mxNotes').after(sp); }
+$('mxNotes').onclick = () => { P.mixerLabels = P.mixerLabels ? 0 : 1; save(); renderPad(); };
+$('mxSharp').onclick = () => { P.mixerSharps = !P.mixerSharps; save(); renderPad(); };
 $('mxBeep').onclick = () => {
   padRelease();
   if (mxRec && armed && !take) { take = { t0: Date.now(), ev: [] }; playT0 = 0; requestAnimationFrame(takeTick); }

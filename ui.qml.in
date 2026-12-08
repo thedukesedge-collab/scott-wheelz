@@ -375,7 +375,7 @@ Item {
             lastMelody = swSettings.melodyRec;
             var data = commands.createData(2 + 2 * n.length, commands.c_MELODY_SET);
             for (var i = 0; i < n.length; i++) {
-                data.setUint8(2 + 2 * i, Math.max(0, Math.min(11, n[i][0])));  // rf133: 11 = controller beep
+                data.setUint8(2 + 2 * i, Math.max(0, Math.min(17, n[i][0])));  // rf133: 11 = controller beep; rf213: 12-17 sharps
                 // rf198: one entry holds up to 5 s (rests; the recorder splits longer
                 // ones, notes stop at 2 s); 2 s here cut long rests short before
                 data.setUint8(3 + 2 * i, Math.max(2, Math.min(n[i][0] > 0 ? 100 : 250, Math.round(n[i][1] / 20))));
@@ -2918,7 +2918,8 @@ Item {
         property bool barAdvanced: false  // rf118: STATUS BAR view (Refloat LEDs)
         property bool rgbAdvanced: false  // rf118: RGB LIGHTS view
         property bool ledAutoApply: true  // rf131: LED changes go to the board right away
-        property int mixerLabels: 0  // rf149: MIXER tile labels: 0 blank, 1 note names, 2 numbers
+        property int mixerLabels: 0  // rf149: MIXER tile labels; rf213: 0 blank, else number + note name
+        property bool mixerSharps: false  // rf213: MIXER black keys (sharps) between the tiles
         property int rgbIdleLastFront: 50  // rf127: idle brightness before OFF
         property int rgbIdleLastRear: 50
         property int snzC1: 4
@@ -15213,7 +15214,7 @@ Item {
             ["≡", "PULL-UP SHEET", "SWIPE UP", "Drag the sheet up for TUNES, CONTROL, MIXER, DATA, BOARD STYLE and LEDS. Tap anywhere on the main view (except HORN) to put it away."],
             ["♫", "HORN", "HOME + CONTROL", "Hold HORN to beep through the motor, no extra hardware. Sound and volume (10/10 = 4 V) in CONTROL › HORN SETTINGS. It stays well within safe, low motor current."],
             ["⚙", "RIDE SETTINGS", "SETTINGS › RIDE", "Tap the gear, then RIDE. HAPTIC FEEDBACK: the warning tone at your duty or speed. PUSHBACK: when and how much the nose lifts (duty, speed, battery voltage). Both are Refloat's own settings and only save while the board is stopped.", "ride"],
-            ["♪", "THE MIXER", "MIXER TAB", "Your board is an instrument. Ten neon tiles, ten notes, played right through the motor. Tap and hold a tile in LIVE to jam."],
+            ["♪", "THE MIXER", "MIXER TAB", "Your board is an instrument. Ten neon tiles, ten notes, played right through the motor. Tap and hold a tile in LIVE to jam. \u266F adds the sharps as piano black keys; LABELS shows each tile's number and note."],
             ["●", "RECORD A MELODY", "MIXER › REC", "Hit REC, then play your tune on the tiles: recording starts with your first note. \u266A BEEP adds a controller beep. The timeline fills as you go; CLEAR to start over."],
             ["▶", "PLAY & SAVE", "MIXER › PLAY / SAVE", "PLAY to hear it back, SAVE to keep it, DONE to make it the melody your board plays when it boots."],
             ["♥", "MY MELODIES", "CONTROL › MY MELODIES", "All your saved tunes in one place. Tap one to make it your boot melody, ✎ to edit it on the tiles, ⧉ to copy, ✕ to delete. DEFAULT MELODY brings the original back; MELODY VOLUME sets how loud."],
@@ -18905,7 +18906,11 @@ Item {
                         return t;
                     }
 
-                    readonly property var noteNames: ["E4", "F4", "G4", "A4", "B4", "C5", "D5", "E5", "F5", "G5"]
+                    // levels 1-10 white keys, 11 the controller beep, rf213: 12-17 the sharps
+                    readonly property var noteNames: ["E4", "F4", "G4", "A4", "B4", "C5", "D5", "E5", "F5", "G5", "\u266A", "F#4", "G#4", "A#4", "C#5", "D#5", "F#5"]
+                    // rf213: the black key on the right edge of a white tile (0 = none)
+                    readonly property var sharpOf: [0, 12, 13, 14, 0, 15, 16, 0, 17, 0]
+                    function noteOf(level) { return (noteNames[level - 1] || "").replace(/[0-9]/, ""); }
 
                     readonly property int beepLevel: 11  // rf133: a controller beep step
                     readonly property int beepMs: 200
@@ -18938,8 +18943,9 @@ Item {
 
                     function tileColor(level) {
                         if (level === beepLevel) return "#ff8a1f";  // rf133: beep step
-                        // purple (low) -> green (high)
-                        var f = (level - 1) / 9;
+                        // purple (low) -> green (high); rf213: a sharp sits between its neighbours
+                        var pos = level > 11 ? [2.5, 3.5, 4.5, 6.5, 7.5, 9.5][level - 12] : level;
+                        var f = (pos - 1) / 9;
                         return Qt.rgba(0.69 * (1 - f) + 0.22 * f, 0.30 * (1 - f) + 1.0 * f, 1.0 * (1 - f) + 0.48 * f, 1);
                     }
 
@@ -19132,12 +19138,20 @@ Item {
                                 onClicked: melodyPad.beep()
                             }
 
-                            // rf149: tile labels, tap to cycle: BLANK -> NOTES -> 123
+                            // rf149 / rf213: tile labels: blank, or number + note name
                             SwPill {
-                                label: ["BLANK", "NOTES", "123"][swSettings.mixerLabels]
+                                label: "LABELS"
                                 minWidth: 1.4 * unit  // rf150: the row must fit a phone
                                 lit: swSettings.mixerLabels !== 0
-                                onClicked: swSettings.mixerLabels = (swSettings.mixerLabels + 1) % 3
+                                onClicked: swSettings.mixerLabels = swSettings.mixerLabels !== 0 ? 0 : 1
+                            }
+
+                            // rf213: sharps as piano black keys between the tiles
+                            SwPill {
+                                label: "\u266F"
+                                minWidth: 0.8 * unit
+                                lit: swSettings.mixerSharps
+                                onClicked: swSettings.mixerSharps = !swSettings.mixerSharps
                             }
 
                             // rf150: the hint takes what's left (shortened with "..."), so
@@ -19216,7 +19230,7 @@ Item {
                                         Text {
                                             anchors.centerIn: parent
                                             visible: parent.width > 0.4 * unit
-                                            text: modelData[0] === melodyPad.beepLevel ? "\u266A" : melodyPad.noteNames[modelData[0] - 1].charAt(0)
+                                            text: melodyPad.noteOf(modelData[0])
                                             color: swTheme.background
                                             font.family: "Exan"
                                             font.pixelSize: 0.22 * unit
@@ -19249,24 +19263,36 @@ Item {
                                 model: 10
 
                                 Rectangle {
+                                    id: whiteTile
                                     Layout.fillWidth: true
                                     Layout.fillHeight: true
                                     property int level: index + 1
                                     property bool held: melodyPad.holdLevel === level
+                                    z: 10 - index % 5  // rf213: its black key lies over the next tile
                                     radius: 0.2 * unit
                                     color: held ? melodyPad.tileColor(level) : "#140a26"
                                     border.color: melodyPad.tileColor(level)
                                     border.width: 3
-                                    // rf85: blank tiles; rf149: NOTES = note names, 123 = numbers
-                                    Text {
+                                    // rf85: blank tiles; rf213: or the number with the note name under it
+                                    Column {
                                         visible: swSettings.mixerLabels !== 0
                                         anchors.centerIn: parent
-                                        text: swSettings.mixerLabels === 2 ? String(parent.level)
-                                            : melodyPad.noteNames[parent.level - 1].charAt(0) + "<font size=\"2\">" + melodyPad.noteNames[parent.level - 1].charAt(1) + "</font>"
-                                        textFormat: Text.StyledText
-                                        color: parent.held ? swTheme.background : melodyPad.tileColor(parent.level)
-                                        font.family: "Exan"
-                                        font.pixelSize: 0.5 * unit
+                                        // with sharps on, the labels sit lower (the black keys cover the top)
+                                        anchors.verticalCenterOffset: swSettings.mixerSharps ? parent.height * 0.22 : 0
+                                        Text {
+                                            anchors.horizontalCenter: parent.horizontalCenter
+                                            text: String(parent.parent.level)
+                                            color: parent.parent.held ? swTheme.background : melodyPad.tileColor(parent.parent.level)
+                                            font.family: "Exan"
+                                            font.pixelSize: (swSettings.mixerSharps ? 0.36 : 0.46) * unit
+                                        }
+                                        Text {
+                                            anchors.horizontalCenter: parent.horizontalCenter
+                                            text: melodyPad.noteNames[parent.parent.level - 1]
+                                            color: parent.parent.held ? swTheme.background : "#ead6ff"
+                                            font.family: "Exan"
+                                            font.pixelSize: 0.24 * unit
+                                        }
                                     }
 
                                     MouseArea {
@@ -19274,6 +19300,37 @@ Item {
                                         onPressed: melodyPad.press(parent.level)
                                         onReleased: melodyPad.release()
                                         onCanceled: melodyPad.release()
+                                    }
+
+                                    // rf213: SHARPS: a piano black key on the gap to the next tile
+                                    // (F# G# A# on the top row, C# D# F# on the bottom one)
+                                    Rectangle {
+                                        property int level: melodyPad.sharpOf[index]
+                                        property bool held: melodyPad.holdLevel === level
+                                        visible: swSettings.mixerSharps && level > 0
+                                        width: whiteTile.width * 0.62
+                                        height: whiteTile.height * 0.56
+                                        x: whiteTile.width + mixerGrid.columnSpacing / 2 - width / 2
+                                        radius: 0.12 * unit
+                                        color: held ? melodyPad.tileColor(level) : "#0d0618"
+                                        border.color: level > 0 ? melodyPad.tileColor(level) : "transparent"
+                                        border.width: 2
+                                        Text {
+                                            visible: swSettings.mixerLabels !== 0
+                                            anchors.horizontalCenter: parent.horizontalCenter
+                                            anchors.bottom: parent.bottom
+                                            anchors.bottomMargin: 0.06 * unit
+                                            text: melodyPad.noteOf(parent.level)
+                                            color: parent.held ? swTheme.background : "#ead6ff"
+                                            font.family: "Exan"
+                                            font.pixelSize: 0.2 * unit
+                                        }
+                                        MouseArea {
+                                            anchors.fill: parent
+                                            onPressed: melodyPad.press(parent.level)
+                                            onReleased: melodyPad.release()
+                                            onCanceled: melodyPad.release()
+                                        }
                                     }
                                 }
                             }

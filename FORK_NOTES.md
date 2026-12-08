@@ -2510,3 +2510,7 @@ rider releases are tags `v1.3.x-rfN`, never marked "latest".
 ### Battery gauge APPLY; "Don't show me again" for DMF / POSI (v1.3.1-rf12)
 - Same as v1.2.3-rf212. No firmware change. Onboarding Tour checked:
   BATTERY GAUGE slide updated.
+
+### MIXER sharps (piano black keys); LABELS on / off (v1.3.1-rf13)
+- Same as v1.2.3-rf213 (incl. the haptic_feedback.c sharp levels 12-17).
+  Onboarding Tour checked: MIXER TAB mentions ♯ and LABELS.
