@@ -2517,3 +2517,7 @@ rider releases are tags `v1.3.x-rfN`, never marked "latest".
 
 ### X7 rail shape (v1.3.1-rf14)
 - Same as v1.2.3-rf214. Display only. Onboarding Tour checked: no change.
+
+### Start notice / Onboarding Tour for first-time riders (v1.3.1-rf15)
+- Same as v1.2.3-rf215. NOT verified on a phone. Onboarding Tour checked:
+  no change needed.
