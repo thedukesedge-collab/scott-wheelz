@@ -7,7 +7,7 @@ the print files; it is separate from the Refloat Glow firmware on `main`.
 All files are STL, oriented flat (baseplate level, screw holes vertical) and
 ready to slice.
 
-## XR / Atom (`xrwing_atom.pint_base/`) - front v98, rear v85
+## XR / Atom (`xrwing_atom.pint_base/`) - front v99, rear v85
 
 | Folder | Wing tilt (inward) | For |
 |---|---|---|
@@ -39,7 +39,7 @@ Built on the same base as XR / Atom v83 (slotted holes, 1.8 mm light bar
 notch, moved and longer front cable guard, 3.75 mm rear splash lip, 18 mm
 rail strips); only the wing differs.
 
-## Pint wing on the Atom base (`pintwing_atom.pint_base/`) - front v8 (straight) / v7 (WTF), rear v1
+## Pint wing on the Atom base (`pintwing_atom.pint_base/`) - front v9 (straight) / v8 (WTF), rear v1
 
 For a Pint center fender on the XR / Atom base. The Pint wing (from the
 aftermarket Pint DTF model) is placed so its clip bar sits exactly where the
@@ -51,7 +51,7 @@ same lean), with its contour continued down to the base.
 | `straight-rail/` | XR / Atom straight-rail wing (4.0°) |
 | `wtf-rail/` | XR / Atom WTF wing (0.5°) |
 
-Same base as XR / Atom front v98 / rear v85 (slotted holes, footpad fixes,
+Same base as XR / Atom front v99 / rear v85 (slotted holes, footpad fixes,
 1 mm lower plate, cable guard 1.75 mm from the screw line, 3.75 mm rear lip).
 Front v2 wing moved 1 mm toward the light bar notch along with the XR wing; front v3 removes the wing-to-plate fillet ledge; straight front v4 trims the wing-end overhang flush (WTF had none).
 
@@ -72,3 +72,6 @@ Front v2 wing moved 1 mm toward the light bar notch along with the XR wing; fron
 
 ### Front v98 (XR) / Pint wing front v8 (straight) + v7 (WTF)
 - Cable guard bottom corners squared off with a small 3 mm round, like the stock Pint guard (replaces the large v97 rounding). Nothing else changed from v97.
+
+### Front v99 (XR) / Pint wing front v9 (straight) + v8 (WTF)
+- Cable guard bottom corner round increased from 3 mm to 4.5 mm. Nothing else changed.
