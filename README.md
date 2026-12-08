@@ -79,3 +79,6 @@ Front v2 wing moved 1 mm toward the light bar notch along with the XR wing; fron
 ### Front v100 (XR) / Pint wing front v10 (straight) + v9 (WTF)
 - Whole cable guard moved 0.5 mm toward the tire (tire face 5.25 mm from the screw line in the middle).
 - Guard narrowed 0.75 mm per side (ends at x 28.0 / 194.0). 4.5 mm corner round kept.
+
+### XR WTF front v101
+- WTF front only: wing moved 4.2 mm further toward the light bar notch for tire clearance (5.2 mm total from the original placement). Guard, plate, notch and everything else unchanged from v100; inside of the wing re-faired for the new position.
