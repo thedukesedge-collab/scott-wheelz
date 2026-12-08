@@ -374,3 +374,7 @@ the board's own settings and features the way RF Glow's screen does.
 
 **X7 rail shape (package rf214 / 1.3.1-rf14)**
 - BOARD STYLE › Rails: X7 (raised middle over the hub, ramps to flat ends).
+
+**X7 rail redrawn; two axle bolts on every rail (package rf216 / 1.3.1-rf16)**
+- X7 now matches the real rail (steep bend at the nose side of the axle,
+  gentle slope to the tail). Every rail shows two axle bolts.
