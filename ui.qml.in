@@ -7654,10 +7654,17 @@ Item {
     // already was at load, e.g. right after an install / update). Desktop
     // VESC Tool (no SwipeView handed over): on screen.
     function hostSelected() {
+        // rf215: a first-time rider never got the notice / tour: the SwipeView
+        // test can miss when VESC Tool nests the page differently (e.g. a
+        // Page's content item between it and us). Being on screen is enough:
+        // SwipeView pages that aren't selected sit outside the window.
+        if (mainItem.packageOnScreen()) return true;
         var host = mainItem.parent;
-        if (host && host.swipeViewItem && host.parent)
-            return host.swipeViewItem.currentItem === host.parent && mainItem.packageOnScreen();
-        return mainItem.packageOnScreen();
+        if (host && host.swipeViewItem) {
+            var cur = host.swipeViewItem.currentItem;
+            for (var it = host.parent; it; it = it.parent) if (it === cur) return mainItem.visible;
+        }
+        return false;
     }
     function packageOnScreen() {
         if (!mainItem.visible || mainItem.width <= 0 || mainItem.height <= 0) return false;

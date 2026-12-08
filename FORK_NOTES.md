@@ -2566,3 +2566,14 @@ UI only (ui.qml.in + simulator); no firmware change.
   middle, in the same neon line style as the other rails. Rail pills
   narrowed so four fit. Display only.
 - Simulator the same. Onboarding Tour checked: no change needed.
+
+### Start notice / Onboarding Tour for first-time riders (v1.2.3-rf215)
+- A tester's first start showed neither the "Before you start" notice nor
+  the tour (the notice opens the tour). The notice waits until the Refloat
+  Glow page is on screen (rf150 / rf196); its "selected tab" test compared
+  VESC Tool's SwipeView page with our direct parent only, so a page nested
+  one level deeper never counted. Now: on screen (center inside the window;
+  pages that aren't selected sit outside it) is enough, and the SwipeView
+  test accepts the selected page anywhere up the parent chain.
+- NOT verified on a phone here: a first start needs a clean install.
+- Onboarding Tour checked: no change needed.
