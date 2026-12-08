@@ -366,3 +366,8 @@ the board's own settings and features the way RF Glow's screen does.
   changes?". The app sends the gauge to the board only on APPLY.
 - DMF / POSI warnings get "Don't show me again" (reset in Settings ›
   PREFERENCES).
+
+**MIXER sharps; LABELS (package rf213 / 1.3.1-rf13)**
+- ♯ adds the six sharps as piano black keys between the MIXER tiles (sent
+  as levels 12-17; older packages play them as G5). LABELS shows each
+  tile's number and note.

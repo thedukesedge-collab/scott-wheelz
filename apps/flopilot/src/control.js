@@ -241,7 +241,7 @@ export function initControl(link, ledSync, toast) {
     if (hornHold && !melKey) melKey = mk;
     if (mk !== melKey) {
       melKey = mk;
-      b.app([124, ...rec.slice(0, 64).flatMap(([l, ms]) => [Math.max(0, Math.min(11, l)), Math.max(2, Math.min(100, Math.round(ms / 20)))])]);
+      b.app([124, ...rec.slice(0, 64).flatMap(([l, ms]) => [Math.max(0, Math.min(17, l)), Math.max(2, Math.min(100, Math.round(ms / 20)))])]);
     }
     // battery gauge: ask, then send only what the rider changed (the board's
     // own settings stay until then, as RF Glow's "synced")

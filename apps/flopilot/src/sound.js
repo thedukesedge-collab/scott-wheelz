@@ -162,7 +162,8 @@ export class Sound {
     if (mixLive() !== 'board') return false;  // LIVE ON PHONE: the phone plays it
     if (this.rfGlow()) {
       if (this.running()) return true;
-      this.glowTile = { level: Math.max(1, Math.min(10, level || 1)), t0: Date.now(), at: 0 };
+      // levels 1-10 white keys, RF Glow rf213: 12-17 sharps (older packages play those as G5)
+      this.glowTile = { level: level >= 12 && level <= 17 ? level : Math.max(1, Math.min(10, level || 1)), t0: Date.now(), at: 0 };
       return true;
     }
     if (this.state !== 'ready') { this.explain(); return true; }
@@ -176,7 +177,7 @@ export class Sound {
   }
   rfGlow() { const b = this.link.board; return !!(b && this.link.live && b.pkg && b.pkg.name === RF_GLOW); }
 
-  // the package's live tone (COMMAND_LIVE_TONE): level 1-10, 0 = stop; the
+  // the package's live tone (COMMAND_LIVE_TONE): level 1-10 (12-17 sharps), 0 = stop; the
   // package stops by itself 0.3 s after the last one, caps a note at 2 s and
   // plays only with the board stopped
   glowTick(now) {
