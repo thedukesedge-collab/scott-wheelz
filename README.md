@@ -39,7 +39,7 @@ Built on the same base as XR / Atom v83 (slotted holes, 1.8 mm light bar
 notch, moved and longer front cable guard, 3.75 mm rear splash lip, 18 mm
 rail strips); only the wing differs.
 
-## Pint wing on the Atom base (`pintwing_atom.pint_base/`) - front v10 (straight) / v9 (WTF), rear v1
+## Pint wing on the Atom base (`pintwing_atom.pint_base/`) - front v10 (straight) / v10 (WTF), rear v1
 
 For a Pint center fender on the XR / Atom base. The Pint wing (from the
 aftermarket Pint DTF model) is placed so its clip bar sits exactly where the
@@ -82,3 +82,6 @@ Front v2 wing moved 1 mm toward the light bar notch along with the XR wing; fron
 
 ### XR WTF front v101
 - WTF front only: wing moved 4.2 mm further toward the light bar notch for tire clearance (5.2 mm total from the original placement). Guard, plate, notch and everything else unchanged from v100; inside of the wing re-faired for the new position.
+
+### Pint wing WTF front v10
+- WTF only: wing moved 3 mm further toward the light bar notch for tire clearance. Everything else unchanged from v9.
