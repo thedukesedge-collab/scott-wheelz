@@ -107,3 +107,7 @@ The XR wing is an exact copy of the original wing file. It may only be moved or 
 ### XR rear v86 (straight + WTF)
 - Same rule: original wing untouched (v85's plate drop had slightly squeezed the wing root, up to ~0.2 mm). Plate top still 7.0 mm above the rail, countersinks recut.
 
+### XR front v105 (straight, for approval - v104 kept)
+- Wing-to-plate seam blended: the wing's own root curve now continues down to the lowered plate top as one smooth fillet (no 1 mm vertical step / lip), on the outside and on the inside of both end ears.
+- Changes are confined to the root band (plate top up to 38.4 mm, within ~2.5 mm of the root); everything above is identical to v104, as are the plate top, holes, guard, notch and all outer dimensions.
+
