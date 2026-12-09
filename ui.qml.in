@@ -1439,7 +1439,7 @@ Item {
         // package's own SLCM is newer than the light module's and at least
         // as new as the release's - offered straight from the package)
         readonly property var relSlcm: rel && rel.slcm ? lcmFw.parseVer(rel.slcm) : null
-        readonly property bool pkgLcmNewer: lcmFw.hasBootloader && lcmFw.builtinImage && !!lcmFw.pkgVer
+        readonly property bool pkgLcmNewer: lcmFw.hasBootloader && !!lcmFw.pkgVer
             && lcmFw.pkgVer.rev > 0 && lcmFw.lcmVer.rev > 0 && lcmFw.pkgVer.rev > lcmFw.lcmVer.rev
         readonly property bool lcmNew: lcmFit === "newer" || lcmFit === "package"
         readonly property string lcmFit: {
@@ -1461,6 +1461,7 @@ Item {
                 updater.xhr = null;
                 if (updater.phase === 1) { updater.phase = 3; updater.message = "No answer from GitHub (timed out). Check the phone's internet connection and try again."; }
                 if (updater.dlState === 1) { updater.dlState = 3; updater.dlMessage = "The download timed out. Try again, or use OPEN RELEASE PAGE."; }
+                if (updater.pkgDl === 1) { updater.pkgDl = 3; updater.pkgDlMsg = "The SLCM download timed out. Check the internet connection and try again."; }
             }
         }
         // the light module's name, asked a few times while checking
@@ -1564,15 +1565,54 @@ Item {
             });
         }
 
-        // rf218: update from the SLCM built into this package (same flow
-        // as LEDS > LCM firmware tools: CHECK LCM, confirm, FLASH)
+        // rf218: update to the SLCM this package goes with (same flow as
+        // LEDS > LCM firmware tools: CHECK LCM, confirm, FLASH). Packages
+        // normally carry only its version, so it's downloaded first (rf219).
         function flashBuiltin() {
-            if (lcmFw.active || !lcmFw.builtinImage) return;
+            if (lcmFw.active) return;
+            var go = function() {
+                lcmFw.progress = 0;
+                ledWindow.show("fw");
+                lcmFw.check();
+            };
+            if (!lcmFw.builtinImage) { fetchPkgSlcm(go); return; }
             lcmFw.usePicked = false;
-            lcmFw.progress = 0;
             lcmFw.message = "SLCM " + lcmFw.verText(lcmFw.pkgVer) + " from this package: ready.";
-            ledWindow.show("fw");
-            lcmFw.check();
+            go();
+        }
+
+        // rf219: download the exact SLCM build this package goes with
+        // (the latest rider release's SLCM.hex, lcm-latest's or lcm-dev's,
+        // whichever is that build). It's
+        // used only if its own checks pass and its version is the package's.
+        property int pkgDl: 0  // 0 idle, 1 downloading, 2 done, 3 failed
+        property string pkgDlMsg: ""
+        function fetchPkgSlcm(ready) {
+            if (!lcmFw.pkgVer || pkgDl === 1 || lcmFw.active) return;
+            var want = lcmFw.pkgVer;
+            var name = "SLCM " + lcmFw.verText(want);
+            var urls = ["latest/download", "download/lcm-latest", "download/lcm-dev"].map(function(t) { return "https://github.com/" + repo + "/releases/" + t + "/SLCM.hex"; });
+            pkgDl = 1;
+            pkgDlMsg = "Downloading " + name + "...";
+            var at = function(i) {
+                if (i >= urls.length) {
+                    pkgDl = 3;
+                    pkgDlMsg = "Couldn't download " + name + " (no connection, or GitHub has a newer build now: update the package, or PICK .HEX FILE). Nothing was changed.";
+                    return;
+                }
+                get(urls[i], "", function(status, text) {
+                    var h = status === 200 && text ? lcmFw.parseHex(text, "SLCM.hex") : null;
+                    var v = h && !h.error && h.slcm ? lcmFw.parseVer(h.slcm.replace(/^VPBL-/, "")) : null;
+                    if (!v || v.hash !== want.hash) { at(i + 1); return; }
+                    lcmFw.picked = h;
+                    lcmFw.usePicked = true;
+                    pkgDl = 2;
+                    pkgDlMsg = "Downloaded and checked: " + name + " (" + h.size + " bytes).";
+                    lcmFw.message = pkgDlMsg;
+                    ready();
+                });
+            };
+            at(0);
         }
 
         // hand the downloaded image to the normal flash flow
@@ -12275,6 +12315,7 @@ Item {
                                 ? "File: " + lcmFw.picked.file + " \u00B7 " + (lcmFw.picked.slcm ? "SLCM " + lcmFw.verText(lcmFw.parseVer(lcmFw.picked.slcm)) : "version unknown")
                                     + " (" + lcmFw.picked.size + " bytes)."
                                     + (lcmFw.pkgVer && lcmFw.picked.slcm && lcmFw.parseVer(lcmFw.picked.slcm).hash !== lcmFw.pkgVer.hash ? " Note: this package goes with SLCM " + lcmFw.verText(lcmFw.pkgVer) + "." : "")
+                                : updater.pkgDl === 1 || updater.pkgDl === 3 ? updater.pkgDlMsg
                                 : (lcmFw.builtinImage
                                     ? "Built into this package: SLCM build " + lcmFw.builtin.version + " (" + lcmFw.builtin.size + " bytes)."
                                     : "Get the latest SLCM in UPDATES, or download SLCM.hex (github.com/thedukesedge-collab/scott-wheelz: release lcm-dev with a DEV package, lcm-latest otherwise) and PICK .HEX FILE."
@@ -12868,6 +12909,10 @@ Item {
 
         readonly property bool passed: lcmFw.checkState === 2
         readonly property color tone: passed ? swTheme.neonGreen : "#FFB300"
+        // rf219: nothing to flash yet (no built-in image, no file): the
+        // continue button downloads this package's SLCM first
+        readonly property bool fetch: passed && !lcmFw.image && !!lcmFw.pkgVer
+            && ((lcmFw.fitted === "vpbl" && lcmFw.fit !== "newer") || lcmFw.fitted === "recovery")
 
         background: Rectangle {
             color: lcmCheckPopup.passed ? "#06180b" : "#140d02"
@@ -12922,7 +12967,8 @@ Item {
                             + "TRY UPDATE is safe: with the bootloader it updates; without, nothing happens and after 15 s the app says so (then flash SLCM.hex with an ST-Link)."
                             + (lcmFw.pkgVer ? "\n\nThis package goes with SLCM " + lcmFw.verText(lcmFw.pkgVer) + "." : "")
                         : "Found SLCM light module firmware with the bootloader, so the package can update it over Bluetooth.\n\n"
-                            + lcmFw.fitText)
+                            + lcmFw.fitText
+                            + (lcmCheckPopup.fetch ? "\n\n" + lcmFw.continueLabel + " downloads SLCM " + lcmFw.verText(lcmFw.pkgVer) + " from GitHub first (needs internet)." : ""))
                     : "Most likely the LCM firmware has no bootloader for BLE updates.\n\n"
                         + "Flash SLCM.hex (lcm-latest release) once with an ST-Link; after that, updates work from the app.\n\n"
                         + "What the package saw: " + (!lcmFw.nameKnown && !lcmFw.gotStatus ? "no answer from the board (check the connection)."
@@ -12948,7 +12994,11 @@ Item {
                     lit: lcmFw.fit !== "newer"
                     onClicked: {
                         lcmCheckPopup.close();
-                        if (lcmFw.capable) lcmFw.unlocked = true;
+                        if (!lcmFw.capable) return;
+                        lcmFw.unlocked = true;
+                        // rf219: no firmware in hand: download this package's SLCM, then the flash confirm
+                        if (lcmCheckPopup.fetch)
+                            updater.fetchPkgSlcm(function() { lcmFwConfirm.ack = false; lcmFwConfirm.open(); });
                     }
                 }
             }

@@ -2625,3 +2625,17 @@ UI only (ui.qml.in + simulator); no firmware change.
   pre-rf65 builds are never offered).
 - Simulator the same (pretend LCM r21 + release SAME shows it). Onboarding
   Tour checked: no change needed (UPDATES page wording still fits).
+
+### UPDATE LCM downloads the package's SLCM itself (v1.2.3-rf219)
+- Packages carry only the version of the SLCM they go with, not the image,
+  so UPDATE LCM (LCM CHECK window) opened LCM firmware tools and asked for
+  a file, and rf218's UPDATES offer never showed on a real package.
+- Now UPDATE LCM / FLASH PACKAGE BUILD / CONTINUE TO FLASH (recovery)
+  download that exact SLCM build from GitHub (latest rider release,
+  lcm-latest or lcm-dev, whichever has it), check it (hex checks + version
+  must be the package's) and go straight to the usual flash confirm (board
+  idle, tick, FLASH). The CHECK window says it will download first. A
+  failed or mismatched download changes nothing and says so; PICK .HEX FILE
+  still works. UPDATES › UPDATE LCM downloads the same way, then CHECK LCM.
+- Simulator unchanged (its package has the image built in). Onboarding Tour
+  checked: no change needed.
