@@ -111,3 +111,7 @@ The XR wing is an exact copy of the original wing file. It may only be moved or 
 - Wing-to-plate seam blended: the wing's own root curve now continues down to the lowered plate top as one smooth fillet (no 1 mm vertical step / lip), on the outside and on the inside of both end ears.
 - Changes are confined to the root band (plate top up to 38.4 mm, within ~2.5 mm of the root); everything above is identical to v104, as are the plate top, holes, guard, notch and all outer dimensions.
 
+### XR front v106 (straight, for approval - v105 and v104 kept)
+- v105 plus the underside: the cable guard's back face now runs into the plate bottom as one clean, even blend along its full length (the ragged step/lip where the old slope met the plate bottom is gone; blend tapers into the guard ends). A tiny trapped internal void near the right guard end was filled.
+- Changes confined to the guard-to-plate-bottom band (z 30.4-33.6, within ~6 mm of the guard); guard face below, plate bottom beyond, wing, plate top, holes and all outer dimensions unchanged.
+
