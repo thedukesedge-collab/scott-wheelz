@@ -2639,3 +2639,13 @@ UI only (ui.qml.in + simulator); no firmware change.
   still works. UPDATES › UPDATE LCM downloads the same way, then CHECK LCM.
 - Simulator unchanged (its package has the image built in). Onboarding Tour
   checked: no change needed.
+
+### WHAT'S NEW before an SLCM update (v1.2.3-rf220)
+- User: show a short change log before choosing to update (e.g. "fixed
+  powering off"). The LCM CHECK window (UPDATE AVAILABLE) and the UPDATES
+  SLCM card now list WHAT'S NEW: up to 4 one-line notes for the SLCM
+  revisions between the light module's and the update's, newest first
+  (r42: "Fixed: the power button could stop powering off until a restart").
+  Notes live in lcmFw.notes (ui.qml.in), one line per SLCM revision; add
+  one with every SLCM change. Simulator the same. Onboarding Tour checked:
+  no change needed.
