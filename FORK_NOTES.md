@@ -2534,3 +2534,6 @@ rider releases are tags `v1.3.x-rfN`, never marked "latest".
 
 ### UPDATE LCM downloads the package's SLCM itself (v1.3.1-rf18)
 - Same as v1.2.3-rf219. Onboarding Tour checked: no change needed.
+
+### WHAT'S NEW before an SLCM update (v1.3.1-rf19)
+- Same as v1.2.3-rf220. Onboarding Tour checked: no change needed.

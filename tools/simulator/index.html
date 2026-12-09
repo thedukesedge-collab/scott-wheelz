@@ -528,7 +528,7 @@
           <div id="updCheckBtn" class="bigBeep">&#8635;&nbsp; CHECK FOR UPDATES</div>
           <p id="updMsg" style="text-align:center;font-size:12px;color:var(--green);margin:6px 8px"></p>
           <div class="fwFit" id="updPkg" style="margin:6px;display:none"><div id="updPkgTitle" class="nf" style="font-size:13px;margin-bottom:4px"></div><div id="updPkgText" style="color:#ead6ff"></div><div class="pills" style="margin-top:6px"><div class="pill on" id="updPkgDl">DOWNLOAD PACKAGE</div></div></div>
-          <div class="fwFit" id="updLcm" style="margin:6px;display:none"><div id="updLcmTitle" class="nf" style="font-size:13px;margin-bottom:4px"></div><div id="updLcmText" style="color:#ead6ff"></div><div class="pills" style="margin-top:6px"><div class="pill" id="updDl">DOWNLOAD UPDATE</div><div class="pill on" id="updPkgLcm" style="display:none">UPDATE LCM</div><div class="pill on" id="updFlash" style="display:none">FLASH UPDATE</div></div><div id="updDlMsg" style="margin-top:4px"></div></div>
+          <div class="fwFit" id="updLcm" style="margin:6px;display:none"><div id="updLcmTitle" class="nf" style="font-size:13px;margin-bottom:4px"></div><div id="updLcmText" style="color:#ead6ff;white-space:pre-line"></div><div class="pills" style="margin-top:6px"><div class="pill" id="updDl">DOWNLOAD UPDATE</div><div class="pill on" id="updPkgLcm" style="display:none">UPDATE LCM</div><div class="pill on" id="updFlash" style="display:none">FLASH UPDATE</div></div><div id="updDlMsg" style="margin-top:4px"></div></div>
           <p id="updNotes" style="font-size:11px;color:var(--text);margin:6px 8px;white-space:pre-wrap;display:none"></p>
           <div class="pills"><div class="pill" id="updPage">OPEN RELEASE PAGE</div></div>
       </div>
@@ -2332,6 +2332,18 @@ const FW_FIT = {
 };
 // UPDATES tab: an SLCM.hex downloaded from a release is compared with that
 // release's build (the real one: lcmFw.refVer / relTag in ui.qml.in)
+// rf219: short SLCM change log shown before an update (the real one: lcmFw.notes)
+const SLCM_NOTES = {42: 'Fixed: the power button could stop powering off until a restart.', 41: 'Status bar rework: own colors and speed per animation (CUSTOM removed).', 40: 'App updates find the bootloader on more LCMs.', 39: 'Diagnostic beep when an update hands over.', 38: 'Room for every timer (fixes missed light effects).', 37: 'Full speed on every chip with the bootloader.', 36: 'Power button works like Dado’s firmware.', 34: 'One firmware for every controller setup.', 32: 'Hard power off: hold 3 s and the button always works.', 31: 'Power button works even when the VESC never answers.', 26: 'Works properly with stock Refloat.', 22: 'POWER OFF BOARD from the app.', 21: 'Fixed: power button hold-to-off.'};
+function slcmNews(from, to) {
+  const out = [];
+  if (from > 0 && to > from) for (let r = to; r > from && out.length < 4; r--) if (SLCM_NOTES[r]) out.push('\u2022 r' + r + ': ' + SLCM_NOTES[r]);
+  return out.length ? 'WHAT\u2019S NEW\n' + out.join('\n') : '';
+}
+function fwNews(k) {
+  const l = ({ vpbl: 'r23-4db43fd', vpbl_old: 'r21-3b9e0a2', vpbl_new: 'r25-c1f07d9' })[k];
+  const r = FW.usePicked && FW.picked && FW.picked.fromRelease ? FW.picked.slcm : 'r23-4db43fd';
+  return l ? slcmNews(verRev(l), verRev(r)) : '';
+}
 function fwFitFor(k) {
   const pk = FW.usePicked && FW.picked && FW.picked.fromRelease;
   if (!pk || !FW_FIT[k]) return FW_FIT[k];
@@ -2381,7 +2393,7 @@ $('fwCheckBtn').onclick = () => {
     $('fwChkText').textContent = ok
       ? (FW.kind === 'noname' ? "Your light module works with the package, but it's an older build (before r15) that doesn't say whether it has the bootloader.\n\nTRY UPDATE is safe: with the bootloader it updates; without, nothing happens and after 15 s the app says so (then flash SLCM.hex with an ST-Link).\n\nThis package goes with SLCM " + FW_BUILD + "."
         : FW.kind === 'recovery' ? "The LCM bootloader is waiting (an update didn't finish). Continue to flash and recover it."
-        : 'Found SLCM light module firmware with the bootloader, so the package can update it over Bluetooth.\n\n' + fwFitFor(FW.kind)[1])
+        : 'Found SLCM light module firmware with the bootloader, so the package can update it over Bluetooth.\n\n' + fwFitFor(FW.kind)[1] + (fwNews(FW.kind) ? '\n\n' + fwNews(FW.kind) : ''))
       : "Most likely the LCM firmware has no bootloader for BLE updates.\n\nFlash SLCM.hex (lcm-latest release) once with an ST-Link; after that, updates work from the app.\n\nWhat the package saw: "
         + (FW.kind === 'noname' ? "a light module answers but doesn't name itself: not SLCM r15+ (older SLCM, original ALCM or other firmware)." : FW.kind === 'vp' ? 'SLCM ' + FW_BUILD + ' without the bootloader.' : "no light module answers. Stock Floatwheel LCM firmware never does, or the LCM isn't connected.")
         + '\n\nThis package carries SLCM ' + FW_BUILD + ': the SLCM.hex for the ST-Link must be that build or newer.';
@@ -2592,8 +2604,8 @@ function updPaint() {
   $('updLcmTitle').textContent = { newer: 'LCM UPDATE AVAILABLE', package: 'LCM UPDATE AVAILABLE', same: 'LCM UP TO DATE', older: 'LCM NEWER THAN THE RELEASE', other: 'DIFFERENT LCM BUILD' }[lf] || 'LIGHT MODULE (SLCM)';
   const rt = 'SLCM ' + verTxt(r.slcm), lt = 'SLCM ' + verTxt(l);
   $('updLcmText').textContent = {
-    newer: 'The release has ' + rt + ', your light module runs ' + lt + '.',
-    package: 'This package has SLCM ' + verTxt(UPD_PKG_SLCM) + ', your light module runs ' + lt + '.',
+    newer: 'The release has ' + rt + ', your light module runs ' + lt + '.' + (slcmNews(verRev(l), verRev(r.slcm)) ? '\n\n' + slcmNews(verRev(l), verRev(r.slcm)) : ''),
+    package: 'This package has SLCM ' + verTxt(UPD_PKG_SLCM) + ', your light module runs ' + lt + '.' + (slcmNews(verRev(l), verRev(UPD_PKG_SLCM)) ? '\n\n' + slcmNews(verRev(l), verRev(UPD_PKG_SLCM)) : ''),
     same: 'Your light module runs ' + lt + ', the release’s build. You can still reflash it.',
     older: 'Your light module runs ' + lt + ', newer than the release’s ' + rt + '. Flashing would downgrade it.',
     other: 'Your light module runs ' + lt + ', a different build from the release’s ' + rt + '.',

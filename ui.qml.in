@@ -1141,6 +1141,17 @@ Item {
         // that release's build, not with this package's built-in one
         readonly property string relTag: usePicked && picked && picked.fromRelease ? picked.fromRelease : ""
         readonly property var refVer: relTag !== "" && picked.slcm ? parseVer(picked.slcm) : pkgVer
+        // rf219: short SLCM change log, shown before an update (keep current:
+        // one line per SLCM revision that matters to riders)
+        readonly property var notes: ({42: "Fixed: the power button could stop powering off until a restart.", 41: "Status bar rework: own colors and speed per animation (CUSTOM removed).", 40: "App updates find the bootloader on more LCMs.", 39: "Diagnostic beep when an update hands over.", 38: "Room for every timer (fixes missed light effects).", 37: "Full speed on every chip with the bootloader.", 36: "Power button works like Dado's firmware.", 34: "One firmware for every controller setup.", 32: "Hard power off: hold 3 s and the button always works.", 31: "Power button works even when the VESC never answers.", 26: "Works properly with stock Refloat.", 22: "POWER OFF BOARD from the app.", 21: "Fixed: power button hold-to-off."})
+        function whatsNew(from, to) {
+            var out = [];
+            if (from > 0 && to > from)
+                for (var r = to; r > from && out.length < 4; r--)
+                    if (notes[r]) out.push("\u2022 r" + r + ": " + notes[r]);
+            return out.length ? "WHAT'S NEW\n" + out.join("\n") : "";
+        }
+        readonly property string newText: fit === "older" && refVer ? whatsNew(lcmVer.rev, refVer.rev) : ""
         // "same", "older", "newer", "other" (same revision, different build), "" (can't tell)
         readonly property string fit: !hasBootloader || !refVer ? ""
             : lcmVer.hash === refVer.hash ? "same"
@@ -12783,8 +12794,10 @@ Item {
                                     font.pixelSize: fontSizeSmall
                                     readonly property string relText: updater.relSlcm ? "SLCM " + lcmFw.verText(updater.relSlcm) : ""
                                     readonly property string lcmText: "SLCM " + lcmFw.verText(lcmFw.lcmVer)
-                                    text: updater.lcmFit === "newer" ? "The release has " + relText + ", your light module runs " + lcmText + "."
-                                        : updater.lcmFit === "package" ? "This package has SLCM " + lcmFw.verText(lcmFw.pkgVer) + ", your light module runs " + lcmText + "."
+                                    readonly property string news: updater.lcmFit === "newer" ? lcmFw.whatsNew(lcmFw.lcmVer.rev, updater.relSlcm.rev)
+                                        : updater.lcmFit === "package" ? lcmFw.whatsNew(lcmFw.lcmVer.rev, lcmFw.pkgVer.rev) : ""
+                                    text: updater.lcmFit === "newer" ? "The release has " + relText + ", your light module runs " + lcmText + "." + (news ? "\n\n" + news : "")
+                                        : updater.lcmFit === "package" ? "This package has SLCM " + lcmFw.verText(lcmFw.pkgVer) + ", your light module runs " + lcmText + "." + (news ? "\n\n" + news : "")
                                         : updater.lcmFit === "same" ? "Your light module runs " + lcmText + ", the release's build. You can still reflash it."
                                         : updater.lcmFit === "older" ? "Your light module runs " + lcmText + ", newer than the release's " + relText + ". Flashing would downgrade it."
                                         : updater.lcmFit === "other" ? "Your light module runs " + lcmText + ", a different build from the release's " + relText + " (e.g. a custom build)."
@@ -13623,6 +13636,7 @@ Item {
                             + (lcmFw.pkgVer ? "\n\nThis package goes with SLCM " + lcmFw.verText(lcmFw.pkgVer) + "." : "")
                         : "Found SLCM light module firmware with the bootloader, so the package can update it over Bluetooth.\n\n"
                             + lcmFw.fitText
+                            + (lcmFw.newText ? "\n\n" + lcmFw.newText : "")
                             + (lcmCheckPopup.fetch ? "\n\n" + lcmFw.continueLabel + " downloads SLCM " + lcmFw.verText(lcmFw.pkgVer) + " from GitHub first (needs internet)." : ""))
                     : "Most likely the LCM firmware has no bootloader for BLE updates.\n\n"
                         + "Flash SLCM.hex (lcm-latest release) once with an ST-Link; after that, updates work from the app.\n\n"
