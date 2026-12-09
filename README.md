@@ -7,7 +7,7 @@ the print files; it is separate from the Refloat Glow firmware on `main`.
 All files are STL, oriented flat (baseplate level, screw holes vertical) and
 ready to slice.
 
-## XR / Atom (`xrwing_atom.pint_base/`) - front v104 / rear v86 (straight + WTF)
+## XR / Atom (`xrwing_atom.pint_base/`) - front v104 / rear v87 (straight + WTF)
 
 | Folder | Wing tilt (inward) | For |
 |---|---|---|
@@ -51,7 +51,7 @@ same lean), with its contour continued down to the base.
 | `straight-rail/` | XR / Atom straight-rail wing (4.0°) |
 | `wtf-rail/` | XR / Atom WTF wing (0.5°) |
 
-Same base as XR / Atom front v104 / rear v86 (slotted holes, footpad fixes,
+Same base as XR / Atom front v104 / rear v87 (slotted holes, footpad fixes,
 1 mm lower plate, cable guard 1.75 mm from the screw line, 3.75 mm rear lip).
 Front v2 wing moved 1 mm toward the light bar notch along with the XR wing; front v3 removes the wing-to-plate fillet ledge; straight front v4 trims the wing-end overhang flush (WTF had none).
 
@@ -95,7 +95,7 @@ Front v2 wing moved 1 mm toward the light bar notch along with the XR wing; fron
 - Guard-to-wing transition faired further: one even curve from the guard face into the wing, the same all the way across between the ribs (no waviness side to side), starting 2 mm below the plate bottom. Curvature at the join is about 4-5x gentler than v100.
 - Ribs, guard, plate, notch and wing position unchanged from v102.
 
-### Wing rule (applies from front v104 / rear v86 on)
+### Wing rule (applies from front v104 / rear v87 on)
 The XR wing is an exact copy of the original wing file. It may only be moved or re-angled; base and cable guard changes never reshape it.
 
 ### XR front v104 (straight + WTF)
@@ -114,4 +114,8 @@ The XR wing is an exact copy of the original wing file. It may only be moved or 
 ### XR front v106 (straight, for approval - v105 and v104 kept)
 - v105 plus the underside: the cable guard's back face now runs into the plate bottom as one clean, even blend along its full length (the ragged step/lip where the old slope met the plate bottom is gone; blend tapers into the guard ends). A tiny trapped internal void near the right guard end was filled.
 - Changes confined to the guard-to-plate-bottom band (z 30.4-33.6, within ~6 mm of the guard); guard face below, plate bottom beyond, wing, plate top, holes and all outer dimensions unchanged.
+
+### XR rear v87 (straight + WTF)
+- Rear wing is now the exact same original wing as the front (incl. the inside seat pocket's lower wall the center fender locks into), same angle, only moved rigidly into the rear position; matches the original to <0.01 mm3. Rear end trim, 7.0 mm plate height, holes and everything below the plate unchanged.
+- Under the restored pocket wall the plate's tire-side edge runs straight down to the plate bottom (as on the original XR base).
 
