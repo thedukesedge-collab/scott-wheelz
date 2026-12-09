@@ -7,7 +7,7 @@ the print files; it is separate from the Refloat Glow firmware on `main`.
 All files are STL, oriented flat (baseplate level, screw holes vertical) and
 ready to slice.
 
-## XR / Atom (`xrwing_atom.pint_base/`) - front v102 (straight + WTF), rear v85
+## XR / Atom (`xrwing_atom.pint_base/`) - front v103 (straight + WTF), rear v85
 
 | Folder | Wing tilt (inward) | For |
 |---|---|---|
@@ -51,7 +51,7 @@ same lean), with its contour continued down to the base.
 | `straight-rail/` | XR / Atom straight-rail wing (4.0°) |
 | `wtf-rail/` | XR / Atom WTF wing (0.5°) |
 
-Same base as XR / Atom front v102 / rear v85 (slotted holes, footpad fixes,
+Same base as XR / Atom front v103 / rear v85 (slotted holes, footpad fixes,
 1 mm lower plate, cable guard 1.75 mm from the screw line, 3.75 mm rear lip).
 Front v2 wing moved 1 mm toward the light bar notch along with the XR wing; front v3 removes the wing-to-plate fillet ledge; straight front v4 trims the wing-end overhang flush (WTF had none).
 
@@ -90,4 +90,8 @@ Front v2 wing moved 1 mm toward the light bar notch along with the XR wing; fron
 - Both center ribs rebuilt as clean straight ribs: constant 3.5 mm width from the guard top to the rounded cap, mirror-identical left and right (the old ribs had a wider, offset lower section that printed crooked).
 - Guard-to-wing transition on the inside re-faired as one smooth surface (removes the faceted strip and seam line where the guard meets the wing).
 - Guard, plate, notch, wing position and outside of the wing unchanged from v100 / v101.
+
+### XR front v103 (straight + WTF)
+- Guard-to-wing transition faired further: one even curve from the guard face into the wing, the same all the way across between the ribs (no waviness side to side), starting 2 mm below the plate bottom. Curvature at the join is about 4-5x gentler than v100.
+- Ribs, guard, plate, notch and wing position unchanged from v102.
 
