@@ -378,3 +378,21 @@ the board's own settings and features the way RF Glow's screen does.
 **X7 rail redrawn; two axle bolts on every rail (package rf216 / 1.3.1-rf16)**
 - X7 now matches the real rail (steep bend at the nose side of the axle,
   gentle slope to the tail). Every rail shows two axle bolts.
+
+## 2026-12-09 (Wed)
+
+**CHOIR: one song across two boards (app only, no package change)**
+- MIXER › ♫ CHOIR (new second row, with LIVE ON BOARD): board 1 is the
+  connected board; ADD BOARD links a second board over Bluetooth (its own
+  phone must be disconnected). Each board gets a part (THEME / DRIVE, SWAP
+  PARTS); tap a board's row to make it chirp so you know which is which.
+- First song: MARS, THE BRINGER OF WAR (Holst, The Planets, 1914, public
+  domain), FloPilot's own two-part arrangement (38 s, 5/4 drive on G under
+  the long theme, both boards hammer the rhythm at the end).
+- The phone runs the song and sends each board RF Glow live tones (the same
+  as the MIXER tiles), refreshed every 100 ms. Boards must be stopped (READY)
+  and run RF Glow; a board that starts rolling stops the song. A lost link
+  goes quiet by itself (the package stops a tone 0.3 s after the last one).
+- PREVIEW ON PHONE plays both parts on the phone, no board needed.
+- Bluetooth adds a little timing wobble between boards (tens of ms).
+- Not tested with real boards yet.

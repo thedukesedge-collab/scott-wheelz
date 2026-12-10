@@ -10,6 +10,7 @@ import { LedSync } from './ledsync.js';
 import { Sound } from './sound.js';
 import { initPkg } from './pkgui.js';
 import { initMixer } from './mixer.js';
+import { initChoir } from './choir.js';
 import { initLights } from './lights.js';
 import { initLcmUi } from './lcmui.js';
 import { initControl } from './control.js';
@@ -451,6 +452,7 @@ function addUi() {
   initLock(link, toastMsg);
   initPkg(link, toastMsg);
   initMixer(link, toastMsg);
+  initChoir(link, toastMsg);
   initProfiles(link);
   initLights(link, ledSync, toastMsg);
   initLcmUi(link, toastMsg);
