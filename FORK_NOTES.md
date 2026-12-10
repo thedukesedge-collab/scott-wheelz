@@ -2541,3 +2541,7 @@ rider releases are tags `v1.3.x-rfN`, never marked "latest".
 ### MIXER full screen; tiles keep one size while recording (v1.3.1-rf20)
 - Same as v1.2.3-rf221. Onboarding Tour: MIXER TAB page mentions the
   full-screen button.
+
+### Bigger speedo, closer to FloPilot (v1.3.1-rf21)
+- Same as v1.2.3-rf222 (MAX AIR in the board name row; QML test screenshots
+  at 395 x 710). Onboarding Tour checked: no change needed.
