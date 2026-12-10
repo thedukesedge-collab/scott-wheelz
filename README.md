@@ -119,3 +119,7 @@ The XR wing is an exact copy of the original wing file. It may only be moved or 
 - Rear wing is now the exact same original wing as the front (incl. the inside seat pocket's lower wall the center fender locks into), same angle, only moved rigidly into the rear position; matches the original to <0.01 mm3. Rear end trim, 7.0 mm plate height, holes and everything below the plate unchanged.
 - Under the restored pocket wall the plate's tire-side edge runs straight down to the plate bottom (as on the original XR base).
 
+### XR rear v88 (straight, for approval - v87 kept)
+- Local cleanup of the tire-side face at both wing ends: the notch/lobe and stray steps between the plain wing end and the seat-pocket lower wall are rebuilt as one smooth surface that follows the surrounding contour; the small steps where the wing meets the plate top on the inside of both end ears are blended.
+- Nothing changed between x 36 and 186 (seat pocket, ribs, bar) or anywhere above 23.2 mm; footpad side, plate, holes and outer dimensions unchanged.
+
