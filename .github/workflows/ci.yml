@@ -19,7 +19,7 @@ jobs:
       - uses: cachix/install-nix-action@v25
       - uses: rrbutani/use-nix-shell-action@v1
         with:
-          flakes: nixpkgs#llvmPackages_18.clang-tools, nixpkgs#pre-commit
+          flakes: nixpkgs/nixos-24.11#llvmPackages_18.clang-tools, nixpkgs/nixos-24.11#pre-commit
 
       - name: Run clang-format
         id: clang-format
