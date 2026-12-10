@@ -127,3 +127,7 @@ The XR wing is an exact copy of the original wing file. It may only be moved or 
 - Both wing ends on the tire side shaved back to the plain wing face (no leftover lump/taper); the lower seat-pocket lip stays across the middle and now ends in a short smooth ramp about 28-40 mm in from each end.
 - Shave only (no material added); nothing changed between x 40 and 182 or above 21.6 mm.
 
+### XR rear v90 (straight; replaces v89, v87 kept)
+- Polish pass: outside wing-to-plate seam blended into one smooth fillet (same method as front v105); tire-side face below the seat-pocket corner faired along its length (lip-end ramps, plate-edge steps and the underside outline under the lip smoothed), ribs untouched.
+- Nothing above 19.1 mm changed (wing, pocket corner, ribs, bar); plate top, holes and outer dimensions unchanged.
+
