@@ -359,11 +359,10 @@
         </div>
         <div class="page" id="pgMixer">
           <div style="display:flex;align-items:center;gap:8px"><div class="pill" id="mxPlay">LIVE</div><div class="pill" id="mxRec">&#9679; REC</div><div class="pill" id="mxNotes">BLANK</div><div class="pill on" id="mxBeep" style="background:#ff8a1f;border-color:#ff8a1f;box-shadow:0 0 10px rgba(255,138,31,.55)">&#9834; BEEP</div><span style="flex:1"></span><span class="neonL" id="mxHint" style="font-size:10px">TAP TO PLAY</span></div>
-          <div class="recOnly" id="padLen"></div>
-          <div class="recOnly" id="padLine" style="position:relative;height:24px;background:#140a26;border:1px solid #3d2266;border-radius:4px;overflow:hidden"></div>
+          <div class="recOnly" id="padLine" style="position:relative;height:28px;background:#140a26;border:1px solid #3d2266;border-radius:4px;overflow:hidden"></div>
           <div id="padTiles" style="flex:1;min-height:0;display:grid;grid-template-columns:repeat(5,1fr);grid-template-rows:1fr 1fr;gap:8px"></div>
           <div class="pills recOnly"><div class="pill" id="padClear">CLEAR</div><div class="pill" id="padPlay">PLAY</div><div class="pill" id="padSave">SAVE</div><div class="pill on" id="padDone">DONE</div></div>
-          <div class="recOnly" id="padHint" style="text-align:center;font-size:11px;color:var(--text)"></div>
+          <div class="recOnly" id="padHint" style="text-align:center;font-size:11px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis"></div>
         </div>
         <div class="page" id="pgData">
           <div id="dataSwitch"><div data-v="1" class="on">GRAPH</div><div data-v="0">TEXT</div></div>
@@ -696,7 +695,7 @@ function layout() {
   const handleH = 0.75 * u;
   sheetMin = handleH + 1;
   const tabsH = 0.85 * u, verH = 0.32 * u;
-  sheetMax = Math.max(handleH + tabsH + verH + 2, rootH * (P.tab === 2 ? 0.5 : 0.4));  // 1/2 on MIXER
+  sheetMax = Math.max(handleH + tabsH + verH + 2, P.tab === 2 && mxFull ? rootH : rootH * (P.tab === 2 ? 0.5 : 0.4));  // 1/2 on MIXER, rf221: all of it full screen
   // sheet inner fixed at full size; the sheet clips it
   css($('sheet'), { width: px(rootW), bottom: px(5) });
   css($('sheetInner'), { height: px(sheetMax - 2) });
@@ -814,7 +813,8 @@ function applySheet() {
   if (sheetF > 0.1 && !hintDone) hintSeen();
   $('sheetHint').style.bottom = px(h + 2); sheetHintShow();
 }
-function setSheet(f) { sheetF = f; P.sheet = f; save(); $('sheet').classList.add('anim'); applySheet(); }
+var mxFull = false;  // rf221: MIXER full screen (session only)
+function setSheet(f) { sheetF = f; P.sheet = f; save(); if (f < 0.05 && mxFull) { mxFull = false; layout(); } $('sheet').classList.add('anim'); applySheet(); }
 // rf156: SNOOZE (?) - the explanation in a window (the sim's VESC powers off after 10 min)
 $('snzHelp').onclick = e => { e.stopPropagation();
   const G = t => t, b = P.ledSnoozeMin;  // rf158: no highlighted words
@@ -839,7 +839,7 @@ $('sheetDismiss').addEventListener('click', () => { if (dismissHorn) { dismissHo
   const end = () => { if (!dragging) return; dragging = false; hd.classList.remove('drag'); if (!moved) setSheet(sheetF < 0.5 ? 1 : 0); else setSheet(sheetF < 0.5 ? 0 : 1); };
   hd.addEventListener('pointerup', end); hd.addEventListener('pointercancel', end);
 })();
-function setTab(i) { const was = P.tab; P.tab = i; save(); if (i !== 2 && typeof padRelease === 'function') padRelease(); if ((was === 2) !== (i === 2)) layout(); document.querySelectorAll('.tab').forEach((t, k) => t.classList.toggle('on', k === i)); document.querySelectorAll('.page').forEach((p, k) => p.classList.toggle('on', k === i)); if (i === 2) renderPad(); if (i === 1 && typeof renderMelody === 'function') renderMelody(); }
+function setTab(i) { const was = P.tab; P.tab = i; save(); if (mxFull && i !== 2) { mxFull = false; layout(); } if (i !== 2 && typeof padRelease === 'function') padRelease(); if ((was === 2) !== (i === 2)) layout(); document.querySelectorAll('.tab').forEach((t, k) => t.classList.toggle('on', k === i)); document.querySelectorAll('.page').forEach((p, k) => p.classList.toggle('on', k === i)); if (i === 2) renderPad(); if (i === 1 && typeof renderMelody === 'function') renderMelody(); }
 document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => setTab(+t.dataset.i)));
 
 // ---------- long press helper ----------
@@ -874,7 +874,7 @@ const TOUR = [
   ["≡", "PULL-UP SHEET", "SWIPE UP", "Drag the sheet up for TUNES, CONTROL, MIXER, DATA, BOARD STYLE and LEDS. Tap anywhere on the main view (except HORN) to put it away."],
   ["♫", "HORN", "HOME + CONTROL", "Hold HORN to beep through the motor, no extra hardware. Sound and volume (10/10 = 4 V) in CONTROL › HORN SETTINGS. It stays well within safe, low motor current."],
   ["⚙", "RIDE SETTINGS", "SETTINGS › RIDE", "Tap the gear, then RIDE. HAPTIC FEEDBACK: the warning tone at your duty or speed. PUSHBACK: when and how much the nose lifts (duty, speed, battery voltage). Both are Refloat's own settings and only save while the board is stopped.", "ride"],
-  ["♪", "THE MIXER", "MIXER TAB", "Your board is an instrument. Ten neon tiles, ten notes, played right through the motor. Tap and hold a tile in LIVE to jam. \u266F adds the sharps as piano black keys; LABELS shows each tile's number and note."],
+  ["♪", "THE MIXER", "MIXER TAB", "Your board is an instrument. Ten neon tiles, ten notes, played right through the motor. Tap and hold a tile in LIVE to jam. \u266F adds the sharps as piano black keys; LABELS shows each tile's number and note; the corner button goes full screen."],
   ["●", "RECORD A MELODY", "MIXER › REC", "Hit REC, then play your tune on the tiles: recording starts with your first note. The timeline fills as you go; CLEAR to start over."],
   ["▶", "PLAY & SAVE", "MIXER › PLAY / SAVE", "PLAY to hear it back, SAVE to keep it, DONE to make it the melody your board plays when it boots."],
   ["♥", "MY MELODIES", "CONTROL › MY MELODIES", "All your saved tunes in one place. Tap one to make it your boot melody, ✎ to edit it on the tiles, ⧉ to copy, ✕ to delete. DEFAULT MELODY brings the original back; MELODY VOLUME sets how loud."],
@@ -1644,9 +1644,17 @@ function padBlocks() {
 function renderPad() {
   // rf199: LENGTH 3-8 s for the next take (not while one runs)
   if (!take) REC_MS = Math.max(3, Math.min(8, P.melLen || 4)) * 1000;
-  $('padLen').innerHTML = '';
-  if (!take) cuStep('padLen', 'LENGTH', () => REC_MS / 1000, 3, 8, 1, v => v + ' s', v => { P.melLen = v; save(); renderPad(); });
   const line = $('padLine'); line.innerHTML = ''; const W = line.clientWidth;
+  // rf221: LENGTH sits in the empty timeline while waiting for the first tap,
+  // so the tiles keep one size through the whole recording
+  if (armed && !take) {
+    const len = REC_MS / 1000, r = document.createElement('div');
+    r.style.cssText = 'position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:10px;font:700 10px Orbitron,monospace';
+    const btn = (t, d) => { const b = document.createElement('div'), ok = d < 0 ? len > 3 : len < 8; b.textContent = t; b.style.cssText = 'height:20px;width:34px;border-radius:10px;display:flex;align-items:center;justify-content:center;cursor:pointer;border:2px solid ' + (ok ? 'var(--purple)' : '#3d2266') + ';color:' + (ok ? 'var(--purple)' : '#3d2266'); b.onclick = () => { if (ok) { P.melLen = len + d; save(); renderPad(); } }; return b; };
+    const lab = document.createElement('span'); lab.className = 'neonL'; lab.textContent = 'LENGTH';
+    const val = document.createElement('span'); val.textContent = len + ' S'; val.style.cssText = 'color:var(--green);font-size:13px;min-width:30px;text-align:center';
+    r.append(lab, btn('\u25BC', -1), val, btn('\u25B2', 1)); line.appendChild(r);
+  } else
   for (let k = 1; k < REC_MS / 1000; k++) { const g = document.createElement('div'); g.style.cssText = 'position:absolute;top:0;bottom:0;width:1px;background:#3d2266;left:' + (W * k * 1000 / REC_MS) + 'px'; line.appendChild(g); }
   padBlocks().forEach(([l, s, e]) => {
     const b = document.createElement('div'), w = Math.max(3, W * (e - s) / REC_MS - 1);
@@ -1668,8 +1676,8 @@ function renderPad() {
   });
   $('mxNotes').classList.toggle('on', !!P.mixerLabels); $('mxNotes').textContent = 'LABELS';
   $('mxSharp').classList.toggle('on', !!P.mixerSharps);
-  const idle = S.mode === 'ready' ? '' : ' (The board plays notes only when idle.)';
-  $('padHint').textContent = (take ? 'Recording... tap the tiles. It stops by itself at ' + REC_MS / 1000 + ' s.' : armed ? 'Your first tap starts a ' + REC_MS / 1000 + ' s recording (LENGTH: 3-8 s). Gaps between taps are kept; each note stops at 2 s.' : 'PLAY to hear it, SAVE to keep it, DONE to use it at boot. CLEAR to record again.') + idle;
+  // rf221: one line in every REC state
+  $('padHint').textContent = S.mode !== 'ready' ? 'The board plays notes only when idle.' : take ? 'Recording... stops by itself at ' + REC_MS / 1000 + ' s.' : armed ? 'First tap starts recording. Gaps are kept.' : 'PLAY, SAVE, or DONE to use it at boot.';
   $('mxHint').textContent = !mxRec ? (S.mode === 'ready' ? 'TAP TO PLAY' : 'BOARD PLAYS WHEN IDLE') : take ? '● REC  ' + (Math.min(REC_MS, Date.now() - take.t0) / 1000).toFixed(1) + ' / ' + (REC_MS / 1000).toFixed(1) + ' s' : armed ? 'TAP A TILE TO START' : (padTotal() / 1000).toFixed(1) + ' s MELODY';
   $('mxHint').style.color = take ? '#ff4d6d' : '';
   $('padClear').textContent = take ? '■ STOP' : 'CLEAR'; $('padClear').classList.toggle('on', !!take);
@@ -1718,6 +1726,16 @@ function padRelease() {
 // rf133: controller beep; in REC it goes into the take (level 11)
 $('mxBeep').after($('mxNotes'));  // same order as the package: LIVE, REC, BEEP, LABELS, SHARP
 { const sp = document.createElement('div'); sp.className = 'pill'; sp.id = 'mxSharp'; sp.textContent = '\u266F'; $('mxNotes').after(sp); }
+// rf221: MIXER full screen (corner brackets out / in)
+{ const fb = document.createElement('div'); fb.className = 'pill'; fb.id = 'mxFull'; fb.style.cssText = 'padding:0 10px;display:flex;align-items:center'; $('mxSharp').after(fb); }
+function mxFullPaint() {
+  const k = 4, w = 12, o = mxFull, c = 'currentColor';
+  const pts = [[0, 0, 1, 1], [w, 0, -1, 1], [0, w, 1, -1], [w, w, -1, -1]].map(([x, y, dx, dy]) => { const px = o ? x + dx * k : x, py = o ? y + dy * k : y; return 'M' + (px + (o ? -dx : dx) * k) + ' ' + py + 'L' + px + ' ' + py + 'L' + px + ' ' + (py + (o ? -dy : dy) * k); }).join('');
+  $('mxFull').innerHTML = '<svg width="14" height="14" viewBox="-1 -1 14 14"><path d="' + pts + '" fill="none" stroke="' + c + '" stroke-width="2" stroke-linecap="round"/></svg>';
+  $('mxFull').classList.toggle('on', mxFull);
+}
+$('mxFull').onclick = () => { mxFull = !mxFull; mxFullPaint(); layout(); setSheet(1); };
+mxFullPaint();
 $('mxNotes').onclick = () => { P.mixerLabels = P.mixerLabels ? 0 : 1; save(); renderPad(); };
 $('mxSharp').onclick = () => { P.mixerSharps = !P.mixerSharps; save(); renderPad(); };
 $('mxBeep').onclick = () => {
@@ -2333,7 +2351,7 @@ const FW_FIT = {
 // UPDATES tab: an SLCM.hex downloaded from a release is compared with that
 // release's build (the real one: lcmFw.refVer / relTag in ui.qml.in)
 // rf219: short SLCM change log shown before an update (the real one: lcmFw.notes)
-const SLCM_NOTES = {42: 'Fixed: the power button could stop powering off until a restart.', 41: 'Status bar rework: own colors and speed per animation (CUSTOM removed).', 40: 'App updates find the bootloader on more LCMs.', 39: 'Diagnostic beep when an update hands over.', 38: 'Room for every timer (fixes missed light effects).', 37: 'Full speed on every chip with the bootloader.', 36: 'Power button works like Dado’s firmware.', 34: 'One firmware for every controller setup.', 32: 'Hard power off: hold 3 s and the button always works.', 31: 'Power button works even when the VESC never answers.', 26: 'Works properly with stock Refloat.', 22: 'POWER OFF BOARD from the app.', 21: 'Fixed: power button hold-to-off.'};
+const SLCM_NOTES = {42: 'Fixed: the power button could stop powering off until a restart.', 41: 'Status bar: own colors and speed per animation.', 40: 'App updates find the bootloader on more LCMs.', 39: 'Diagnostic beep when an update hands over.', 38: 'Room for every timer.', 37: 'Full speed on every chip with the bootloader.', 36: 'Power button works like Dado’s firmware.', 34: 'One firmware for every controller setup.', 32: 'Hard power off: hold 3 s.', 31: 'Power button works even when the VESC never answers.', 26: 'Works properly with stock Refloat.', 22: 'POWER OFF BOARD from the app.', 21: 'Fixed: power button hold-to-off.'};
 function slcmNews(from, to) {
   const out = [];
   if (from > 0 && to > from) for (let r = to; r > from && out.length < 4; r--) if (SLCM_NOTES[r]) out.push('\u2022 r' + r + ': ' + SLCM_NOTES[r]);

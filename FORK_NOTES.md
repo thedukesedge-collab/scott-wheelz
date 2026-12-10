@@ -2537,3 +2537,7 @@ rider releases are tags `v1.3.x-rfN`, never marked "latest".
 
 ### WHAT'S NEW before an SLCM update (v1.3.1-rf19)
 - Same as v1.2.3-rf220. Onboarding Tour checked: no change needed.
+
+### MIXER full screen; tiles keep one size while recording (v1.3.1-rf20)
+- Same as v1.2.3-rf221. Onboarding Tour: MIXER TAB page mentions the
+  full-screen button.
