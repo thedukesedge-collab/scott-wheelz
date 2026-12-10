@@ -2649,3 +2649,15 @@ UI only (ui.qml.in + simulator); no firmware change.
   Notes live in lcmFw.notes (ui.qml.in), one line per SLCM revision; add
   one with every SLCM change. Simulator the same. Onboarding Tour checked:
   no change needed.
+
+### MIXER full screen; tiles keep one size while recording (v1.2.3-rf221)
+- New button after the sharp pill (corner brackets): MIXER goes full screen
+  (the sheet covers the whole page); tap again, swipe the sheet down or pick
+  another tab to leave it. Session only.
+- REC: the tiles were smaller while waiting for the first tap (LENGTH row
+  and a two-line hint) and grew once a take started. LENGTH now sits inside
+  the empty timeline while waiting, and the hint is one short line in every
+  REC state, so the tiles keep the larger size all through a recording.
+- Main view scale is clamped (never below 0.2) when the sheet covers it.
+- Simulator the same. Onboarding Tour checked: MIXER TAB page now mentions
+  the full-screen button.

@@ -14504,7 +14504,7 @@ Item {
             ["≡", "PULL-UP SHEET", "SWIPE UP", "Drag the sheet up for TUNES, CONTROL, MIXER, DATA, BOARD STYLE and LEDS. Tap anywhere on the main view (except HORN) to put it away."],
             ["♫", "HORN", "HOME + CONTROL", "Hold HORN to beep through the motor, no extra hardware. Sound and volume (10/10 = 4 V) in CONTROL › HORN SETTINGS. It stays well within safe, low motor current."],
             ["⚙", "RIDE SETTINGS", "SETTINGS › RIDE", "Tap the gear, then RIDE. HAPTIC FEEDBACK: the warning tone at your duty or speed. PUSHBACK: when and how much the nose lifts (duty, speed, battery voltage). Both are Refloat's own settings and only save while the board is stopped.", "ride"],
-            ["♪", "THE MIXER", "MIXER TAB", "Your board is an instrument. Ten neon tiles, ten notes, played right through the motor. Tap and hold a tile in LIVE to jam. \u266F adds the sharps as piano black keys; LABELS shows each tile's number and note."],
+            ["♪", "THE MIXER", "MIXER TAB", "Your board is an instrument. Ten neon tiles, ten notes, played right through the motor. Tap and hold a tile in LIVE to jam. \u266F adds the sharps as piano black keys; LABELS shows each tile's number and note; the corner button goes full screen."],
             ["●", "RECORD A MELODY", "MIXER › REC", "Hit REC, then play your tune on the tiles: recording starts with your first note. \u266A BEEP adds a controller beep. The timeline fills as you go; CLEAR to start over."],
             ["▶", "PLAY & SAVE", "MIXER › PLAY / SAVE", "PLAY to hear it back, SAVE to keep it, DONE to make it the melody your board plays when it boots."],
             ["♥", "MY MELODIES", "CONTROL › MY MELODIES", "All your saved tunes in one place. Tap one to make it your boot melody, ✎ to edit it on the tiles, ⧉ to copy, ✕ to delete. DEFAULT MELODY brings the original back; MELODY VOLUME sets how loud."],
@@ -15105,7 +15105,7 @@ Item {
             // Refloat Glow: the main view keeps its full-size layout and is
             // scaled down (from the top center) to fit above the sheet as it
             // comes up. A transform doesn't affect layout, so no feedback.
-            property real fitScale: swSettings.sheetOverlap ? 1 : Math.min(1, (root.height - bottomSheet.height - 0.1 * unit) / Math.max(1, root.height - bottomSheet.minHeight - 0.1 * unit))
+            property real fitScale: swSettings.sheetOverlap ? 1 : Math.max(0.2, Math.min(1, (root.height - bottomSheet.height - 0.1 * unit) / Math.max(1, root.height - bottomSheet.minHeight - 0.1 * unit)))
             transform: Scale {
                 origin.x: swHudTop.width / 2
                 origin.y: 0
@@ -17324,7 +17324,11 @@ Item {
         // Fixed (unit-based) height of everything on the main view except the
         // speedo, which takes what's left. Never read from layout results.
         property real hudFixedHeight: (0.8 + 1.1 + 0.12 + 1.1 + 0.85 + 0.1 + 1.75 + 0.5 + 1.0) * unit + Math.max(hudLeft.contentHeight, pitch.height)
-        property real maxHeight: Math.max(openMinHeight, root.height * (bottomStackTabs.currentIndex === 2 ? 0.5 : 0.4))  // up to 2/5 of the screen (1/2 on MIXER)
+        property real maxHeight: Math.max(openMinHeight, bottomStackTabs.currentIndex === 2 && mixerFull ? root.height
+            : root.height * (bottomStackTabs.currentIndex === 2 ? 0.5 : 0.4))  // up to 2/5 of the screen (1/2 on MIXER, all of it in full screen)
+        // rf221: MIXER full screen (the button next to the sharp); ends when
+        // the sheet goes down or another tab is picked
+        property bool mixerFull: false
         property real fraction: 0  // 0 = collapsed, 1 = fully up
         property bool dragging: false
 
@@ -17335,7 +17339,14 @@ Item {
 
         // rf105: always opens on the full home screen (sheet down)
         Component.onCompleted: fraction = 0
-        onFractionChanged: if (fraction > 0.1) sheetHint.done = true
+        onFractionChanged: {
+            if (fraction > 0.1) sheetHint.done = true;
+            if (fraction < 0.05) mixerFull = false;
+        }
+        Connections {
+            target: bottomStackTabs
+            function onCurrentIndexChanged() { bottomSheet.mixerFull = false; }
+        }
 
         // Refloat Glow: the sheet is "magnetic": it always settles fully up or
         // fully down, whichever is closer when you let go
@@ -18477,6 +18488,44 @@ Item {
                                 onClicked: swSettings.mixerSharps = !swSettings.mixerSharps
                             }
 
+                            // rf221: full screen (corner brackets out / in)
+                            SwPill {
+                                id: mixerFullBtn
+                                minWidth: 0.8 * unit
+                                lit: bottomSheet.mixerFull
+                                onClicked: {
+                                    bottomSheet.mixerFull = !bottomSheet.mixerFull;
+                                    bottomSheet.open();
+                                }
+                                Canvas {
+                                    anchors.centerIn: parent
+                                    width: 0.34 * unit
+                                    height: width
+                                    property bool full: bottomSheet.mixerFull
+                                    property color c: mixerFullBtn.lit ? swTheme.background : swTheme.neonPurple
+                                    onFullChanged: requestPaint()
+                                    onCChanged: requestPaint()
+                                    onPaint: {
+                                        var g = getContext("2d"), w = width, k = w * 0.38;
+                                        g.reset();
+                                        g.strokeStyle = c;
+                                        g.lineWidth = Math.max(1.5, w * 0.12);
+                                        g.lineCap = "round";
+                                        // each corner: an L, pointing out (enter) or in (exit)
+                                        var corners = [[0, 0, 1, 1], [w, 0, -1, 1], [0, w, 1, -1], [w, w, -1, -1]];
+                                        for (var i = 0; i < 4; i++) {
+                                            var x = corners[i][0], y = corners[i][1], dx = corners[i][2], dy = corners[i][3];
+                                            var px = full ? x + dx * k : x, py = full ? y + dy * k : y;
+                                            g.beginPath();
+                                            g.moveTo(px + (full ? -dx : dx) * k, py);
+                                            g.lineTo(px, py);
+                                            g.lineTo(px, py + (full ? -dy : dy) * k);
+                                            g.stroke();
+                                        }
+                                    }
+                                }
+                            }
+
                             // rf150: the hint takes what's left (shortened with "..."), so
                             // the row never gets wider than the screen
                             SwNeonLabel {
@@ -18496,17 +18545,6 @@ Item {
                             }
                         }
 
-                        // rf199: recording length, 3-8 s (the next take; a saved melody
-                        // keeps its own length)
-                        SwStepper {
-                            visible: melodyPad.recording && !melodyPad.capturing
-                            Layout.fillWidth: true
-                            Layout.preferredHeight: 0.8 * unit
-                            label: "LENGTH"
-                            value: melodyPad.windowMs / 1000
-                            from: 3; to: 8; step: 1; suffix: " s"
-                            onMoved: swSettings.melodyLenS = newValue
-                        }
 
                         // timeline: LENGTH wide (rf199); notes sit where they were played, a
                         // playhead moves across while recording / playing
@@ -18515,13 +18553,59 @@ Item {
                             visible: melodyPad.recording
                             clip: true  // rf199: a longer saved melody than LENGTH runs off the end
                             Layout.fillWidth: true
-                            Layout.preferredHeight: 0.6 * unit
+                            Layout.preferredHeight: 0.7 * unit
                             color: "#140a26"
                             radius: 0.1 * unit
                             border.color: melodyPad.capturing ? "#ff4d6d" : "#3d2266"
 
+                            // rf199: recording length, 3-8 s (the next take). rf221: it sits
+                            // in the empty timeline while waiting for the first tap, so the
+                            // tiles keep one size through the whole recording
+                            Row {
+                                visible: melodyPad.armed && !melodyPad.capturing
+                                anchors.centerIn: parent
+                                spacing: 0.25 * unit
+                                SwNeonLabel {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    font.pixelSize: 0.24 * unit
+                                    text: "LENGTH"
+                                }
+                                Repeater {
+                                    model: [-1, 0, 1]
+                                    Item {
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        width: modelData === 0 ? 1.0 * unit : 0.9 * unit
+                                        height: timelineBox.height - 6
+                                        readonly property int len: melodyPad.windowMs / 1000
+                                        readonly property bool can: modelData < 0 ? len > 3 : len < 8
+                                        Rectangle {
+                                            visible: modelData !== 0
+                                            anchors.fill: parent
+                                            radius: height / 2
+                                            color: "transparent"
+                                            border.color: parent.can ? swTheme.neonPurple : "#3d2266"
+                                            border.width: 2
+                                        }
+                                        Text {
+                                            anchors.centerIn: parent
+                                            text: modelData < 0 ? "\u25BC" : modelData > 0 ? "\u25B2" : parent.len + " S"
+                                            color: modelData === 0 ? swTheme.neonGreen : parent.can ? swTheme.neonPurple : "#3d2266"
+                                            font.family: "Exan"
+                                            font.pixelSize: (modelData === 0 ? 0.3 : 0.22) * unit
+                                        }
+                                        MouseArea {
+                                            enabled: modelData !== 0 && parent.can
+                                            anchors.fill: parent
+                                            anchors.margins: -0.08 * unit
+                                            onClicked: swSettings.melodyLenS = parent.len + modelData
+                                        }
+                                    }
+                                }
+                            }
+
                             Item {
                                 id: timeline
+                                visible: !melodyPad.armed || melodyPad.capturing
                                 anchors.fill: parent
                                 anchors.margins: 3
 
@@ -18726,18 +18810,18 @@ Item {
                             }
                         }
 
+                        // rf221: one line in every REC state, so the tiles never change size
                         SwLText {
                             visible: melodyPad.recording
                             Layout.fillWidth: true
                             horizontalAlignment: Text.AlignHCenter
                             font.pixelSize: fontSizeSmall
-                            wrapMode: Text.WordWrap
-                            text: (melodyPad.capturing
-                                ? "Recording... tap the tiles. It stops by itself at %1 s.".arg(melodyPad.windowMs / 1000)
-                                : melodyPad.armed
-                                ? "Your first tap starts a %1 s recording (LENGTH: 3-8 s). Gaps between taps are kept; each note stops at 2 s.".arg(melodyPad.windowMs / 1000)
-                                : "PLAY to hear it, SAVE to keep it, DONE to use it at boot. CLEAR to record again.")
-                                + (state.pkgState === state.s_Ready ? "" : " (The board plays notes only when idle.)")
+                            maximumLineCount: 1
+                            elide: Text.ElideRight
+                            text: state.pkgState !== state.s_Ready ? "The board plays notes only when idle."
+                                : melodyPad.capturing ? "Recording... stops by itself at %1 s.".arg(melodyPad.windowMs / 1000)
+                                : melodyPad.armed ? "First tap starts recording. Gaps are kept."
+                                : "PLAY, SAVE, or DONE to use it at boot."
                         }
                     }
                 }
