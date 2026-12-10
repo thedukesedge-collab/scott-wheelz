@@ -123,3 +123,7 @@ The XR wing is an exact copy of the original wing file. It may only be moved or 
 - Local cleanup of the tire-side face at both wing ends: the notch/lobe and stray steps between the plain wing end and the seat-pocket lower wall are rebuilt as one smooth surface that follows the surrounding contour; the small steps where the wing meets the plate top on the inside of both end ears are blended.
 - Nothing changed between x 36 and 186 (seat pocket, ribs, bar) or anywhere above 23.2 mm; footpad side, plate, holes and outer dimensions unchanged.
 
+### XR rear v89 (straight + WTF; replaces v88, v87 kept)
+- Both wing ends on the tire side shaved back to the plain wing face (no leftover lump/taper); the lower seat-pocket lip stays across the middle and now ends in a short smooth ramp about 28-40 mm in from each end.
+- Shave only (no material added); nothing changed between x 40 and 182 or above 21.6 mm.
+
