@@ -1135,7 +1135,7 @@ Item {
         readonly property var refVer: relTag !== "" && picked.slcm ? parseVer(picked.slcm) : pkgVer
         // rf219: short SLCM change log, shown before an update (keep current:
         // one line per SLCM revision that matters to riders)
-        readonly property var notes: ({42: "Fixed: the power button could stop powering off until a restart.", 41: "Status bar rework: own colors and speed per animation (CUSTOM removed).", 40: "App updates find the bootloader on more LCMs.", 39: "Diagnostic beep when an update hands over.", 38: "Room for every timer (fixes missed light effects).", 37: "Full speed on every chip with the bootloader.", 36: "Power button works like Dado's firmware.", 34: "One firmware for every controller setup.", 32: "Hard power off: hold 3 s and the button always works.", 31: "Power button works even when the VESC never answers.", 26: "Works properly with stock Refloat.", 22: "POWER OFF BOARD from the app.", 21: "Fixed: power button hold-to-off."})
+        readonly property var notes: ({42: "Fixed: the power button could stop powering off until a restart.", 41: "Status bar: own colors and speed per animation.", 40: "App updates find the bootloader on more LCMs.", 39: "Diagnostic beep when an update hands over.", 38: "Room for every timer.", 37: "Full speed on every chip with the bootloader.", 36: "Power button works like Dado's firmware.", 34: "One firmware for every controller setup.", 32: "Hard power off: hold 3 s.", 31: "Power button works even when the VESC never answers.", 26: "Works properly with stock Refloat.", 22: "POWER OFF BOARD from the app.", 21: "Fixed: power button hold-to-off."})
         function whatsNew(from, to) {
             var out = [];
             if (from > 0 && to > from)
