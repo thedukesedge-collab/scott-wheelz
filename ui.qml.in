@@ -15289,6 +15289,8 @@ Item {
                 Text {
                     id: boardNameText
                     Layout.fillWidth: true
+                    // rf222: MAX AIR sits in the middle of this row
+                    Layout.maximumWidth: swSettings.airShow ? boardNameRow.width / 2 - peakAirStat.width / 2 - 0.15 * unit : -1
                     Layout.alignment: Qt.AlignVCenter
 
                     property string name
@@ -15310,6 +15312,8 @@ Item {
 
                     Component.onCompleted: load();
                 }
+
+                Item { Layout.fillWidth: true }  // rf222: keeps the buttons right when the name is capped
 
                 // Refloat Glow: which lights the quick switches turned off
                 // (neon orange, small, next to the name - doesn't move anything)
@@ -15370,9 +15374,9 @@ Item {
                 id: neonSpeedo
                 Layout.fillWidth: true
                 // rf184: MAX AIR on: room for its box above the speedo
-                Layout.topMargin: swSettings.airShow ? 1.25 * unit : 0.45 * unit  // rf210: room for MAX AIR / SPEED CAP above the ticks
+                Layout.topMargin: 0.45 * unit  // rf210: room for SPEED CAP above the ticks (rf222: MAX AIR sits in the board name row)
                 // rf210: + 0.75 unit: the fixed-height estimate left ~0.85 unit unused (spacers)
-                Layout.preferredHeight: Math.max(1.8 * unit, Math.min(7 * unit, root.height - bottomSheet.minHeight + 0.75 * unit - bottomSheet.hudFixedHeight - (swSettings.airShow ? 1.25 * unit : 0.45 * unit)))
+                Layout.preferredHeight: Math.max(1.8 * unit, Math.min(7 * unit, root.height - bottomSheet.minHeight + 0.75 * unit - bottomSheet.hudFixedHeight - 0.45 * unit))
 
                 // rf210: top of the dial's tick marks (1.13 x radius) minus a small gap:
                 // MAX AIR / SPEED CAP sit above it
@@ -15531,12 +15535,9 @@ Item {
                     id: peakAirStat
                     visible: swSettings.airShow
                     anchors.horizontalCenter: parent.horizontalCenter
-                    readonly property real gap: { neonSpeedo.y; boardNameRow.y; return -parent.mapFromItem(boardNameRow, 0, boardNameRow.height).y; }
-                    // rf210: sits just above the SPEED CAP note, which sits a small gap
-                    // above the top of the dial (never above the board name row)
-                    readonly property real badgeH: maxSpeed.shown ? 0.62 * unit + 0.04 * unit
-                                                   : (maxSpeed.ready && state.pkgState !== state.s_Connecting ? noLimitBadge.implicitHeight + 0.14 * unit : 0)
-                    y: Math.max(-gap, neonSpeedo.capTop - badgeH - height)
+                    // rf222: in the middle of the board name row (the name stops short
+                    // of it), so the speedo gets that height (FloPilot's size)
+                    y: { neonSpeedo.y; boardNameRow.y; boardNameRow.height; return parent.mapFromItem(boardNameRow, 0, boardNameRow.height / 2).y - height / 2; }
                     labelText: "MAX AIR"
                     valueText: airTime.cur.max.toFixed(2) + "s"
                     MouseArea {
@@ -15554,7 +15555,7 @@ Item {
                     anchors.horizontalCenter: parent.horizontalCenter
                     anchors.top: parent.top
                     // rf182: just under MAX AIR while it's shown
-                    anchors.topMargin: peakAirStat.visible ? peakAirStat.y + peakAirStat.height + 0.04 * unit : neonSpeedo.capTop - height
+                    anchors.topMargin: Math.max(neonSpeedo.capTop - height, peakAirStat.visible ? peakAirStat.y + peakAirStat.height + 0.03 * unit : -unit)  // rf222: just above the dial, never over MAX AIR (name row)
                     width: noLimitBadge.implicitWidth + 0.3 * unit
                     height: noLimitBadge.implicitHeight + 0.1 * unit
                     radius: height / 2
@@ -15579,7 +15580,7 @@ Item {
                     anchors.horizontalCenter: parent.horizontalCenter
                     anchors.top: parent.top
                     // rf182: just under MAX AIR while it's shown
-                    anchors.topMargin: peakAirStat.visible ? peakAirStat.y + peakAirStat.height + 0.04 * unit : neonSpeedo.capTop - height
+                    anchors.topMargin: Math.max(neonSpeedo.capTop - height, peakAirStat.visible ? peakAirStat.y + peakAirStat.height + 0.03 * unit : -unit)  // rf222: just above the dial, never over MAX AIR (name row)
                     // rf161: bigger and bolder so a set limit is obvious (kept
                     // between the TOP SPEED / MAX DUTY boxes)
                     width: Math.min(maxSpeedBadge.implicitWidth + 0.4 * unit, parent.width * 0.44)

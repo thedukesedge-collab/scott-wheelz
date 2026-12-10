@@ -2661,3 +2661,13 @@ UI only (ui.qml.in + simulator); no firmware change.
 - Main view scale is clamped (never below 0.2) when the sheet covers it.
 - Simulator the same. Onboarding Tour checked: MIXER TAB page now mentions
   the full-screen button.
+
+### Bigger speedo, closer to FloPilot (v1.2.3-rf222)
+- MAX AIR moved into the middle of the board name row (the name stops
+  short of it; the lights-off note stays by the buttons), so the speedo
+  gets that height: about 17% bigger on an iPhone (VESC Tool's package area
+  395 x 710). CURRENT / DUTY now sit on the dial's lower corners like
+  FloPilot. SPEED CAP stays just above the dial, never over MAX AIR.
+- QML test screenshots now use VESC Tool's real package area on an iPhone
+  (395 x 710 instead of 393 x 852).
+- Simulator the same. Onboarding Tour checked: no change needed.

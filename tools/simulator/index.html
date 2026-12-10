@@ -27,6 +27,7 @@
   #battPct { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #d9a6ff; text-shadow: 0 0 6px var(--purple), 0 0 12px var(--purple), 0 0 2px #12051f; z-index: 2; }
   #battV { position: absolute; top: 0; bottom: 0; display: flex; align-items: center; justify-content: center; color: #d9a6ff; font-family: Orbitron, monospace; font-weight: 700; text-shadow: 0 0 6px var(--purple), 0 0 12px var(--purple), 0 0 2px #12051f; z-index: 2; }
   #nameRow { display: flex; align-items: center; flex: none; }
+  #lightsOverride { margin-left: auto; }  /* rf222: stays by the buttons when the name is capped */
   #boardName { flex: 1; color: var(--green); font-family: Orbitron, monospace; font-weight: 700; letter-spacing: .03em; text-shadow: 0 0 1px #0f5a2c, 0 0 8px rgba(57,255,122,.55); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   .neonBtn { border-radius: 50%; border: 2px solid var(--purple); background: var(--bg); box-shadow: 0 0 8px rgba(177,76,255,.6); display: flex; align-items: center; justify-content: center; margin-left: 4px; cursor: pointer; }
   .neonBtn:active { background: var(--purple); }
@@ -723,7 +724,7 @@ function layout() {
   const midH = 1.1 * u, tiltH = 0.85 * u, hornH = 1.75 * u;
   // same budget as the package: (0.8 + 1.1 + 0.12 + 1.1 + 0.85 + 0.1 + 1.75 + 0.5 + 1.0) units + the stats row
   const fixed = 7.32 * u + Math.max(footS + 1.5 * u, pitchS);
-  const airRes = P.airShow ? 1.25 * u : 0.45 * u;  // rf184 / rf210: room above the ticks for MAX AIR and the SPEED CAP note
+  const airRes = 0.45 * u;  // rf210: room above the ticks for the SPEED CAP note (rf222: MAX AIR sits in the name row)
   speedoH = clamp(hudH - fixed - airRes + 0.75 * u, 1.8 * u, 7 * u);  // rf210: + 0.75 unit (the budget left that unused)
   speedoW = rootW;
   css($('speedoWrap'), { height: px(speedoH), width: px(speedoW), marginTop: px(airRes) });
@@ -3462,16 +3463,18 @@ renderDmf();
     const R = Math.max(u, Math.min(speedoW * 0.46, (speedoH - 0.4 * u) / 1.58)), capTop = R * 1.08 + 0.05 * u - R * 1.13 - 0.1 * u;
     const cap = [$('msBadge'), $('msOffBadge')].find(m => m && m.style.display !== 'none');
     const capH = cap ? cap.offsetHeight + 2 : 0;
-    if (!P.airShow) { for (const id of ['msBadge', 'msOffBadge']) { const m = $(id); if (m) m.style.top = Math.round(capTop - m.offsetHeight) + 'px'; } return; }
+    // rf222: the SPEED CAP note always sits just above the dial; MAX AIR in the middle of the name row
+    const airBot = P.airShow ? $('nameRow').offsetTop + $('nameRow').offsetHeight / 2 + $('pkSpeed').offsetHeight / 2 - $('speedoWrap').offsetTop + 2 : -1e9;
+    for (const id of ['msBadge', 'msOffBadge']) { const m = $(id); if (m) m.style.top = Math.round(Math.max(capTop - m.offsetHeight, airBot)) + 'px'; }
+    $('boardName').style.maxWidth = P.airShow ? 'calc(50% - ' + (1.0 * u + 0.15 * u + 0.25 * u) + 'px)' : '';
+    if (!P.airShow) return;
     const ref = $('pkSpeed'), wrap = $('speedoWrap'), name = $('nameRow'), cs = getComputedStyle(ref);
     badge.style.width = cs.width; badge.style.height = cs.height; badge.style.paddingTop = cs.paddingTop;
     for (const k of ['.v', '.l']) { const s = getComputedStyle(ref.querySelector(k)); badge.querySelector(k).style.fontSize = s.fontSize; badge.querySelector(k).style.lineHeight = s.lineHeight; }
     const h = ref.offsetHeight, wt = wrap.offsetTop, nb = name.offsetTop + name.offsetHeight;
     badge.style.left = '50%'; badge.style.transform = 'translateX(-50%)';
-    badge.style.top = Math.round(Math.max(nb + 2 - wt, capTop - capH - h)) + 'px';
+    badge.style.top = Math.round(name.offsetTop + name.offsetHeight / 2 - h / 2 - wt) + 'px';
     badge.querySelector('.v').textContent = P.air.cur.max.toFixed(2) + 's';
-    // the MAX SPEED badges move just under it
-    for (const id of ['msBadge', 'msOffBadge']) { const m = $(id); if (m) m.style.top = (badge.offsetTop + badge.offsetHeight + 2) + 'px'; }
   }
   window.airDraw = airDraw;
   const STAT = (v, l) => '<div style="flex:1;text-align:center;border:2px solid var(--purple);border-radius:8px;padding:6px 2px"><div style="font:700 17px Orbitron,monospace;color:var(--green)">' + v + '</div><div style="font:10px Orbitron,monospace;color:#c98bff">' + l + '</div></div>';
