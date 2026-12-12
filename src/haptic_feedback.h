@@ -93,6 +93,9 @@ typedef struct {
     volatile bool horn_on;  // button currently held
     volatile bool horn_used;  // at least one press since boot
     volatile uint8_t horn_mode;  // HornMode of the current press
+    // rf224: hands-free horn (tail kicks): beep-beep x3, started from aux_thd
+    volatile bool kick_on;
+    volatile time_t kick_start;
 
     // Refloat Glow: horn-only sound settings sent by the app (not saved on the
     // board). Until they arrive, the horn uses the haptic config with minimums.
@@ -143,6 +146,10 @@ typedef enum {
 
 // Refloat Glow: start / keep alive / stop the haptic horn.
 void haptic_feedback_horn(HapticFeedback *hf, const Time *time, uint8_t req, uint8_t mode);
+
+// Refloat Glow (rf224): hands-free horn - plays beep-beep, pause, x3 with
+// the horn's sound settings (same limits, budget and priority as the horn).
+void haptic_feedback_horn_pattern(HapticFeedback *hf, const Time *time);
 
 // Refloat Glow: true while the horn is actually sounding (drives the optional
 // external beeper on the PPM pin).

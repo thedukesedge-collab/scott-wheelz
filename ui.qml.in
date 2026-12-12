@@ -330,13 +330,15 @@ Item {
             if (typeof forceMelody === "boolean" && boardProfile.hornHold) return;
             boardProfile.hornHold = false;
             var v = values();
-            var data = commands.createData(10, commands.c_HORN_SETTINGS);
+            // rf224: + the hands-free horn byte, once the controller has it
+            var data = commands.createData(kickHorn.onBoard ? 11 : 10, commands.c_HORN_SETTINGS);
             data.setUint8(2, Math.round(v[0] * 10));
             data.setUint16(3, v[1]);
             data.setUint8(5, Math.round(v[2] * 10));
             data.setUint16(6, v[3]);
             data.setUint8(8, (swSettings.hornBootMelody ? 1 : 0) | (swSettings.hornBootCustom ? 2 : 0));
             data.setUint8(9, Math.round(bootVolume(swSettings.bootMelodyVolume) * 10));
+            if (kickHorn.onBoard) data.setUint8(10, swSettings.kickHorn & 7);
             vescCommands.sendCustomAppData(data.buffer);
             // the melody is a big packet: only when it changed (keeps Bluetooth free
             // so setting changes aren't dropped)
@@ -2537,6 +2539,7 @@ Item {
         readonly property int c_LCM_FW: 128  // Refloat Glow: LCM firmware update relay
         readonly property int c_LCM_BATTERY: 129  // Refloat Glow: battery curve for the LCM status bar
         readonly property int c_AIR_TIME: 131  // Refloat Glow rf205: MAX AIR jumps counted on the controller
+        readonly property int c_KICK_HORN: 132  // Refloat Glow rf224: hands-free horn status / test
         readonly property int c_LCM_DEVICE_INFO: 27  // Refloat: the LCM's own name (SLCM: "VPBL-r<N>-<hash>")
 
         // IEEE-754 16-bit floating-point format (without infinity and NaNs)
@@ -2770,6 +2773,8 @@ Item {
                 batteryCurve.onReply(dv, ind);
             } else if (msgtype === c_AIR_TIME) {
                 airTime.onReply(dv, ind);
+            } else if (msgtype === c_KICK_HORN) {
+                kickHorn.onReply(dv, ind);
             } else if (msgtype == c_LIGHTS_CONTROL) {
                 var values = dv.getUint8(ind++);
                 lights.on = values & 0b01;
@@ -2939,6 +2944,7 @@ Item {
         property int hornBuzzFreq: 70         // Hz
         // simple mode (default): plain 0-10 levels mapped onto the values above
         property bool hornAdvanced: false
+        property int kickHorn: 2  // rf224: hands-free horn: bit 0 on, bits 1-2 sensitivity (MED)
         property bool hornBootMelody: true    // 3 rising notes at power-up
         property bool hornBootCustom: false   // play the custom melody at boot instead
         property int melodyLenS: 4  // rf199: recording window 3-8 s (user; MIXER > REC > LENGTH)
@@ -3352,35 +3358,35 @@ Item {
             UIHintText {
                 anchors.horizontalCenter: subject.horizontalCenter
                 anchors.bottom: subject.top
-                text: "View a plot of realtime data (log) from the package on the Data tab.\n\nLong press anywhere in the plot area to spawn a cursor.\n\nYou can dismiss the cursor by a swipe up gesture on it."
+                text: "Realtime data plot on the Data tab.\n\nLong press the plot for a cursor; swipe it up to dismiss it."
                 visible: hintId === "plotCursor"
             }
 
             UIHintText {
                 anchors.horizontalCenter: subject.horizontalCenter
                 anchors.bottom: subject.top
-                text: "Use the plot series (hamburger) menu to toggle series visibility.\n\nLong press on a series to open the scaling panel.\n\nUse the \"A\" checkbox to toggle automatic scaling.\n\nThe slider can then be used to zoom in on the data."
+                text: "The series (hamburger) menu toggles series. Long press a series to scale it: \"A\" = auto scale, the slider zooms."
                 visible: hintId === "plotScaling"
             }
 
             UIHintText {
                 anchors.horizontalCenter: subject.horizontalCenter
                 anchors.bottom: subject.top
-                text: "You have the Data Record firmware installed.\n\nYour board has the ability to store a short detailed data \"log\" by itself, you don't need to be connected.\n\nIt's controlled by these two buttons."
+                text: "Data Record firmware found: the board can store a short detailed log by itself, controlled by these two buttons."
                 visible: hintId === "drGeneral"
             }
 
             UIHintText {
                 anchors.horizontalCenter: subject.horizontalCenter
                 anchors.bottom: subject.top
-                text: "This button indicates whether the board is recording. You can use it to start and stop the recording manually.\n\nThe board automatically starts recording when engaged and stops recording on disengage. Control this and the recording duration by long-pressing the button.\n\nIf you nosedive, check the recording before engaging again!"
+                text: "Shows whether the board is recording; tap to start or stop. It records while engaged (long press to change that and the length).\n\nIf you nosedive, check the recording before engaging again!"
                 visible: hintId === "drStartStop"
             }
 
             UIHintText {
                 anchors.horizontalCenter: subject.horizontalCenter
                 anchors.bottom: subject.top
-                text: "You can download the stored data using this button. It automatically stops recording. Do not start it while you're downloading, or you'll corrupt your data."
+                text: "Downloads the stored data (stops recording). Starting a recording during a download corrupts the data."
                 visible: hintId === "drDownload"
             }
         }
@@ -4446,9 +4452,6 @@ Item {
         color: Utility.getAppHexColor("lightText")
     }
 
-    component DText : Text {
-        color: Utility.getAppHexColor("disabledText")
-    }
 
     // Refloat Glow: neon green + purple theme for the main screen.
     // Warning colors (red, orange) are kept so alerts still read as alerts.
@@ -4601,53 +4604,6 @@ Item {
     }
 
     // Refloat Glow: small up/down arrow button with hold-to-repeat
-    component SwArrow : Rectangle {
-        id: arrow
-        property bool up: true
-        property bool atLimit: false
-        signal step()
-        width: 0.8 * unit
-        height: 0.7 * unit
-        radius: 0.12 * unit
-        color: arrowArea.pressed && !atLimit ? swTheme.neonPurple : "#140a26"
-        border.color: atLimit ? "#4a2a73" : swTheme.neonPurple
-        border.width: 2
-
-        Canvas {
-            anchors.centerIn: parent
-            width: 0.32 * unit
-            height: 0.24 * unit
-            property color col: arrow.atLimit ? "#4a2a73" : arrowArea.pressed ? swTheme.background : swTheme.neonGreen
-            onColChanged: requestPaint()
-            onPaint: {
-                var ctx = getContext("2d");
-                ctx.reset();
-                ctx.beginPath();
-                if (arrow.up) {
-                    ctx.moveTo(0, height); ctx.lineTo(width / 2, 0); ctx.lineTo(width, height);
-                } else {
-                    ctx.moveTo(0, 0); ctx.lineTo(width / 2, height); ctx.lineTo(width, 0);
-                }
-                ctx.closePath();
-                ctx.fillStyle = col;
-                ctx.fill();
-            }
-        }
-
-        MouseArea {
-            id: arrowArea
-            anchors.fill: parent
-            onPressed: { if (!arrow.atLimit) arrow.step(); arrowRepeat.interval = 450; arrowRepeat.start(); }
-            onReleased: arrowRepeat.stop()
-            onCanceled: arrowRepeat.stop()
-        }
-
-        Timer {
-            id: arrowRepeat
-            repeat: true
-            onTriggered: { interval = 110; if (!arrow.atLimit) arrow.step(); }
-        }
-    }
 
     // Refloat Glow: neon pill button
     // rf212: "Don't show me again" tick row for a warning dialog
@@ -5712,10 +5668,6 @@ Item {
         }
     }
 
-    component ToolButton : FloatingToolButton {
-        anchors.margins: 0
-        bgColor: Utility.getAppHexColor("normalBackground")
-    }
 
     // Refloat Glow: Neon Future-style round button - dark core, neon purple ring
     // with a soft glow, glowing neon green icon. Flips to solid purple when pressed.
@@ -5891,7 +5843,6 @@ Item {
         }
 
         Rectangle {
-            id: zeroMarker
             width: 1
             height: 1.3 * lineWidth
             anchors.horizontalCenter: parent.horizontalCenter
@@ -5902,7 +5853,6 @@ Item {
         }
 
         Rectangle {
-            id: topMarker
             width: 1
             height: 1.3 * lineWidth
             anchors.horizontalCenter: parent.horizontalCenter
@@ -5934,7 +5884,6 @@ Item {
         }
 
         SwLText {
-            id: topValueLabel
             anchors.centerIn: parent
             anchors.horizontalCenterOffset: -Math.sin(topAngleRads) * (dialRadius + lineWidth + font.pixelSize * 1.7)
             anchors.verticalCenterOffset: Math.cos(topAngleRads) * (dialRadius + lineWidth + font.pixelSize * 1.1)
@@ -6090,7 +6039,6 @@ Item {
         }
 
         Text {
-            id: speedoWheelslip
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.bottom: speedoDigits.top
             color: swTheme.color("red")
@@ -7564,7 +7512,6 @@ Item {
                 }
 
                 Timer {
-                    id: plotFlickTimer
                     repeat: true
                     interval: dt * 1000
                     running: plotCanvas.visible
@@ -8428,7 +8375,6 @@ Item {
     }
 
     Dl.FileDialog {
-        id: jsonSaveDialog
         title: "Choose a file to save"
         nameFilters: ["JSON (*.json)"]
         selectExisting: false
@@ -8495,7 +8441,6 @@ Item {
     }
 
     Dl.FileDialog {
-        id: jsonLoadDialog
         title: "Choose a file to load"
         nameFilters: ["JSON (*.json)"]
         selectExisting: true
@@ -8641,21 +8586,7 @@ Item {
             }
         }
 
-        component Heading : LText {
-            Layout.fillWidth: true
-            Layout.topMargin: 10
-            horizontalAlignment: TextInput.AlignHCenter
-            color: swTheme.neonGreen
-            font.family: "Exan"
-            font.pixelSize: 0.32 * unit
-        }
 
-        component SubHeading : LText {
-            Layout.fillWidth: true
-            Layout.topMargin: 10
-            horizontalAlignment: TextInput.AlignHCenter
-            font.pointSize: 14
-        }
 
         component OptionDescription : NText {
             Layout.fillWidth: true
@@ -8751,7 +8682,7 @@ Item {
                             SetupDescription {
                                 visible: state.pkgMode === state.m_Handtest
                                 color: "#FFB300"
-                                text: "Balances in reverse (shoots off)? Your Imu Rotation Yaw is off by 180\u00B0. Erratic? Likely off by 90\u00B0.\nWhile Handtest is on, writing the configuration is disabled."
+                                text: "Balances in reverse (shoots off)? IMU Rotation Yaw is off by 180\u00B0. Erratic? Likely 90\u00B0.\nHandtest on: config writes are disabled."
                             }
                         }
 
@@ -8985,7 +8916,7 @@ Item {
                                 onCheckedChanged: swSettings.airShow = checked
                             }
                             SetupDescription {
-                                text: "Air time off jumps, counted by the board itself: free fall on its motion sensor while balancing, then a landing. 0.25 s and up, even with the phone away (shown when you reconnect, until the board is turned off). Just for fun."
+                                text: "Air time off jumps, counted by the board itself (0.25 s and up, even with the phone away, until the board is turned off). Just for fun."
                             }
                             Text {
                                 Layout.fillWidth: true
@@ -8999,7 +8930,6 @@ Item {
                                 text: { airTime.cur; swSettings.airRecords; return airTime.recordsText(); }
                             }
                             NeonButton {
-                                id: airClearBtn
                                 Layout.alignment: Qt.AlignHCenter
                                 property bool sure: false
                                 text: sure ? "Tap again to clear" : "Clear records"
@@ -9031,7 +8961,6 @@ Item {
 
                 // rf167: RIDE - Refloat's own haptic feedback and pushback settings
                 ScrollView {
-                    id: settingsRidePage
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     contentWidth: availableWidth
@@ -9152,7 +9081,6 @@ Item {
 
                 // rf182: WATCHDOG - Ghosting Protection (ported from FloPilot)
                 ScrollView {
-                    id: settingsWatchdogPage
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     contentWidth: availableWidth
@@ -9404,7 +9332,7 @@ Item {
             font.pointSize: 12
             horizontalAlignment: Text.AlignHCenter
             wrapMode: TextEdit.WordWrap
-            text: "New {{PACKAGE_NAME}} package version available: %1\n\nIt's recommended you update it in the Package Store.\n\nYour package configuration will be migrated automatically, no extra steps needed unless mentioned in package description. Having a manual XML or Start Page \"Backup Configs\" backup is still recommended.".arg(newPackageVersionDialog.version)
+            text: "New {{PACKAGE_NAME}} version available: %1\n\nUpdate it in the Package Store. Your configuration migrates automatically; a backup (XML or Backup Configs) is still recommended.".arg(newPackageVersionDialog.version)
         }
     }
 
@@ -9605,7 +9533,7 @@ Item {
                     wrapMode: Text.WordWrap
                     color: "#d6ffe4"
                     font.pixelSize: fontSizeSmall
-                    text: "Refloat is a community-driven project made possible by countless hours of work. If you'd like to show your appreciation and support its continued development, you can donate directly to Lukáš. Completely optional."
+                    text: "Refloat is a community project built with countless hours of work. To support it, you can donate directly to Lukáš. Completely optional."
                 }
                 Rectangle {
                     anchors.horizontalCenter: parent.horizontalCenter
@@ -9636,10 +9564,10 @@ Item {
                 width: parent.width
                 font.pointSize: 12
                 wrapMode: Text.WordWrap
-                text: "Refloat Glow is an unofficial side project, built for fun, to make a few things simpler, like the LED controls. It's not an official Refloat release.\n\n"
+                text: "Refloat Glow is an unofficial side project, built for fun. It's not an official Refloat release.\n\n"
                     + "Everything in Refloat Glow works off your current Refloat settings: tunes, lights, sounds and the rest read and write Refloat's own configuration.\n\n"
                     + "To use its features properly you need a working board that is set up and rides correctly on Refloat, and working LEDs for the light features.\n\n"
-                    + "Based on Refloat 1.3.1 (riding code unchanged). Refloat 1.3 rides differently from 1.2.x, so if you're coming from Refloat Glow 1.2.3 or an older Refloat your board will likely feel noticeably different and your tune may need adjusting.\n\n"
+                    + "Based on Refloat 1.3.1 (riding code unchanged). 1.3 rides differently from 1.2.x: coming from Refloat Glow 1.2.3 or older Refloat, expect a different feel and adjust your tune.\n\n"
                     + "All credit goes to Lukáš Hrázký (lukash), the author of Refloat, and to the original Float package authors (Mitch Lustig, Dado Mista, Nico Aleman). I take zero credit for any of it.\n\n"
                     + "If something doesn't work, check the board and its Refloat settings in VESC Tool first. As always, ride at your own risk."
             }
@@ -9783,7 +9711,7 @@ Item {
                 wrapMode: Text.WordWrap
                 font.pixelSize: fontSizeSmall
                 text: "A warning tone through the motor at the duty or speed set here (solid a little above it). "
-                    + "Refloat's own settings: STRENGTH = Warning Audible Strength, AT DUTY / AT SPEED = its pushback thresholds, so the nose lifts there too unless PUSHBACK is OFF. Saved when the board is idle."
+                    + "Refloat's settings: STRENGTH = Warning Audible Strength; AT DUTY / AT SPEED = its pushback thresholds (the nose lifts there too unless PUSHBACK is OFF). Saved when idle."
             }
             Text {
                 width: parent.width
@@ -9968,7 +9896,7 @@ Item {
             if (on) {
                 // the footpad watchdog's emergency mode relies on POSI (one pad switched off)
                 var e = watchdog.emerg();
-                if (e && e.applied) { VescIf.emitStatusMessage("POSI stays on: footpad emergency mode is active (Settings \u203A WATCHDOG \u203A Ghosting Pad Emergency). Restore the original settings there after the sensor is fixed.", false); return; }
+                if (e && e.applied) { VescIf.emitStatusMessage("POSI stays on: footpad emergency mode is active (Settings \u203A WATCHDOG). Restore the original settings there once the sensor is fixed.", false); return; }
                 set(false);
             } else if (swSettings.posiNoWarn) set(true); else posiConfirm.open();
         }
@@ -10075,7 +10003,7 @@ Item {
             lineHeight: 1.15
             text: (vescBattery.ah > 0 ? "Battery Capacity in VESC Tool is " + vescBattery.ah.toFixed(1) + " Ah. Overwrite it with " : "Battery Capacity in VESC Tool isn't set. Set it to ") + batAhConfirm.newAh.toFixed(1)
                 + " Ah (" + batAhConfirm.newP + "P x " + batteryCurve.current.name + " " + (batteryCurve.capOf(batteryCurve.current) / 1000).toFixed(1) + " Ah)?\n\n"
-                + "VESC uses it for its Wh and range estimates. Saved to the board's motor settings, only while it's stopped. KEEP leaves VESC Tool as it is; the gauge is saved either way."
+                + "VESC uses it for Wh and range. Saved to the motor settings while stopped. KEEP leaves VESC Tool as is; the gauge saves either way."
         }
     }
 
@@ -10113,10 +10041,54 @@ Item {
             color: "#ead6ff"
             font.pixelSize: 0.3 * unit
             lineHeight: 1.15
-            text: "While you ride forward above twice the Half State Fault ERPM, with the board within 40° of level, lifting off the footpad sensor won't disengage the board. Outside that, the sensor works as usual.\n\n"
+            text: "Riding forward above twice the Half State Fault ERPM, within 40° of level, lifting off the sensor won't disengage the board. Otherwise the sensor works as usual.\n\n"
                 + "Refloat's warning: needs correct speed calibration and a tail-heavy board. The board WILL ghost if your normal speeds read negative or the board is nose-heavy."
         }
         NoWarnRow { id: dmfConfirmNoWarn }
+        }
+    }
+
+    // rf225: soft prompt when Refloat's Persistent Fatal Error kicks in: what
+    // the controller reported, then IGNORE (clear it once) or TURN PFE OFF
+    // (Refloat's persistent_fatal_error, written when stopped) + clear
+    BaseDialog {
+        id: pfePrompt
+        parent: ApplicationWindow.overlay
+        title: "\u26A0 FATAL ERROR"
+        titleColor: "#ff4d6d"
+        standardButtons: Dialog.Ok | Dialog.Cancel
+        property string reason: ""
+        function lastFault() {
+            if (alerts.activeFwFaultName !== "") return alerts.activeFwFaultName;
+            var best = null;
+            alerts.alertsLog.forEach(function(r) { if (r.id === alerts.alert_fwFault && r.text && (!best || r.time > best.time)) best = r; });
+            return best ? best.text : "";
+        }
+        property Connections watch: Connections {
+            target: state
+            function onFatalErrorChanged() {
+                if (state.fatalError && !pfePrompt.visible) pfeShow.restart();
+            }
+        }
+        // a moment for the alert list to arrive (polled every 0.5 s)
+        property Timer delay: Timer {
+            id: pfeShow
+            interval: 1200
+            onTriggered: if (state.fatalError) { pfePrompt.reason = pfePrompt.lastFault(); pfePrompt.open(); }
+        }
+        onOpened: { standardButton(Dialog.Ok).text = "Turn PFE off"; standardButton(Dialog.Cancel).text = "Ignore"; }
+        onAccepted: { ledSender.setFatalPersist(false); alerts.clearFatalError(); }
+        onRejected: alerts.clearFatalError()
+        Text {
+            width: pfePrompt.availableWidth
+            wrapMode: Text.WordWrap
+            color: "#ead6ff"
+            font.pixelSize: 0.3 * unit
+            lineHeight: 1.15
+            text: "The controller reported: " + (pfePrompt.reason !== "" ? pfePrompt.reason : "a fault (no name given)")
+                + (alerts.isFatalActive ? " (still happening)." : " (it's over now).")
+                + "\n\nPersistent Fatal Error keeps beeping until it's cleared. A short fault can come from a hard landing, airtime or a curb drop; a repeating one needs checking before you ride."
+                + "\n\nIGNORE clears it this once. TURN PFE OFF stops it staying on after a fault (saved when the board is stopped). Tap the status text for all alerts."
         }
     }
 
@@ -10154,6 +10126,45 @@ Item {
     // 30 % duty and lasts 0.2 s; feet go light on the pads in the air), so the
     // controller now counts jumps from its accelerometer (air_time.c) and this
     // object reads them (COMMAND_AIR_TIME); the guess stays only as a fallback.
+    // rf224: hands-free horn (three quick tail kicks while riding,
+    // src/kick_horn.c): whether the controller has it, and its live state for
+    // the practice strip in CONTROL > HORN
+    QtObject {
+        id: kickHorn
+        property bool onBoard: false
+        property int unanswered: 0
+        property int count: 0  // kicks counted so far (0-3)
+        property real dip: 0  // deg, + = tail down
+        property real thr: 4.5
+        property bool riding: false
+        property bool watching: false  // the practice strip is on screen
+        property Timer poll: Timer {
+            interval: kickHorn.watching ? 100 : 2000
+            repeat: true
+            running: state.commsState === state.comms_Initialized && !lcmFw.active
+                && (kickHorn.watching || (!kickHorn.onBoard && kickHorn.unanswered < 4))
+            onRunningChanged: if (!running && state.commsState !== state.comms_Initialized) { kickHorn.onBoard = false; kickHorn.unanswered = 0; }
+            onTriggered: kickHorn.ask(false)
+        }
+        function ask(test) {
+            unanswered++;
+            var d = commands.createData(test ? 3 : 2, commands.c_KICK_HORN);
+            if (test) d.setUint8(2, 1);
+            vescCommands.sendCustomAppData(d.buffer);
+        }
+        // 101, 132, version, cfg, count, dip (0.1 deg, s8), threshold (0.1 deg), riding
+        function onReply(dv, ind) {
+            if (dv.byteLength - ind < 6) return;
+            var was = onBoard;
+            onBoard = true; unanswered = 0;
+            count = dv.getUint8(ind + 2);
+            dip = dv.getInt8(ind + 3) / 10;
+            thr = dv.getUint8(ind + 4) / 10;
+            riding = dv.getUint8(ind + 5) !== 0;
+            if (!was) hornSettingsSender.send();
+        }
+    }
+
     QtObject {
         id: airTime
         readonly property real minS: 0.3
@@ -10428,10 +10439,10 @@ Item {
             if (!pad || goodStuck) {
                 wdAlert.show("‼ CRITICAL — POSSIBLE GHOSTING HAZARD",
                     (goodStuck ? "The remaining footpad sensor appears stuck active (the other one is already switched off by the emergency setting). "
-                               : "Both footpad sensors appear stuck active. ") + "Your Onewheel may engage unexpectedly without a rider.\n\nStop using the board and disable the Float Package when safe. Keep clear of the wheel; power the board off if you can.", true);
+                               : "Both footpad sensors appear stuck active. ") + "Your board may engage without a rider.\n\nStop using it and disable the package when safe. Keep clear of the wheel; power it off if you can.", true);
             } else if (level === "crit") {
                 wdAlert.show("⚠ ADC" + pad + " LOOKS STUCK",
-                    "ADC" + pad + " reads " + v.toFixed(2) + " V (at or over its switch voltage) for " + swSettings.wdDur + " s while the board is parked on its tail, so nobody should be on it.\n\nCheck the sensor and its plug before riding. If the sensor has failed, Settings › WATCHDOG has a Ghosting Pad Emergency setting to get you home on the other pad.", false);
+                    "ADC" + pad + " reads " + v.toFixed(2) + " V (at or over its switch voltage) for " + swSettings.wdDur + " s while parked on its tail (nobody should be on it).\n\nCheck the sensor and plug before riding. Failed sensor? Settings › WATCHDOG › Ghosting Pad Emergency gets you home on the other pad.", false);
             } else {
                 wdBanner.show("ADC" + pad + " " + (level === "early" ? "EARLY WARNING" : "HIGH WARNING") + ": " + v.toFixed(2) + " V with nobody on the board. Tap for WATCHDOG.", color[level]);
             }
@@ -10692,7 +10703,7 @@ Item {
                     color: "#ead6ff"
                     font.bold: true
                     font.pixelSize: 0.27 * unit
-                    text: "This configuration is intended for emergency recovery when one footpad sensor has failed. It reduces rider-presence detection redundancy and may change engagement or stopping behavior. Replace the faulty sensor before your next ride."
+                    text: "For emergency recovery when one footpad sensor has failed. Less rider detection redundancy; engaging and stopping may change. Replace the sensor before your next ride."
                 }
                 Row {
                     anchors.horizontalCenter: parent.horizontalCenter
@@ -10731,7 +10742,7 @@ Item {
                     wrapMode: Text.WordWrap
                     color: "#c98bff"
                     font.pixelSize: 0.22 * unit
-                    text: "Not a repair and not guaranteed safe for riding. The heel-lift (half-switch) stop is gone; only the good pad tells the board you're on it. It works only while the bad pad reads under 5.0 V, so the app checks that first; check it on the bench on your controller."
+                    text: "Not a repair, not guaranteed safe. No heel-lift (half-switch) stop: only the good pad detects you. Works only while the bad pad reads under 5.0 V (checked first); test it on the bench."
                 }
                 Row {
                     width: parent.width
@@ -10859,7 +10870,7 @@ Item {
             color: "#ead6ff"
             font.pixelSize: 0.3 * unit
             lineHeight: 1.15
-            text: "The nose won't lift at AT DUTY or AT SPEED; you only get the beep and haptic tone.\n\nNear max duty the motor runs out of power: riding past it causes a nosedive. Battery voltage pushback stays on."
+            text: "No nose lift at AT DUTY or AT SPEED, only the beep and haptic tone.\n\nNear max duty the motor runs out of power: going past it nosedives. Battery voltage pushback stays on."
         }
     }
 
@@ -10928,7 +10939,7 @@ Item {
                     width: parent.width
                     SwCardHead {
                         title: "DUTY & SPEED"
-                        helpText: "Duty pushback starts at AT DUTY (100% = off). The real maximum is about 95%: reaching it means a nosedive, so start well before.\n\nSpeed pushback starts at AT SPEED (0 = off).\n\nBoth lift the nose to ANGLE at RATE (ADVANCED). A fast rate can be dangerous.\n\nHaptic Feedback uses the same AT DUTY / AT SPEED. PUSHBACK OFF keeps the tone and beep but stops the nose lift."
+                        helpText: "Duty pushback starts at AT DUTY (100% = off). The real max is about 95% and reaching it nosedives, so start well before.\n\nSpeed pushback: AT SPEED (0 = off).\n\nBoth lift the nose to ANGLE at RATE (ADVANCED); a fast rate can be dangerous. Haptic Feedback uses the same thresholds; PUSHBACK OFF keeps the tone, no nose lift."
                     }
                     SwStepper {
                         width: parent.width
@@ -10988,10 +10999,9 @@ Item {
                 // rf167: no extra properties on a LedCard instance: with one, its
                 // children skip the card's content column (same as the rf150 head/tail bug)
                 LedCard {
-                    id: pbHvCard
                     visible: pushbackWindow.advanced
                     width: parent.width
-                    SwCardHead { title: "HIGH VOLTAGE"; helpText: "Pushback above this voltage, mostly braking or downhill on a full battery (the tail can drag, take care). Per cell on VESC 6.05+ (default 4.30 V), pack total on 6.02. ANGLE = how far, RATE = how fast." }
+                    SwCardHead { title: "HIGH VOLTAGE"; helpText: "Pushback above this voltage (braking / downhill on a full battery; the tail can drag). Per cell on VESC 6.05+ (default 4.30 V), pack total on 6.02." }
                     SwStepper {
                         width: parent.width
                         label: "AT"
@@ -11018,10 +11028,9 @@ Item {
                 // rf167: no extra properties on a LedCard instance: with one, its
                 // children skip the card's content column (same as the rf150 head/tail bug)
                 LedCard {
-                    id: pbLvCard
                     visible: pushbackWindow.advanced
                     width: parent.width
-                    SwCardHead { title: "LOW VOLTAGE"; helpText: "Pushback below this voltage, before the pack sags too far. Per cell on VESC 6.05+ (default 3.00 V), pack total on 6.02. Keep it above your battery's real cut-off. ANGLE = how far, RATE = how fast." }
+                    SwCardHead { title: "LOW VOLTAGE"; helpText: "Pushback below this voltage, before the pack sags too far. Per cell on VESC 6.05+ (default 3.00 V), pack total on 6.02. Keep it above the battery's cut-off." }
                     SwStepper {
                         width: parent.width
                         label: "AT"
@@ -11064,7 +11073,7 @@ Item {
                     width: parent.width
                     SwCardHead {
                         title: "CONSTANT TILTBACK"
-                        helpText: "A fixed nose angle above a minimum ERPM (negative = nose down). Not for tilted rails: fix the IMU calibration instead.\n\nERPM = RPM \u00D7 poles / 2. 11\" tire + Hypercore (30 poles): 1000 ERPM \u2248 2.2 mph."
+                        helpText: "A fixed nose angle above a minimum ERPM (negative = nose down). Not for tilted rails: fix the IMU calibration.\n\n11\" tire + Hypercore: 1000 ERPM \u2248 2.2 mph."
                     }
                     SwStepper {
                         width: parent.width
@@ -11074,7 +11083,6 @@ Item {
                         onMoved: pushbackCfg.set("tiltback_constant", newValue)
                     }
                     SwStepper {
-                        id: pbConstErpm
                         width: parent.width
                         label: "ABOVE ERPM"
                         value: pushbackCfg.val("tiltback_constant_erpm")
@@ -11091,7 +11099,7 @@ Item {
                     width: parent.width
                     SwCardHead {
                         title: "VARIABLE TILTBACK"
-                        helpText: "Above START ERPM the nose moves toward TARGET (can be negative) at RATE degrees per 1000 ERPM. Adds to Constant Tiltback; doesn't affect the alert pushbacks.\n\n11\" tire + Hypercore (30 poles): 1000 ERPM \u2248 2.2 mph."
+                        helpText: "Above START ERPM the nose moves toward TARGET (can be negative) at RATE \u00B0/1000 ERPM, on top of Constant Tiltback.\n\n11\" tire + Hypercore: 1000 ERPM \u2248 2.2 mph."
                     }
                     SwStepper {
                         width: parent.width
@@ -11108,7 +11116,6 @@ Item {
                         onMoved: pushbackCfg.set("tiltback_variable_max", newValue)
                     }
                     SwStepper {
-                        id: pbVarErpm
                         width: parent.width
                         label: "START ERPM"
                         value: pushbackCfg.val("tiltback_variable_erpm")
@@ -11193,7 +11200,7 @@ Item {
                 width: parent.width
                 font.pointSize: 12
                 wrapMode: Text.WordWrap
-                text: "The limit is VESC's Max ERPM (motor electrical RPM), worked out from Motor Settings \u203A Additional Info: wheel diameter, motor poles and gear ratio.\n\n"
+                text: "The limit is VESC's Max ERPM, from Motor Settings \u203A Additional Info (wheel diameter, poles, gear ratio).\n\n"
                     + "ERPM = wheel RPM \u00D7 gear ratio \u00D7 motor poles \u00F7 2 (electrical RPM counts pole pairs: a 30-pole Hypercore has 15).\n\n"
                     + (maxSpeed.ready
                         ? "Your board now: wheel " + (maxSpeed.wheelD * 39.3701).toFixed(1) + "\" (" + Math.round(maxSpeed.wheelD * 1000) + " mm), " + maxSpeed.poles + " poles, gear " + maxSpeed.gear.toFixed(2)
@@ -11206,7 +11213,7 @@ Item {
                 font.bold: true
                 wrapMode: Text.WordWrap
                 color: "#ff2b4f"
-                text: "If any of these is entered wrong, the app's speed is wrong too and the limit kicks in at a different real speed: the board can NOSEDIVE sooner than you expect."
+                text: "If any of these is wrong, the speed is wrong too and the limit hits at another real speed: the board can NOSEDIVE sooner than expected."
             }
             NText {
                 width: parent.width
@@ -11696,7 +11703,7 @@ Item {
                                     wrapMode: Text.WordWrap
                                     font.pixelSize: fontSizeSmall
                                     text: "RIDING: while engaged; IDLE: otherwise. Each effect starts in its own colors. "
-                                        + "IDLE OFF: dark when idle. RESTORE DEFAULTS: solid white / red while riding, off when idle. ADVANCED: second color, speed, tail brightness, OFF WHEN LIFTED."
+                                        + "IDLE OFF: dark when idle. RESTORE DEFAULTS: white / red riding, off idle. ADVANCED: second color, speed, tail brightness, OFF WHEN LIFTED."
                                 }
                             }
 
@@ -11857,7 +11864,6 @@ Item {
                             // rf97 / rf112: how the head / tail lights look while snoozing, as a
                             // row like the SLCM ANIMATIONS (DIM only for controller-driven LEDs)
                             SwStepper {
-                                id: htSnoozeLook
                                 readonly property bool ctl: ledSender.rgbAvail || ledSender.rfStatusAvail
                                 width: parent.width
                                 label: "LOOK"
@@ -12464,7 +12470,6 @@ Item {
                         Item { width: parent.width; height: 0.2 * unit }
 
                         Rectangle {
-                            id: testBeepBtn
                             anchors.horizontalCenter: parent.horizontalCenter
                             width: Math.min(parent.width, 4.6 * unit)
                             height: 1.4 * unit
@@ -12986,7 +12991,7 @@ Item {
                                 : updater.pkgDl === 1 || updater.pkgDl === 3 ? updater.pkgDlMsg
                                 : (lcmFw.builtinImage
                                     ? "Built into this package: SLCM build " + lcmFw.builtin.version + " (" + lcmFw.builtin.size + " bytes)."
-                                    : "Get the latest SLCM in UPDATES, or download SLCM.hex (github.com/thedukesedge-collab/scott-wheelz: release lcm-dev with a DEV package, lcm-latest otherwise) and PICK .HEX FILE."
+                                    : "Get the latest SLCM in UPDATES, or PICK .HEX FILE with SLCM.hex from github.com/thedukesedge-collab/scott-wheelz (lcm-dev for DEV packages, else lcm-latest)."
                                         + (lcmFw.pkgVer ? " This package goes with SLCM " + lcmFw.verText(lcmFw.pkgVer) + "." : ""))
                         }
 
@@ -14141,7 +14146,7 @@ Item {
                 Layout.fillWidth: true
                 font.pointSize: 12
                 wrapMode: TextEdit.WordWrap
-                text: "Tune \"%1\" will be converted from version 1.2 or lower to 1.3.\n\nThe conversion uses the motor parameters of the connected board. Make sure this is the board the tune is made for.".arg(convertTuneDialog.tune ? convertTuneDialog.tune.name : "")
+                text: "Tune \"%1\" will be converted from 1.2 or lower to 1.3 using this board\'s motor parameters. Make sure it\'s the board the tune is for.".arg(convertTuneDialog.tune ? convertTuneDialog.tune.name : "")
             }
 
             Column {
@@ -14467,7 +14472,7 @@ Item {
                 }
 
                 ErrDesc {
-                    text: "Package is not responding. May occur temporarily with spotty connection. If board doesn't engage, the package is dead. Restart the board, if problem persists, try reinstalling the package.";
+                    text: "Package not responding (can be a spotty connection). If the board won't engage, restart it; if that doesn't help, reinstall the package.";
                     visible: state.pkgState === state.s_Disconnected
                 }
 
@@ -14582,7 +14587,6 @@ Item {
                         }
 
                         delegate: NText {
-                            id: alertRecordText
                             width: alertsDialogList.width
 
                             font.pixelSize: 12
@@ -14781,7 +14785,6 @@ Item {
                     implicitHeight: rowHeight
 
                     Row {
-                        id: diffRow
                         anchors.centerIn: parent
 
                         NText {
@@ -14919,7 +14922,6 @@ Item {
             }
 
             LText {
-                id: applyConfigName
                 Layout.fillWidth: true
                 font.pointSize: 14
                 horizontalAlignment: Text.AlignHCenter
@@ -15031,19 +15033,15 @@ Item {
             }
 
             ColumnLayout {
-                id: welcomeDialogContent
                 anchors.fill: parent
 
                 LText {
-                    id: welcomeMessage
                     Layout.fillWidth: true
                     wrapMode: Text.WordWrap
-                    text: "If you haven't configured your board yet, make sure to configure your motor and IMU before you try to ride the board.\n\nTo run the motor wizard, you need to disable the {{PACKAGE_NAME}} package first. You can do so in {{PACKAGE_NAME}} Settings > Setup, which you can access using the cog button in the top right corner of the main {{PACKAGE_NAME}} screen.\n\nAfter the setup, you can safely verify your board balances correctly using the Handtest mode.\n\nTo configure {{PACKAGE_NAME}}, you need to set the High and Low Voltage Thresholds in Refloat Cfg > Specs according to your battery voltage. The rest of the configuration options has defaults that should provide you with a well-behaving, rideable board.\n\nHappy shredding!\n\nGo to Settings > Setup now?"
+                    text: "Not set up yet? Configure the motor and IMU before riding. For the motor wizard, first disable {{PACKAGE_NAME}} in Settings > Setup (cog, top right), then check balance in Handtest mode.\n\nSet the High and Low Voltage Thresholds in Refloat Cfg > Specs for your battery; the other defaults ride well.\n\nHappy shredding!\n\nGo to Settings > Setup now?"
                 }
 
                 CheckBox {
-                    id: welcomeShowAgain
-
                     checked: !preferences.showWelcomeDialog
                     text: "Don't show again"
 
@@ -15056,7 +15054,6 @@ Item {
     }
 
     Rectangle {
-        id: uiHintsRect
         anchors.fill: parent
         z: 90
         visible: uiHintsSwipe.count > 0
@@ -15308,22 +15305,22 @@ Item {
         // quiet attribution line); nothing in the tour touches the board
         readonly property var pages: [
             ["✦", "REFLOAT GLOW", "WELCOME", "Built on Refloat 1.3.1 by Lukáš Hrázký (lukash) and the Refloat community, reimagined with a Neon Future style theme and a bunch of extra features. Swipe through what's new; it takes a minute."],
-            ["◔", "HOME SCREEN", "MAIN VIEW", "Speed, duty and current on the neon speedo. The side and front views tilt with your board, the battery bar shows your real charge. TILT slider and TOP SPEED / MAX DUTY right there (plus MAX AIR; turn it off in Settings › PREFERENCES). POSI and DMF under the footpad switch Refloat's Treat Both Sensors as One and Disable Moving Faults."],
+            ["◔", "HOME SCREEN", "MAIN VIEW", "Speed, duty and current on the neon speedo; the side and front views tilt with your board, the battery bar shows real charge. TILT, TOP SPEED / MAX DUTY and MAX AIR (Settings › PREFERENCES). POSI and DMF under the footpad: Refloat's Treat Both Sensors as One and Disable Moving Faults."],
             ["≡", "PULL-UP SHEET", "SWIPE UP", "Drag the sheet up for TUNES, CONTROL, MIXER, DATA, BOARD STYLE and LEDS. Tap anywhere on the main view (except HORN) to put it away."],
-            ["♫", "HORN", "HOME + CONTROL", "Hold HORN to beep through the motor, no extra hardware. Sound and volume (10/10 = 4 V) in CONTROL › HORN SETTINGS. It stays well within safe, low motor current."],
-            ["⚙", "RIDE SETTINGS", "SETTINGS › RIDE", "Tap the gear, then RIDE. HAPTIC FEEDBACK: the warning tone at your duty or speed. PUSHBACK: when and how much the nose lifts (duty, speed, battery voltage). Both are Refloat's own settings and only save while the board is stopped.", "ride"],
-            ["♪", "THE MIXER", "MIXER TAB", "Your board is an instrument. Ten neon tiles, ten notes, played right through the motor. Tap and hold a tile in LIVE to jam. \u266F adds the sharps as piano black keys; LABELS shows each tile's number and note; the corner button goes full screen."],
+            ["♫", "HORN", "HOME + CONTROL", "Hold HORN to beep through the motor, no extra hardware. Sound and volume (10/10 = 4 V) in CONTROL › HORN SETTINGS. It stays well within safe, low motor current. HANDS-FREE: kick the tail down 3 times fast while riding for beep-beep x3."],
+            ["⚙", "RIDE SETTINGS", "SETTINGS › RIDE", "Gear › RIDE. HAPTIC FEEDBACK: the warning tone at your duty or speed. PUSHBACK: when and how far the nose lifts (duty, speed, voltage). Refloat's own settings; saved while stopped.", "ride"],
+            ["♪", "THE MIXER", "MIXER TAB", "Your board is an instrument: ten neon tiles played through the motor. Hold a tile in LIVE to jam. \u266F adds sharps; LABELS shows numbers and notes; the corner button goes full screen."],
             ["●", "RECORD A MELODY", "MIXER › REC", "Hit REC, then play your tune on the tiles: recording starts with your first note. \u266A BEEP adds a controller beep. The timeline fills as you go; CLEAR to start over."],
             ["▶", "PLAY & SAVE", "MIXER › PLAY / SAVE", "PLAY to hear it back, SAVE to keep it, DONE to make it the melody your board plays when it boots."],
-            ["♥", "MY MELODIES", "CONTROL › MY MELODIES", "All your saved tunes in one place. Tap one to make it your boot melody, ✎ to edit it on the tiles, ⧉ to copy, ✕ to delete. DEFAULT MELODY brings the original back; MELODY VOLUME sets how loud."],
+            ["♥", "MY MELODIES", "CONTROL › MY MELODIES", "Your saved tunes. Tap one for your boot melody; ✎ edit, ⧉ copy, ✕ delete. DEFAULT MELODY brings the original back; MELODY VOLUME sets how loud."],
             ["◢", "BOARD STYLE", "BOARD STYLE TAB", "Pick rails, tire and colors so the board on screen looks like yours."],
             ["◉", "LIGHTS", "LEDS TAB", "HEAD/TAIL LIGHTS: riding and idle effects, colors and brightness (RGB LEDs like Thor), SNOOZE before the board powers off. STATUS BAR: idle and riding animations. All linked with Refloat's settings."],
             ["▮", "BATTERY GAUGE", "LEDS › BATTERY GAUGE", "Pick your cells and pack, then APPLY, for a battery % you can trust, on screen and on the status bar. Saved on each board; the P count comes from VESC Tool."],
             ["♬", "BEEPER", "SETTINGS › RIDE › BEEPER", "Controller beeper on/off with a TEST BEEP and PERSISTENT FATAL BEEP, in Settings (gear) › RIDE. The light module's own beeper stays in LEDS › BEEPER."],
-            ["↻", "UPDATES", "LEDS › UPDATES", "NEW: update your light module (LCM) right from Refloat Glow over Bluetooth. No laptop, no cables, just a few taps. New Refloat Glow releases show up here too. (Your LCM needs the SLCM base firmware for Bluetooth updates.)", "updates"],
-            ["⛨", "GHOSTING PROTECTION", "SETTINGS › WATCHDOG", "Refloat Glow watches both footpad sensors while your board is parked on its tail. A pad that keeps reading high with nobody on it gets a warning; both pads stuck = ghosting alert. One failed pad? WATCHDOG's emergency setting can switch it off until you replace the sensor."],
+            ["↻", "UPDATES", "LEDS › UPDATES", "NEW: update your light module (LCM) from Refloat Glow over Bluetooth, no laptop or cables. New Refloat Glow releases show up here too. (Needs the SLCM base firmware.)", "updates"],
+            ["⛨", "GHOSTING PROTECTION", "SETTINGS › WATCHDOG", "Refloat Glow watches both footpad sensors while parked on its tail: a pad stuck high gets a warning, both stuck = ghosting alert. One failed pad? WATCHDOG's emergency setting can switch it off until replaced."],
             ["★", "CREDIT WHERE IT'S DUE", "THE ORIGINAL", "Refloat Glow builds on Refloat by Lukáš Hrázký (lukash), which itself builds on the Float package by Mitch Lustig, Dado Mista and Nico Aleman. Their work made this project possible. Full credit and appreciation go to the original developers and community.", "credit"],
-            ["⚠", "SAME RIDE", "RIDE WITH CONFIDENCE", "Underneath the new interface, Refloat Glow retains Refloat 1.3.1's core riding behavior, including balance, pushback, footpad handling and alerts. Most additions focus on customization, lighting and sounds. Optional settings such as SPEED CAP can change how your board behaves, so review them carefully."]
+            ["⚠", "SAME RIDE", "RIDE WITH CONFIDENCE", "Underneath, Refloat Glow keeps Refloat 1.3.1's riding behavior (balance, pushback, footpads, alerts); additions are mostly customization, lights and sounds. Optional settings like SPEED CAP change how the board behaves, so review them."]
         ]
 
         MouseArea { anchors.fill: parent }  // block the screen behind (spotlight included)
@@ -15561,7 +15558,6 @@ Item {
                                     width: Math.min(parent.width, 6.5 * unit)
                                     height: 0.75 * unit
                                     Rectangle {
-                                        id: tourUpdPill
                                         anchors.centerIn: parent
                                         width: parent.width - 0.3 * unit
                                         height: 0.55 * unit
@@ -15938,7 +15934,7 @@ Item {
                 // the bar shows (0-9 . % V / space -, ~2.4 KB); Exan if it can't load
                 FontLoader {
                     id: battFont
-                    source: "data:font/ttf;base64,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"
+                    source: "data:font/ttf;base64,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"
                 }
                 readonly property string battFamily: battFont.status === FontLoader.Ready ? battFont.name : "Exan"
 
@@ -16140,7 +16136,6 @@ Item {
                 }
 
                 NeonToolButton {
-                    id: editBoardNameButton
                     Layout.alignment: Qt.AlignVCenter
                     Layout.preferredWidth: 1.1 * unit
                     Layout.preferredHeight: 1.1 * unit
@@ -16205,7 +16200,6 @@ Item {
                     opacity: neonSpeedo.wheelslip ? 0 : 0.75
 
                     Text {
-                        id: miniValue
                         width: parent.width
                         horizontalAlignment: Text.AlignHCenter
                         color: "#ead6ff"
@@ -16306,7 +16300,6 @@ Item {
                 }
 
                 PeakBox {
-                    id: peakDutyStat
                     anchors.top: parent.top
                     anchors.right: parent.right
                     anchors.rightMargin: 0.1 * unit
@@ -16456,7 +16449,6 @@ Item {
                     }
 
                     SwNeonLabel {
-                        id: dutyDialLabel
                         anchors.bottom: parent.bottom
                         anchors.right: parent.right
                         width: parent.height
@@ -16484,7 +16476,6 @@ Item {
             Item {Layout.fillHeight: true}
 
             Item {
-                id: hud
                 Layout.fillWidth: true
                 Layout.preferredHeight: Math.max(hudLeft.contentHeight, pitch.height)
                 Layout.bottomMargin: parent.centralMargin
@@ -16668,7 +16659,6 @@ Item {
                             }
 
                             SwNText {
-                                id: footpadRightAdc
                                 anchors.bottom: parent.bottom
                                 anchors.horizontalCenter: footpadCanvas.horizontalCenter
                                 anchors.horizontalCenterOffset: footpadCanvas.width / 4
@@ -17070,7 +17060,6 @@ Item {
                         }
 
                         SwNeonLabel {
-                            id: batteryCurrentValueUnit
                             anchors.left: batteryCurrentValue.right
                             anchors.baseline: batteryCurrentValue.baseline
                             anchors.leftMargin: 0.04 * unit
@@ -17081,8 +17070,6 @@ Item {
                 }
 
                 Item {
-                    id: hudRight
-
                     anchors.right: parent.right
                     width: parent.width / 2
                     height: parent.height
@@ -17164,7 +17151,6 @@ Item {
                             }
 
                             Path {
-                                id: pitchWheelPath
                                 scale: Qt.size(pitchCanvas.scale, pitchCanvas.scale)
 
                                 PathSvg {path: "M 35.1 8 A 36 36 0 0 1 -35.1 8 M -35.1 -8 A 36 36 0 0 1 35.1 -8 M 18.33 8 A 20 20 0 0 1 -18.33 8 M -18.33 -8 A 20 20 0 0 1 18.33 -8"}
@@ -17562,7 +17548,6 @@ Item {
                         }
 
                         SwNeonValue {
-                            id: pitchPitchValue
                             anchors.bottom: pitchPitchLabel.top
                             width: parent.textWidth
 
@@ -17585,7 +17570,6 @@ Item {
                         }
 
                         SwNeonValue {
-                            id: pitchBalancePitchValue
                             anchors.bottom: pitchBalancePitchLabel.top
                             x: parent.balanceX
                             width: parent.textWidth
@@ -17608,7 +17592,6 @@ Item {
                         }
 
                         Text {
-                            id: pitchSetpointValue
                             anchors.top: pitchSetpointLabel.bottom
                             anchors.right: parent.right
                             width: parent.textWidth
@@ -17626,8 +17609,6 @@ Item {
             Item {Layout.fillHeight: true}
 
             Item {
-                id: middleRow
-
                 property var verticalValueItemWidth: 1.7 * unit
                 property var verticalValueItemHeight: 0.95 * unit
 
@@ -17653,7 +17634,6 @@ Item {
                 }
 
                 SwStat {
-                    id: escTemp
                     anchors.right: parent.right
                     anchors.verticalCenter: parent.verticalCenter
                     labelText: "ESC"
@@ -17677,7 +17657,6 @@ Item {
             // +-4 deg (the package also hard-caps remote tilt at 4 deg), so it
             // can't tilt the nose far enough to drag or dive.
             RowLayout {
-                id: swTiltRow
                 Layout.fillWidth: true
                 Layout.preferredHeight: 0.85 * unit
                 Layout.leftMargin: 0.2 * unit
@@ -18061,7 +18040,6 @@ Item {
         }
         // the hand: neon outline, pointing down at the handle, bobbing
         Canvas {
-            id: sheetHintHand
             width: 0.9 * unit
             height: 1.26 * unit
             anchors.horizontalCenter: parent.horizontalCenter
@@ -18192,7 +18170,6 @@ Item {
             spacing: 0
 
             Item {
-                id: sheetHandle
                 Layout.fillWidth: true
                 Layout.preferredHeight: bottomSheet.handleHeight
 
@@ -18457,7 +18434,6 @@ Item {
                                         }
 
                                         SwDText {
-                                            id: tuneButtonHelpText
                                             width: parent.width
                                             anchors.bottom: parent.bottom
 
@@ -18481,7 +18457,6 @@ Item {
                                     }
 
                                     SwDText {
-                                        id: tuneButtonDiffCount
                                         anchors.bottom: parent.bottom
                                         anchors.right: parent.right
 
@@ -18528,7 +18503,6 @@ Item {
                     }
 
                     FloatingToolButton {
-                        id: downloadTunesButton
                         anchors.right: parent.right
                         anchors.top: parent.top
                         strokeColor: swTheme.neonGreen
@@ -18562,7 +18536,6 @@ Item {
                         }
 
                         SwLText {
-                            id: movementControlsHeader
                             anchors.horizontalCenter: parent.horizontalCenter
 
                             // Refloat Glow: section headings in neon green digital font
@@ -18656,7 +18629,7 @@ Item {
                             width: parent.width
                             font.pixelSize: fontSizeNormal
                             wrapMode: Text.WordWrap
-                            text: "DMF: lifting your foot off the sensor won't stop the board while you ride forward (Refloat's Disable Moving Faults). Needs correct speed calibration and a tail-heavy board."
+                            text: "DMF: lifting off the sensor won't stop the board while riding forward (Refloat's Disable Moving Faults). Needs correct speed calibration and a tail-heavy board."
                         }
                         SwPill {
                             anchors.horizontalCenter: parent.horizontalCenter
@@ -18792,6 +18765,109 @@ Item {
                             value: swSettings.hornBuzzFreq
                             from: 30; to: 150; step: 5; suffix: " Hz"
                             onMoved: { swSettings.hornBuzzFreq = newValue; hornSettingsSender.changed(); }
+                        }
+
+                        // rf224: HANDS-FREE horn - three quick tail kicks while riding
+                        SwNeonLabel {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            font.pixelSize: 0.3 * unit
+                            text: "HANDS-FREE HORN"
+                        }
+
+                        Row {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            spacing: 0.12 * unit
+                            readonly property bool on: (swSettings.kickHorn & 1) !== 0
+
+                            SwPill {
+                                label: parent.on ? "ON" : "OFF"
+                                minWidth: 1.1 * unit
+                                lit: parent.on
+                                onClicked: { swSettings.kickHorn ^= 1; hornSettingsSender.changed(); }
+                            }
+                            Repeater {
+                                model: ["LOW", "MED", "HIGH"]
+                                SwPill {
+                                    label: modelData
+                                    minWidth: 1.1 * unit
+                                    opacity: parent.on ? 1 : 0.4
+                                    lit: parent.on && ((swSettings.kickHorn >> 1) & 3) === index
+                                    onClicked: { swSettings.kickHorn = (swSettings.kickHorn & 1) | (index << 1); hornSettingsSender.changed(); }
+                                }
+                            }
+                        }
+
+                        SwLText {
+                            width: parent.width
+                            horizontalAlignment: Text.AlignHCenter
+                            wrapMode: Text.WordWrap
+                            font.pixelSize: fontSizeSmall
+                            text: !kickHorn.onBoard ? "Needs this package on the board (install it, then reconnect)."
+                                : "Kick the tail down 3 times fast (1.5 s) while riding: beep-beep x3. HIGH needs the smallest kick."
+                        }
+
+                        // practice strip: live tail dip vs. the threshold, and the kicks counted
+                        Rectangle {
+                            id: kickStrip
+                            visible: kickHorn.onBoard && (swSettings.kickHorn & 1) !== 0
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            width: Math.min(parent.width, 8 * unit)
+                            height: 1.25 * unit
+                            radius: 0.15 * unit
+                            color: "#140a26"
+                            border.color: swTheme.neonPurple
+                            border.width: 1
+                            Binding { target: kickHorn; property: "watching"; value: kickStrip.visible && bottomStackTabs.currentIndex === 1 && bottomSheet.fraction > 0.5 }
+
+                            // dip bar: 0 at the left, the threshold line at 2/3
+                            Item {
+                                anchors.left: parent.left
+                                anchors.right: kickDots.left
+                                anchors.margins: 0.2 * unit
+                                anchors.verticalCenter: parent.verticalCenter
+                                height: 0.32 * unit
+                                Rectangle { anchors.fill: parent; radius: height / 2; color: "#2a1a48" }
+                                Rectangle {
+                                    height: parent.height
+                                    radius: height / 2
+                                    width: parent.width * Math.max(0, Math.min(1, kickHorn.dip / (kickHorn.thr * 1.5)))
+                                    color: kickHorn.dip > kickHorn.thr ? swTheme.neonGreen : swTheme.neonPurple
+                                }
+                                Rectangle { x: parent.width * 2 / 3; width: 2; height: parent.height + 0.16 * unit; anchors.verticalCenter: parent.verticalCenter; color: "#FFB300" }
+                                Text {
+                                    anchors.top: parent.bottom
+                                    anchors.topMargin: 0.04 * unit
+                                    text: kickHorn.riding ? "TAIL DIP" : "TAIL DIP · counts, beeps only riding"
+                                    color: "#b98cff"
+                                    font.family: "Exan"
+                                    font.pixelSize: 0.16 * unit
+                                }
+                            }
+                            Row {
+                                id: kickDots
+                                anchors.right: kickTest.left
+                                anchors.rightMargin: 0.2 * unit
+                                anchors.verticalCenter: parent.verticalCenter
+                                spacing: 0.1 * unit
+                                Repeater {
+                                    model: 3
+                                    Rectangle {
+                                        width: 0.28 * unit; height: width; radius: width / 2
+                                        color: index < kickHorn.count ? swTheme.neonGreen : "transparent"
+                                        border.color: swTheme.neonGreen
+                                        border.width: 2
+                                    }
+                                }
+                            }
+                            SwPill {
+                                id: kickTest
+                                anchors.right: parent.right
+                                anchors.rightMargin: 0.15 * unit
+                                anchors.verticalCenter: parent.verticalCenter
+                                label: "TEST"
+                                minWidth: 1.0 * unit
+                                onClicked: kickHorn.ask(true)
+                            }
                         }
 
                         // boot melody: OFF / DEFAULT / CUSTOM, CUSTOM MELODY editor, TEST

@@ -340,12 +340,21 @@
           </div>
           <div id="fsActive" style="text-align:center;font-size:12px;color:var(--green)"></div></div>
           <div class="secTitle neonL" style="font-size:16px;margin-top:14px">DISABLE MOVING FAULTS</div><!-- rf182 -->
-          <p style="font-size:12px;color:#d6ffe4;margin:0 4px">DMF: lifting your foot off the sensor won't stop the board while you ride forward (Refloat's Disable Moving Faults). Needs correct speed calibration and a tail-heavy board.</p>
+          <p style="font-size:12px;color:#d6ffe4;margin:0 4px">DMF: lifting off the sensor won't stop the board while riding forward (Refloat's Disable Moving Faults). Needs correct speed calibration and a tail-heavy board.</p>
           <div class="pills"><div class="pill" id="dmfPill">DMF OFF</div></div>
           <div class="secTitle neonL" style="font-size:16px;margin-top:14px">HORN SETTINGS</div>
           <p style="font-size:12px;color:#d6ffe4;margin:0 4px">Only for the HORN button (separate from Haptic Feedback). A beep, no motor buzz; while riding only below 60% duty, never over a real warning.</p>
           <div style="display:flex;justify-content:center;margin:8px 0"><div id="hornMode" style="display:flex;border:2px solid var(--purple);border-radius:999px;background:#0b0718;padding:2px"><div data-v="0" style="padding:5px 14px;border-radius:999px;font-family:Orbitron,monospace;font-size:10px;cursor:pointer">SIMPLE</div><div data-v="1" style="padding:5px 14px;border-radius:999px;font-family:Orbitron,monospace;font-size:10px;cursor:pointer">ADVANCED</div></div></div>
           <div id="hornSteps"></div>
+          <!-- rf224: hands-free horn (three quick tail kicks while riding) -->
+          <div class="secTitle neonL" style="font-size:12px;margin-top:10px">HANDS-FREE HORN</div>
+          <div class="pills" id="kickPills"></div>
+          <p style="font-size:12px;color:#d6ffe4;margin:2px 4px;text-align:center">Kick the tail down 3 times fast (1.5 s) while riding: beep-beep x3. HIGH needs the smallest kick.</p>
+          <div id="kickStrip" style="display:flex;align-items:center;gap:10px;margin:6px auto;max-width:330px;padding:10px;border:1px solid var(--purple);border-radius:8px;background:#140a26">
+            <div style="flex:1;position:relative;height:12px;border-radius:6px;background:#2a1a48"><i id="kickBar" style="position:absolute;left:0;top:0;bottom:0;width:0;border-radius:6px;background:var(--purple)"></i><b style="position:absolute;left:66.7%;top:-4px;bottom:-4px;width:2px;background:#FFB300"></b><span class="neonL" style="position:absolute;top:15px;font-size:8px">TAIL DIP</span></div>
+            <div id="kickDots" style="display:flex;gap:4px"></div>
+            <div class="pill" id="kickTest">TEST</div>
+          </div>
           <div class="secTitle neonL" style="font-size:12px;margin-top:10px">BOOT MELODY</div>
           <div class="pills" id="melBoot"></div>
           <div id="melVolSteps"></div>
@@ -394,7 +403,7 @@
             <div class="ledTile wide" data-w="bar" style="height:92px"><canvas id="statusArt" style="display:none;position:absolute;left:8px;right:8px;top:6px;width:calc(100% - 16px);height:94px"></canvas><span class="bArt"><i style="--i:0"></i><i style="--i:1"></i><i style="--i:2"></i><i style="--i:3"></i><i style="--i:4"></i><i style="--i:5"></i><i style="--i:6"></i><i style="--i:7"></i><i style="--i:8"></i><i style="--i:9"></i></span><b>STATUS BAR</b><small id="ltBar"></small><i>&#8250;</i></div>
           </div>
           <div class="ledCard" id="ledsSnzCard" style="display:none"><div class="cardT" style="position:relative">SNOOZE<span id="snzHelp" style="position:absolute;right:2px;top:50%;transform:translateY(-50%);width:22px;height:22px;line-height:19px;border:2px solid var(--purple);border-radius:50%;color:var(--green);font-size:13px;cursor:pointer;box-sizing:border-box;text-align:center">?</span></div><div id="ledsSnzSteps"></div></div>
-          <div class="ledCard" id="ledsBeepCard" style="display:none"><div class="pills"><div class="pill" id="ledsBeepP"></div><div class="pill on" id="ledsTestBeep">&#9834; TEST BEEP</div></div><p class="ledHint" style="text-align:center">Refloat's beeper. OFF also mutes the warnings.</p><div class="pills" style="align-items:center"><div class="pill" id="ledsFatalP"></div><span id="fatalHelp" style="display:inline-block;width:22px;height:22px;line-height:19px;border:2px solid var(--purple);border-radius:50%;color:var(--green);font:13px Orbitron,monospace;cursor:pointer;box-sizing:border-box;text-align:center">?</span></div><p class="ledHint" style="text-align:center">Keeps beeping after a fault until the board is power-cycled.</p></div>
+          <div class="ledCard" id="ledsBeepCard" style="display:none"><div class="pills"><div class="pill" id="ledsBeepP"></div><div class="pill on" id="ledsTestBeep">&#9834; TEST BEEP</div></div><p class="ledHint" style="text-align:center">Refloat's beeper. OFF also mutes the warnings.</p><div class="pills" style="align-items:center"><div class="pill" id="ledsFatalP"></div><span id="fatalHelp" style="display:inline-block;width:22px;height:22px;line-height:19px;border:2px solid var(--purple);border-radius:50%;color:var(--green);font:13px Orbitron,monospace;cursor:pointer;box-sizing:border-box;text-align:center">?</span></div><p class="ledHint" style="text-align:center">Keeps beeping after a fault until the board is power-cycled.</p><p class="ledHint" style="text-align:center;opacity:.7;margin:2px 0">Simulator only:</p><div class="pills"><div class="pill" id="simFault">PRETEND A FAULT</div></div></div>
           <div class="pills" id="ledsWaitBox" style="display:none"><div class="pill on" id="ledsWaitP">&#10003; APPLY WAITING LED CHANGES</div></div>
           <div class="ledTiles" id="rgbTileBox"><div class="ledTile wide" data-w="rgb"><span class="g">&#9672;</span><b>RGB LIGHTS</b><small id="ltRgb"></small><i>&#8250;</i></div></div>
           <p style="font-size:11px;color:var(--text);text-align:center;margin:8px 6px">These are Refloat's LED settings (VESC Tool &#8250; Refloat Cfg &#8250; LEDs), kept in step both ways, so they work the same on every controller.</p>
@@ -507,7 +516,7 @@
           <div class="ledCard"><div class="cardT">TAIL LIGHT</div><div id="rsTail"></div><div id="rsTailC"></div><div class="cardSep"></div><div id="rsRear"></div><div id="rsRearC"></div></div>
           <div class="ledCard"><div class="cardT">BRIGHTNESS</div><div id="rsBriR"></div><div id="rsBriI"></div></div>
           <div class="pills"><div class="pill on" id="rgbRestore">RESTORE DEFAULTS</div></div>
-          <p class="ledHint">RIDING: while engaged; IDLE: otherwise. Each effect starts in its own colors. IDLE OFF: dark when idle. RESTORE DEFAULTS: solid white / red while riding, off when idle. ADVANCED: second color, speed, tail brightness, OFF WHEN LIFTED.</p>
+          <p class="ledHint">RIDING: while engaged; IDLE: otherwise. Each effect starts in its own colors. IDLE OFF: dark when idle. RESTORE DEFAULTS: white / red riding, off idle. ADVANCED: second color, speed, tail brightness, OFF WHEN LIFTED.</p>
         </div>
         <div id="rgbAdv">
         <div class="ledCard autoCard"><div class="cardT">APPLY</div><div class="pills"><div class="pill autoP"></div></div><p class="ledHint autoHint"></p></div>
@@ -871,22 +880,22 @@ $('btnEdit').onclick = () => {
 // rf87: Neon Future tour (SETTINGS > PREFERENCES > SHOW TIPS & TRICKS), same pages as rinkTour in ui.qml.in
 const TOUR = [
   ["✦", "REFLOAT GLOW", "WELCOME", "Built on Refloat 1.3.1 by Lukáš Hrázký (lukash) and the Refloat community, reimagined with a Neon Future style theme and a bunch of extra features. Swipe through what's new; it takes a minute."],
-  ["◔", "HOME SCREEN", "MAIN VIEW", "Speed, duty and current on the neon speedo. The side and front views tilt with your board, the battery bar shows your real charge. TILT slider and TOP SPEED / MAX DUTY right there (plus MAX AIR; turn it off in Settings › PREFERENCES). POSI and DMF under the footpad switch Refloat's Treat Both Sensors as One and Disable Moving Faults."],
+  ["◔", "HOME SCREEN", "MAIN VIEW", "Speed, duty and current on the neon speedo; the side and front views tilt with your board, the battery bar shows real charge. TILT, TOP SPEED / MAX DUTY and MAX AIR (Settings › PREFERENCES). POSI and DMF under the footpad: Refloat's Treat Both Sensors as One and Disable Moving Faults."],
   ["≡", "PULL-UP SHEET", "SWIPE UP", "Drag the sheet up for TUNES, CONTROL, MIXER, DATA, BOARD STYLE and LEDS. Tap anywhere on the main view (except HORN) to put it away."],
-  ["♫", "HORN", "HOME + CONTROL", "Hold HORN to beep through the motor, no extra hardware. Sound and volume (10/10 = 4 V) in CONTROL › HORN SETTINGS. It stays well within safe, low motor current."],
-  ["⚙", "RIDE SETTINGS", "SETTINGS › RIDE", "Tap the gear, then RIDE. HAPTIC FEEDBACK: the warning tone at your duty or speed. PUSHBACK: when and how much the nose lifts (duty, speed, battery voltage). Both are Refloat's own settings and only save while the board is stopped.", "ride"],
-  ["♪", "THE MIXER", "MIXER TAB", "Your board is an instrument. Ten neon tiles, ten notes, played right through the motor. Tap and hold a tile in LIVE to jam. \u266F adds the sharps as piano black keys; LABELS shows each tile's number and note; the corner button goes full screen."],
+  ["♫", "HORN", "HOME + CONTROL", "Hold HORN to beep through the motor, no extra hardware. Sound and volume (10/10 = 4 V) in CONTROL › HORN SETTINGS. It stays well within safe, low motor current. HANDS-FREE: kick the tail down 3 times fast while riding for beep-beep x3."],
+  ["⚙", "RIDE SETTINGS", "SETTINGS › RIDE", "Gear › RIDE. HAPTIC FEEDBACK: the warning tone at your duty or speed. PUSHBACK: when and how far the nose lifts (duty, speed, voltage). Refloat's own settings; saved while stopped.", "ride"],
+  ["♪", "THE MIXER", "MIXER TAB", "Your board is an instrument: ten neon tiles played through the motor. Hold a tile in LIVE to jam. \u266F adds sharps; LABELS shows numbers and notes; the corner button goes full screen."],
   ["●", "RECORD A MELODY", "MIXER › REC", "Hit REC, then play your tune on the tiles: recording starts with your first note. The timeline fills as you go; CLEAR to start over."],
   ["▶", "PLAY & SAVE", "MIXER › PLAY / SAVE", "PLAY to hear it back, SAVE to keep it, DONE to make it the melody your board plays when it boots."],
-  ["♥", "MY MELODIES", "CONTROL › MY MELODIES", "All your saved tunes in one place. Tap one to make it your boot melody, ✎ to edit it on the tiles, ⧉ to copy, ✕ to delete. DEFAULT MELODY brings the original back; MELODY VOLUME sets how loud."],
+  ["♥", "MY MELODIES", "CONTROL › MY MELODIES", "Your saved tunes. Tap one for your boot melody; ✎ edit, ⧉ copy, ✕ delete. DEFAULT MELODY brings the original back; MELODY VOLUME sets how loud."],
   ["◢", "BOARD STYLE", "BOARD STYLE TAB", "Pick rails, tire and colors so the board on screen looks like yours."],
   ["◉", "LIGHTS", "LEDS TAB", "HEAD/TAIL LIGHTS: riding and idle effects, colors and brightness (RGB LEDs like Thor), SNOOZE before the board powers off. STATUS BAR: idle and riding animations. All linked with Refloat's settings."],
   ["▮", "BATTERY GAUGE", "LEDS › BATTERY GAUGE", "Pick your cells and pack, then APPLY, for a battery % you can trust, on screen and on the status bar. Saved on each board; the P count comes from VESC Tool."],
   ["♬", "BEEPER", "SETTINGS › RIDE › BEEPER", "Controller beeper on/off with a TEST BEEP and PERSISTENT FATAL BEEP, in Settings (gear) › RIDE. The light module's own beeper stays in LEDS › BEEPER."],
-  ["↻", "UPDATES", "LEDS › UPDATES", "NEW: update your light module (LCM) right from Refloat Glow over Bluetooth. No laptop, no cables, just a few taps. New Refloat Glow releases show up here too. (Your LCM needs the SLCM base firmware for Bluetooth updates.)", "updates"],
-  ["⛨", "GHOSTING PROTECTION", "SETTINGS › WATCHDOG", "Refloat Glow watches both footpad sensors while your board is parked on its tail. A pad that keeps reading high with nobody on it gets a warning; both pads stuck = ghosting alert. One failed pad? WATCHDOG's emergency setting can switch it off until you replace the sensor."],
+  ["↻", "UPDATES", "LEDS › UPDATES", "NEW: update your light module (LCM) from Refloat Glow over Bluetooth, no laptop or cables. New Refloat Glow releases show up here too. (Needs the SLCM base firmware.)", "updates"],
+  ["⛨", "GHOSTING PROTECTION", "SETTINGS › WATCHDOG", "Refloat Glow watches both footpad sensors while parked on its tail: a pad stuck high gets a warning, both stuck = ghosting alert. One failed pad? WATCHDOG's emergency setting can switch it off until replaced."],
   ["★", "CREDIT WHERE IT'S DUE", "THE ORIGINAL", "Refloat Glow builds on Refloat by Lukáš Hrázký (lukash), which itself builds on the Float package by Mitch Lustig, Dado Mista and Nico Aleman. Their work made this project possible. Full credit and appreciation go to the original developers and community.", "credit"],
-  ["⚠", "SAME RIDE", "RIDE WITH CONFIDENCE", "Underneath the new interface, Refloat Glow retains Refloat 1.3.1's core riding behavior, including balance, pushback, footpad handling and alerts. Most additions focus on customization, lighting and sounds. Optional settings such as SPEED CAP can change how your board behaves, so review them carefully."]
+  ["⚠", "SAME RIDE", "RIDE WITH CONFIDENCE", "Underneath, Refloat Glow keeps Refloat 1.3.1's riding behavior (balance, pushback, footpads, alerts); additions are mostly customization, lights and sounds. Optional settings like SPEED CAP change how the board behaves, so review them."]
 ];
 let tourI = 0, tourX = null;
 // rf175: LIGHTS page: both kinds of boards, yours first (lightsText in ui.qml.in)
@@ -1019,7 +1028,7 @@ $('msLink').onclick = () => {
     + 'How it works: the limit is VESC\'s Max ERPM (motor electrical RPM), not a speed. The app turns your speed into ERPM with three values from VESC Tool › Motor Settings › Additional Info: wheel diameter, motor poles and gear ratio.<br><br>'
     + 'ERPM = wheel RPM × gear ratio × motor poles ÷ 2 (electrical RPM counts pole pairs: a 30-pole Hypercore has 15).<br><br>'
     + 'Your board now: wheel ' + (MS.d * 39.3701).toFixed(1) + '" (' + Math.round(MS.d * 1000) + ' mm), ' + MS.poles + ' poles, gear ' + MS.gear.toFixed(2) + ' → 1 mph ≈ ' + Math.round(1.609344 * (1000 / 60) / (Math.PI * MS.d) * (MS.poles / 2) * MS.gear) + ' ERPM.<br><br>'
-    + '<b style="color:#ff2b4f">If any of these is entered wrong, the app\'s speed is wrong too and the limit kicks in at a different real speed: the board can NOSEDIVE sooner than you expect.</b><br><br>'
+    + '<b style="color:#ff2b4f">If any of these is wrong, the speed is wrong too and the limit hits at another real speed: the board can NOSEDIVE sooner than expected.</b><br><br>'
     + 'Check it first: ride at a steady speed with a GPS speed app and compare it to the speed shown here. If they don\'t match, fix the values in VESC Tool before setting a limit.<br><br>Set it well above your fastest riding. Re-check after changing the wheel or tire. Ride at your own risk.</div>'
     + '<label style="display:flex;gap:8px;align-items:center;margin-top:10px;color:#ead6ff;font-size:13px"><input type="checkbox" id="msAck"> I understand and accept these terms</label>'
     + '<div class="btns"><button data-close>CANCEL</button><button class="pri" data-ok id="msOk" disabled style="opacity:.4">CONTINUE</button></div>', () => { if (!$('msAck').checked) return false; setTimeout(msPanel, 50); });
@@ -1029,7 +1038,7 @@ renderMs();
 // rf90: the tour opens once on first start (SKIP closes it)
 // rf93: disclaimer each time the UI opens (until "don't show again"), then the tour on first start
 function disclaimerOpen() {
-  modal('<h3>BEFORE YOU START</h3><div style="max-height:62vh;overflow:auto"><div style="font-size:13px;line-height:1.45;color:#39ff7a;font-style:italic;text-align:center;margin-bottom:10px;text-shadow:0 0 6px rgba(57,255,122,.45)">None of this would be possible without all the hard work Lukáš Hrázký (lukash) and the Refloat community have put into Refloat. Thank you!</div><div style="text-align:center;margin:0 0 12px"><div style="font-family:Orbitron,monospace;font-size:11px;letter-spacing:1px;color:#b14dff;margin-bottom:4px">SUPPORT REFLOAT DEVELOPMENT</div><div style="font-size:12px;line-height:1.45;color:#d6ffe4;margin-bottom:8px">Refloat is a community-driven project made possible by countless hours of work. If you\'d like to show your appreciation and support its continued development, you can donate directly to Lukáš. Completely optional.</div><a href="https://riddimrider.one/donate/" target="_blank" rel="noopener" style="display:inline-block;font-family:Orbitron,monospace;font-size:11px;color:#39ff7a;border:1px solid #39ff7a;border-radius:999px;padding:5px 14px;text-decoration:none">DONATE TO REFLOAT \u2197</a></div><div style="font-size:13px;line-height:1.45;color:#d6ffe4">Refloat Glow is an unofficial side project, built for fun, to make a few things simpler, like the LED controls. It\'s not an official Refloat release.<br><br>Everything in Refloat Glow works off your current Refloat settings: tunes, lights, sounds and the rest read and write Refloat\'s own configuration.<br><br>To use its features properly you need a working board that is set up and rides correctly on Refloat, and working LEDs for the light features.<br><br>Based on Refloat 1.3.1 (riding code unchanged). Refloat 1.3 rides differently from 1.2.x, so if you\'re coming from Refloat Glow 1.2.3 or an older Refloat your board will likely feel noticeably different and your tune may need adjusting.<br><br>All credit goes to Lukáš Hrázký (lukash), the author of Refloat, and to the original Float package authors (Mitch Lustig, Dado Mista, Nico Aleman). I take zero credit for any of it.<br><br>If something doesn\'t work, check the board and its Refloat settings in VESC Tool first. As always, ride at your own risk.</div>'
+  modal('<h3>BEFORE YOU START</h3><div style="max-height:62vh;overflow:auto"><div style="font-size:13px;line-height:1.45;color:#39ff7a;font-style:italic;text-align:center;margin-bottom:10px;text-shadow:0 0 6px rgba(57,255,122,.45)">None of this would be possible without all the hard work Lukáš Hrázký (lukash) and the Refloat community have put into Refloat. Thank you!</div><div style="text-align:center;margin:0 0 12px"><div style="font-family:Orbitron,monospace;font-size:11px;letter-spacing:1px;color:#b14dff;margin-bottom:4px">SUPPORT REFLOAT DEVELOPMENT</div><div style="font-size:12px;line-height:1.45;color:#d6ffe4;margin-bottom:8px">Refloat is a community project built with countless hours of work. To support it, you can donate directly to Lukáš. Completely optional.</div><a href="https://riddimrider.one/donate/" target="_blank" rel="noopener" style="display:inline-block;font-family:Orbitron,monospace;font-size:11px;color:#39ff7a;border:1px solid #39ff7a;border-radius:999px;padding:5px 14px;text-decoration:none">DONATE TO REFLOAT \u2197</a></div><div style="font-size:13px;line-height:1.45;color:#d6ffe4">Refloat Glow is an unofficial side project, built for fun, to make a few things simpler, like the LED controls. It\'s not an official Refloat release.<br><br>Everything in Refloat Glow works off your current Refloat settings: tunes, lights, sounds and the rest read and write Refloat\'s own configuration.<br><br>To use its features properly you need a working board that is set up and rides correctly on Refloat, and working LEDs for the light features.<br><br>Based on Refloat 1.3.1 (riding code unchanged). Refloat 1.3 rides differently from 1.2.x, so if you\'re coming from Refloat Glow 1.2.3 or an older Refloat your board will likely feel noticeably different and your tune may need adjusting.<br><br>All credit goes to Lukáš Hrázký (lukash), the author of Refloat, and to the original Float package authors (Mitch Lustig, Dado Mista, Nico Aleman). I take zero credit for any of it.<br><br>If something doesn\'t work, check the board and its Refloat settings in VESC Tool first. As always, ride at your own risk.</div>'
     + '<label style="display:flex;gap:8px;align-items:center;margin-top:10px;color:#ead6ff;font-size:13px"><input type="checkbox" id="dcHide"> Don\'t show this again (until the next update)</label>'
     + '</div><div class="btns"><button class="pri" data-ok>CONTINUE \u203A</button></div>', () => { if ($('dcHide').checked) { P.hideDisclaimerVer = PKG_VER; save(); } setTimeout(tourOpen, 200); });  // rf178: the tour follows every start notice; rf177: one page (the AI-code page and BACK TO REFLOAT 1.2.3 removed)
 }
@@ -1490,6 +1499,62 @@ function renderHorn() {
     paint(); box.appendChild(row);
   });
 }
+// rf224: hands-free horn. The simulator board's pitch is the tail dip;
+// three quick kicks (each up to 0.6 s, within 1.5 s) while riding play
+// beep-beep x3 (same rules as src/kick_horn.c)
+const KICK_THR = [6, 4.5, 3];
+const kick = { base: 0, down: false, t0: 0, first: 0, count: 0, fire: -1e9, dip: 0 };
+function kickBeeps() {
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext, ac = new AC(), t = ac.currentTime;
+    const hz = P.hAdv ? P.hBeepHz || 495 : simplePitchHz(P.hsPitch || 5);
+    for (let c = 0; c < 3; c++) for (const off of [0, 0.2]) {
+      const o = ac.createOscillator(), g = ac.createGain(), s = t + c * 0.62 + off;
+      o.type = 'square'; o.frequency.value = hz; g.gain.value = 0; g.gain.setValueAtTime(0.05 + hornVolume() * 0.02, s); g.gain.setValueAtTime(0, s + 0.12);
+      o.connect(g); g.connect(ac.destination); o.start(s); o.stop(s + 0.13);
+    }
+    setTimeout(() => ac.close(), 2200);
+  } catch (e) {}
+}
+function kickPaint() {
+  const on = (P.kickHorn ?? 2) & 1, sens = ((P.kickHorn ?? 2) >> 1) & 3, box = $('kickPills');
+  box.innerHTML = '';
+  ['ON', 'LOW', 'MED', 'HIGH'].forEach((t, i) => {
+    const b = document.createElement('div'); b.className = 'pill';
+    b.textContent = i ? t : (on ? 'ON' : 'OFF');
+    b.classList.toggle('on', i ? on && sens === i - 1 : !!on);
+    if (i && !on) b.style.opacity = 0.4;
+    b.onclick = () => { P.kickHorn = i ? (on | ((i - 1) << 1)) : ((P.kickHorn ?? 2) ^ 1); save(); kickPaint(); };
+    box.appendChild(b);
+  });
+  $('kickStrip').style.display = on ? 'flex' : 'none';
+  $('kickDots').innerHTML = [0, 1, 2].map(i => '<i style="width:11px;height:11px;border-radius:50%;border:2px solid var(--green);background:' + (i < kick.count ? 'var(--green)' : 'none') + '"></i>').join('');
+  const thr = KICK_THR[sens];
+  $('kickBar').style.width = Math.max(0, Math.min(100, 100 * kick.dip / (thr * 1.5))) + '%';
+  $('kickBar').style.background = kick.dip > thr ? 'var(--green)' : 'var(--purple)';
+}
+setInterval(() => {
+  const cfg = P.kickHorn ?? 2, now = Date.now() / 1000;
+  if (!(cfg & 1) || S.mode !== 'running') { kick.down = false; kick.count = 0; kick.base = S.pitch || 0; kick.dip = 0; }
+  else {
+    const thr = KICK_THR[(cfg >> 1) & 3], p = S.pitch || 0;
+    kick.dip = Math.abs(p - kick.base);  // simulator: either way counts
+    if (!kick.down) {
+      if (kick.dip < thr / 2) kick.base += (p - kick.base) * 0.04;
+      if (kick.dip > thr) { kick.down = true; kick.t0 = now; }
+      if (kick.count && now - kick.first > 1.5) kick.count = 0;
+    } else if (now - kick.t0 > 0.6) { kick.count = 0; if (kick.dip < thr * 0.4) kick.down = false; }
+    else if (kick.dip < thr * 0.4) {
+      kick.down = false;
+      if (!kick.count || now - kick.first > 1.5) { kick.count = 1; kick.first = now; } else kick.count++;
+      if (kick.count >= 3) { kick.count = 0; if (now - kick.fire > 2.5 && Math.abs(S.speed || 0) > 1.5) { kick.fire = now; kickBeeps(); toast('Hands-free horn: beep-beep x3'); } }
+    }
+  }
+  if ($('kickStrip') && $('kickStrip').offsetParent) kickPaint();
+}, 33);
+$('kickTest').onclick = kickBeeps;
+kickPaint();
+
 // boot melody: pitch levels 1, 2, 3 (300, 375, 450 Hz), 0.5 s each, at the horn volume
 function hornVolume() { return P.hAdv ? Math.min(4, P.hBeep) : P.hsVol * 0.4; }  // volts (rf81: 10/10 = 4 V)
 // boot melody: its own volume, 1-10 -> 0.25-2.5 V (capped low on purpose)
@@ -2198,7 +2263,7 @@ function batApply() {
   if (!batDirty()) return;
   if (!batAhDiffers()) { batCommit(); return; }
   const ah = batPackAh(), now = vescAh();
-  modal('<h3>OVERWRITE VESC TOOL\'S VALUE?</h3><p style="color:#ead6ff;font-size:13px;line-height:1.45">' + (now > 0 ? 'Battery Capacity in VESC Tool is ' + now.toFixed(1) + ' Ah. Overwrite it with ' : "Battery Capacity in VESC Tool isn't set. Set it to ") + ah.toFixed(1) + ' Ah (' + batPar() + 'P x ' + batCur().name + ' ' + (batCap() / 1000).toFixed(1) + ' Ah)?</p><p style="color:#ead6ff;font-size:13px;line-height:1.45">VESC uses it for its Wh and range estimates. Saved to the board\'s motor settings, only while it\'s stopped. KEEP leaves VESC Tool as it is; the gauge is saved either way.</p><div class="btns"><button id="batKeep">KEEP</button><button class="pri" data-ok>OVERWRITE</button></div>',
+  modal('<h3>OVERWRITE VESC TOOL\'S VALUE?</h3><p style="color:#ead6ff;font-size:13px;line-height:1.45">' + (now > 0 ? 'Battery Capacity in VESC Tool is ' + now.toFixed(1) + ' Ah. Overwrite it with ' : "Battery Capacity in VESC Tool isn't set. Set it to ") + ah.toFixed(1) + ' Ah (' + batPar() + 'P x ' + batCur().name + ' ' + (batCap() / 1000).toFixed(1) + ' Ah)?</p><p style="color:#ead6ff;font-size:13px;line-height:1.45">VESC uses it for Wh and range. Saved to the motor settings while stopped. KEEP leaves VESC Tool as is; the gauge saves either way.</p><div class="btns"><button id="batKeep">KEEP</button><button class="pri" data-ok>OVERWRITE</button></div>',
     () => {
       if (window.RF_VESCAH) window.RF_VESCAH.set(ah, (t) => { toast(t); renderBattery(); });
       else { P.simVescAh = ah; toast("VESC Tool's Battery Capacity is now " + ah.toFixed(1) + ' Ah'); }
@@ -2311,6 +2376,19 @@ $('fatalHelp').onclick = e => { e.stopPropagation();
     "Saved to the board only while it's " + G('stopped') + ". Refloat's default is ON."
   ].map(t => '<p style="color:#ead6ff;font-size:13px;line-height:1.45;margin:0 0 10px">' + t + '</p>').join('') + '<div class="btns"><button class="pri" data-close>GOT IT</button></div>');
 };
+// rf225: soft prompt when Persistent Fatal Error kicks in (ui.qml.in pfePrompt)
+function pfePrompt(reason, still) {
+  if ($('modal').classList.contains('on')) return;
+  modal('<div id="pfeBox"><h3 style="color:#ff4d6d">\u26A0 FATAL ERROR</h3>' + [
+    'The controller reported: ' + (reason || 'a fault (no name given)') + (still ? ' (still happening).' : " (it's over now)."),
+    "Persistent Fatal Error keeps beeping until it's cleared. A short fault can come from a hard landing, airtime or a curb drop; a repeating one needs checking before you ride.",
+    'IGNORE clears it this once. TURN PFE OFF stops it staying on after a fault (saved when the board is stopped). Tap the status text for all alerts.'
+  ].map(t => '<p style="color:#ead6ff;font-size:13px;line-height:1.45;margin:0 0 10px">' + t + '</p>').join('')
+    + '<div class="btns"><button data-close>IGNORE</button><button class="pri" data-close id="pfeOff">TURN PFE OFF</button></div></div>');
+  $('pfeOff').addEventListener('click', () => { P.fatalPersist = false; save(); renderLedsSoft(); toast('Persistent Fatal Error: OFF'); });
+}
+$('simFault').onclick = e => { e.stopPropagation(); if (P.fatalPersist === false) { toast('PFE is off: the fault beeps only while it happens'); return; } pfePrompt('FAULT_CODE_ABS_OVER_CURRENT', false); };
+
 // any change inside an ADVANCED view while AUTO APPLY is off waits
 $('ledWin').addEventListener('click', e => {
   if (!manual() || curLedWin === 'battery' || e.target.closest('.autoCard') || e.target.closest('#applyBar') || e.target.id === 'ledWinBack' || e.target.closest('#rgbSimpleP,#rgbAdvP,#barSimpleP,#barAdvP')) return;
@@ -3582,9 +3660,9 @@ renderDmf();
         + '<br><span style="color:var(--green)">New: ADC' + pick + ' 5.00 V (never reached: switched off) · ADC' + g + ' unchanged · Posi ON</span>'
         + (p.err ? '<br><span style="color:#ff2b4f">' + esc(p.err) + '</span>' : '<br>Only ADC' + g + ' will engage the board. Your original values are kept for RESTORE.');
     };
-    modal('<h3 style="color:#ff2b4f">⚠ EMERGENCY SENSOR CONFIGURATION</h3><div style="font-size:12px;line-height:1.4;color:#ead6ff"><b>This configuration is intended for emergency recovery when one footpad sensor has failed. It reduces rider-presence detection redundancy and may change engagement or stopping behavior. Replace the faulty sensor before your next ride.</b></div>'
+    modal('<h3 style="color:#ff2b4f">⚠ EMERGENCY SENSOR CONFIGURATION</h3><div style="font-size:12px;line-height:1.4;color:#ead6ff"><b>For emergency recovery when one footpad sensor has failed. Less rider detection redundancy; engaging and stopping may change. Replace the sensor before your next ride.</b></div>'
       + '<div class="pills" id="wdPads" style="margin:8px 0"></div><p class="ledHint" id="wdPlan"></p>'
-      + '<p class="ledHint" style="color:#c98bff">Not a repair and not guaranteed safe for riding. The heel-lift (half-switch) stop is gone; only the good pad tells the board you\'re on it. It works only while the bad pad reads under 5.0 V, so the app checks that first; check it on the bench on your controller.</p>'
+      + '<p class="ledHint" style="color:#c98bff">Not a repair, not guaranteed safe. No heel-lift (half-switch) stop: only the good pad detects you. Works only while the bad pad reads under 5.0 V (checked first); test it on the bench.</p>'
       + '<label style="display:flex;gap:8px;align-items:center;margin-top:8px;font-size:12px;color:#ead6ff"><input type="checkbox" id="wdOk"> I understand. The board is stopped and nobody is on it.</label>'
       + '<div class="btns"><button data-close>CANCEL</button><button class="pri" id="wdY" style="background:#ff2b4f;border-color:#ff2b4f">APPLY</button></div>');
     draw();
@@ -3699,7 +3777,7 @@ renderDmf();
       const recs = [P.air.cur.jumps ? Object.assign({ now: true }, P.air.cur) : null, ...P.air.trips].filter(Boolean).slice(0, 20)
         .map(r => '<div style="display:flex;justify-content:space-between;font-size:11px;border-top:1px solid #3a2266;padding:3px 0"><span>' + (r.now ? 'This trip' : new Date(r.start).toLocaleDateString([], { month: 'short', day: 'numeric' })) + '</span><span>max ' + r.max.toFixed(2) + 's</span><span>total ' + r.total.toFixed(2) + 's</span><span>' + r.jumps + ' jumps</span></div>').join('');
       card.innerHTML = '<b>MAX AIR</b><div class="row"><div class="l">Show MAX AIR on the home screen</div><div class="sw' + (P.airShow ? ' on' : '') + '" id="airSw"></div></div>'
-        + '<p>Air time off jumps, counted by the board itself: free fall on its motion sensor while balancing, then a landing. 0.25 s and up, even with the phone away (shown when you reconnect, until the board is turned off). Just for fun.</p>'
+        + '<p>Air time off jumps, counted by the board itself (0.25 s and up, even with the phone away, until the board is turned off). Just for fun.</p>'
         + '<b style="margin-top:6px">AIR RECORDS · BEST ' + (P.air.best || 0).toFixed(2) + 's</b>' + (recs || '<p>No jumps yet.</p>')
         + '<div style="text-align:center;margin-top:6px"><span class="nb" id="airClr">CLEAR RECORDS</span></div>'
         + (P.dmfNoWarn || P.posiNoWarn ? '<div style="text-align:center;margin-top:10px"><span class="nb" id="noWarnReset">SHOW DMF / POSI WARNINGS AGAIN</span></div>' : '');  // rf212

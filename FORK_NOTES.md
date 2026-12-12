@@ -2553,3 +2553,15 @@ rider releases are tags `v1.3.x-rfN`, never marked "latest".
   and MY MELODIES picks are unchanged; only boards on DEFAULT MELODY hear
   the new one. Simulator the same. Onboarding Tour checked: no change
   needed.
+
+### Trim + hands-free horn + fatal error prompt (v1.3.1-rf23)
+- Screen size trim (user OK'd: dead code, font, shorter texts): 5 unused
+  QML components and 46 unused ids removed; the battery-digit font lost its
+  unused tables (same 17 glyphs, 3352 -> 2228 bytes); about 40 long help /
+  tour texts shortened to the essentials (Refloat's own included), same
+  meaning, safety warnings kept. Compressed QML 124,265 -> 121,980 of
+  122,880 with the two features below.
+- Hands-free horn (as v1.2.3-rf224) and the fatal error prompt (as
+  v1.2.3-rf225). Host test kick_test.c. Simulator the same.
+- Onboarding Tour checked: HORN page mentions hands-free; several tour
+  texts shortened (same content).
