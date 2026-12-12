@@ -2716,3 +2716,10 @@ UI only (ui.qml.in + simulator); no firmware change.
   status text) is unchanged.
 - No controller change. Simulator: Settings › RIDE › BEEPER › PRETEND A
   FAULT. Onboarding Tour checked: no change needed.
+
+### BOARD STYLE saved per board (v1.2.3-rf226)
+- Rails, tire and the mirrored side view (railStyle, tireStyle, flipView)
+  join the per-board settings (boardProfile, rf204): each board keeps its
+  own look; a new board starts from the current one. The stock boot melody
+  is "Charge!" since rf223 (DEFAULT MELODY). Onboarding Tour checked: no
+  change needed.

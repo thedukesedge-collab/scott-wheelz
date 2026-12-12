@@ -221,7 +221,7 @@ Item {
             "ledColor", "ledCustom", "slcmStyle", "slcmAdvanced", "slcmDutyFrom", "ledDozeBreath", "ledSnoozeMin", "ledRideMode",
             "ledSnoozeStyle", "ledStatusSnooze", "rideC1", "rideC2", "rideSpeed", "snzC1", "snzC2", "snzSpeed", "snzAdvanced",
             "batCurveOn", "batSize", "batCell", "batStyle", "batParallel", "batResAuto", "batRes", "batCustom",
-            "peakSpeed", "peakDuty", "peakTach"]
+            "peakSpeed", "peakDuty", "peakTach", "railStyle", "tireStyle", "flipView"]  // rf226: + BOARD STYLE
         property string boardId: ""
         property string last: ""
         property bool hornHold: false
