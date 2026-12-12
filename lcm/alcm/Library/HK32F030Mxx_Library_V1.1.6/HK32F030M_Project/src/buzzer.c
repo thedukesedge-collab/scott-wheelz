@@ -105,7 +105,12 @@ lcm_status_t buzzer_init(void)
 void buzzer_reset_sequence(void)
 {
     // Stop the timer
-    cancel_timer(buzzer_timer_id);  // r43: no-op for an ended timer
+    // r43: no is_timer_active() check (cancel_timer() ignores an ended timer,
+    // ids are never reused since r42)
+    if (buzzer_timer_id != INVALID_TIMER_ID)
+    {
+        cancel_timer(buzzer_timer_id);
+    }
     buzzer_timer_id = INVALID_TIMER_ID;
     buzzer_off();
 }

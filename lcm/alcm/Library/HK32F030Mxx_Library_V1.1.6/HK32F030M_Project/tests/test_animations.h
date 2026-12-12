@@ -94,8 +94,6 @@ int test_animations_teardown(void **state)
 {
     (void)state; // Unused parameter
 
-    expect_any(is_timer_active, timer_id);
-    will_return(is_timer_active, true);
     expect_any(cancel_timer, timer_id);
     will_return(cancel_timer, LCM_SUCCESS);
 
@@ -166,10 +164,10 @@ static void test_stop_animation_when_already_inactive(void **state)
                          NUM_LEDS - 1, FIXED16(0.0), FIXED16(360.0), 1000, FIXED16(1.0), FIXED16(1.0),
                          0, 0, NULL);
 
-    // Timer reports "not active" this time - stop_animation() must not
-    // call cancel_timer().
-    expect_any(is_timer_active, timer_id);
-    will_return(is_timer_active, false);
+    // r43: stop_animation() always calls cancel_timer(), which reports an
+    // error for a timer that already ended (harmless).
+    expect_any(cancel_timer, timer_id);
+    will_return(cancel_timer, LCM_ERROR);
     stop_animation();
 }
 

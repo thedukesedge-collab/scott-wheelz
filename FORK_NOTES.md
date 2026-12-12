@@ -2753,3 +2753,12 @@ UI only (ui.qml.in + simulator); no firmware change.
   (user, simulator). Tighter spacing and padding; the hint text shrinks
   with "..." as before. LCM unit-test mock for board_mode_activity() added
   (the r43 CI unit tests didn't link). No firmware change.
+
+### SLCM unit tests for the r43 change (v1.2.3-rf229)
+- The LCM firmware CI job failed on rf227 / rf228: the unit tests still
+  expected the old is_timer_active() checks before cancel_timer(). Tests
+  updated (board mode, VP board mode, animations, buzzer); the buzzer keeps
+  a plain "timer set?" check so its tests stay exact. All 15 unit test
+  suites pass. SLCM app: 14,700 of 14,720 bytes (20 free). The published
+  SLCM build number is the commit count, so this build is r45 (same
+  behaviour as r43: sounds keep the board awake).

@@ -182,8 +182,8 @@ static void test_buzzer_commands_and_ticks(void **state)
     // Step 8: a non-repeating sequence eventually exhausts (the function
     // generator stops producing samples), which resets the sequence -
     // buzzer_on/off fire an unknown number of times along the way (don't
-    // care, at least once each), but the reset's own is_timer_active/
-    // cancel_timer/buzzer_off calls happen exactly once, at the moment of
+    // care, at least once each), but the reset's own
+    // cancel_timer/buzzer_off calls (r43: no is_timer_active check) happen exactly once, at the moment of
     // exhaustion (buzzer_timer_id becomes INVALID then, so every tick
     // after that re-enters reset_sequence but short-circuits before
     // touching is_timer_active/cancel_timer again - only buzzer_off()
@@ -193,8 +193,6 @@ static void test_buzzer_commands_and_ticks(void **state)
     expect_play_sequence_starts_timer();
     buzzer_play_sequence(0xFFFFU, false); // non-repeating
     expect_function_call_any(buzzer_on);
-    expect_any(is_timer_active, timer_id);
-    will_return(is_timer_active, true); // at the moment of exhaustion
     expect_any(cancel_timer, timer_id);
     will_return(cancel_timer, LCM_SUCCESS);
     expect_function_call_any(buzzer_off);
@@ -247,8 +245,6 @@ static void test_buzzer_board_mode_dispatch(void **state)
     data.board_mode.submode = BOARD_SUBMODE_IDLE_ACTIVE;
     data.board_mode.previous_mode = BOARD_MODE_IDLE;
     data.board_mode.previous_submode = BOARD_SUBMODE_IDLE_DEFAULT;
-    expect_any(is_timer_active, timer_id);
-    will_return(is_timer_active, true);
     expect_any(cancel_timer, timer_id);
     will_return(cancel_timer, LCM_SUCCESS);
     expect_function_call(buzzer_off);
@@ -289,8 +285,6 @@ static void test_buzzer_board_mode_dispatch(void **state)
     memset(&data, 0, sizeof(data));
     data.board_mode.mode = BOARD_MODE_RIDING;
     data.board_mode.submode = BOARD_SUBMODE_RIDING_NORMAL;
-    expect_any(is_timer_active, timer_id);
-    will_return(is_timer_active, true);
     expect_any(cancel_timer, timer_id);
     will_return(cancel_timer, LCM_SUCCESS);
     expect_function_call(buzzer_off);
