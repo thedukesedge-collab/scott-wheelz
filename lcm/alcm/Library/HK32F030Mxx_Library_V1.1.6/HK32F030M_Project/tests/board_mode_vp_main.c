@@ -37,8 +37,6 @@ void test_vp_comm_loss_idle_faults_quietly_then_clears(void **state)
     expected_state.submode = BOARD_SUBMODE_FAULT_INTERNAL;
     expect_check(event_queue_push, data, validate_board_mode_event_data,
                  (uintmax_t)&expected_state);
-    expect_any(is_timer_active, timer_id);
-    will_return(is_timer_active, true);
     expect_any(cancel_timer, timer_id);
     will_return(cancel_timer, LCM_SUCCESS);
     comm_timeout();
@@ -76,8 +74,8 @@ void test_vp_comm_loss_riding_faults_then_clears(void **state)
     expected_state.submode = BOARD_SUBMODE_FAULT_INTERNAL;
     expect_check(event_queue_push, data, validate_board_mode_event_data,
                  (uintmax_t)&expected_state);
-    expect_any(is_timer_active, timer_id);
-    will_return(is_timer_active, false);
+    expect_any(cancel_timer, timer_id);
+    will_return(cancel_timer, LCM_ERROR);
     comm_timeout();
     assert_int_equal(board_mode_get(), BOARD_MODE_FAULT);
     assert_int_equal(board_submode_get(), BOARD_SUBMODE_FAULT_INTERNAL);
@@ -160,8 +158,6 @@ void test_vp_hold_off_locked_abort(void **state)
 
     d.enable = true;
     vp_expect_mode(BOARD_MODE_DISABLED, BOARD_SUBMODE_UNDEFINED);
-    expect_any(is_timer_active, timer_id);
-    will_return(is_timer_active, true);
     expect_any(cancel_timer, timer_id);
     will_return(cancel_timer, LCM_SUCCESS);
     event_queue_call_mocked_callback(EVENT_VESC_LOCKED_CHANGED, &d);
@@ -173,8 +169,6 @@ void test_vp_hold_off_locked_abort(void **state)
 
     // let go early: back to locked (the shutdown timer is cancelled)
     vp_expect_mode(BOARD_MODE_DISABLED, BOARD_SUBMODE_UNDEFINED);
-    expect_any(is_timer_active, timer_id);
-    will_return(is_timer_active, true);
     expect_any(cancel_timer, timer_id);
     will_return(cancel_timer, LCM_SUCCESS);
     event_queue_call_mocked_callback(EVENT_BUTTON_UP, &d);

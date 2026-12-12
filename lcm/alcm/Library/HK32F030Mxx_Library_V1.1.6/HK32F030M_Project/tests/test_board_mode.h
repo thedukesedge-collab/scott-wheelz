@@ -309,8 +309,6 @@ void step_on_board(void)
     will_return(vesc_serial_get_rpm, 0);
 
     // The code will also disable the idle timer
-    expect_any(is_timer_active, timer_id);
-    will_return(is_timer_active, true);
     expect_any(cancel_timer, timer_id);
     will_return(cancel_timer, LCM_SUCCESS);
 
@@ -355,8 +353,6 @@ void enable_config_mode()
                  (uintmax_t)&expected_state);
 
     // Config mode will disable the idle timer
-    expect_any(is_timer_active, timer_id);
-    will_return(is_timer_active, true);
     expect_any(cancel_timer, timer_id);
     will_return(cancel_timer, LCM_SUCCESS);
 
@@ -377,8 +373,6 @@ void trigger_emergency_fault()
                  (uintmax_t)&expected_state);
 
     // Fault mode will disable the idle timer
-    expect_any(is_timer_active, timer_id);
-    will_return(is_timer_active, true);
     expect_any(cancel_timer, timer_id);
     will_return(cancel_timer, LCM_SUCCESS);
 
@@ -449,8 +443,8 @@ void test_board_mode_duty_cycle(void **state)
     will_return(vesc_serial_get_rpm, 8);
 
     // Riding mode will disable the idle timer
-    expect_any(is_timer_active, timer_id);
-    will_return(is_timer_active, false);
+    expect_any(cancel_timer, timer_id);
+    will_return(cancel_timer, LCM_ERROR);
 
     expect_value(event_queue_push, event, EVENT_BOARD_MODE_CHANGED);
     expected_state.mode = BOARD_MODE_RIDING;
@@ -466,8 +460,8 @@ void test_board_mode_duty_cycle(void **state)
     will_return(vesc_serial_get_rpm, 8);
 
     // Riding mode will disable the idle timer
-    expect_any(is_timer_active, timer_id);
-    will_return(is_timer_active, false);
+    expect_any(cancel_timer, timer_id);
+    will_return(cancel_timer, LCM_ERROR);
 
     expect_value(event_queue_push, event, EVENT_BOARD_MODE_CHANGED);
     expected_state.mode = BOARD_MODE_RIDING;
@@ -502,8 +496,6 @@ void move_board_forward(void)
     will_return(vesc_serial_get_rpm, 100U);
 
     // The code will also disable the idle timer
-    expect_any(is_timer_active, timer_id);
-    will_return(is_timer_active, true);
     expect_any(cancel_timer, timer_id);
     will_return(cancel_timer, LCM_SUCCESS);
 
@@ -570,8 +562,8 @@ void test_board_mode_rpm(void **state)
     will_return(vesc_serial_get_rpm, SLOW_RPM_THRESHOLD + 100);
 
     // Setting RPM checks the idle timer
-    expect_any(is_timer_active, timer_id);
-    will_return(is_timer_active, false);
+    expect_any(cancel_timer, timer_id);
+    will_return(cancel_timer, LCM_ERROR);
 
     rpm_event_data.rpm = SLOW_RPM_THRESHOLD + 100;
     event_queue_call_mocked_callback(EVENT_RPM_CHANGED, &rpm_event_data);
@@ -663,8 +655,6 @@ void test_board_mode_vesc_locked(void **state)
     expected_state.submode = BOARD_SUBMODE_UNDEFINED;
     expect_check(event_queue_push, data, validate_board_mode_event_data,
                 (uintmax_t)&expected_state);
-    expect_any(is_timer_active, timer_id);
-    will_return(is_timer_active, true);
     expect_any(cancel_timer, timer_id);
     will_return(cancel_timer, LCM_SUCCESS);
 
@@ -704,8 +694,6 @@ void test_board_mode_vesc_fault_changed_set_and_clear(void **state)
     expected_state.submode = BOARD_SUBMODE_FAULT_VESC;
     expect_check(event_queue_push, data, validate_board_mode_event_data,
                 (uintmax_t)&expected_state);
-    expect_any(is_timer_active, timer_id);
-    will_return(is_timer_active, true);
     expect_any(cancel_timer, timer_id);
     will_return(cancel_timer, LCM_SUCCESS);
 
