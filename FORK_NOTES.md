@@ -2565,3 +2565,10 @@ rider releases are tags `v1.3.x-rfN`, never marked "latest".
   v1.2.3-rf225). Host test kick_test.c. Simulator the same.
 - Onboarding Tour checked: HORN page mentions hands-free; several tour
   texts shortened (same content).
+
+### BOARD STYLE saved per board (v1.3.1-rf24)
+- Rails, tire and the mirrored side view (railStyle, tireStyle, flipView)
+  join the per-board settings (boardProfile, rf204): each board keeps its
+  own look; a new board starts from the current one. The stock boot melody
+  is "Charge!" since rf223 (DEFAULT MELODY). Onboarding Tour checked: no
+  change needed.
