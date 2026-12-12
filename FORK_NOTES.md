@@ -2679,3 +2679,27 @@ UI only (ui.qml.in + simulator); no firmware change.
   and MY MELODIES picks are unchanged; only boards on DEFAULT MELODY hear
   the new one. Simulator the same. Onboarding Tour checked: no change
   needed.
+
+### Hands-free horn: three quick tail kicks (v1.2.3-rf224)
+- CONTROL › HORN SETTINGS › HANDS-FREE HORN: ON / OFF (off by default),
+  LOW / MED / HIGH (tail dip of 6 / 4.5 / 3 deg). Kick the tail down three
+  times fast (each dip under 0.6 s, all three within 1.5 s) while riding:
+  the horn plays beep-beep, pause, x3 (1.56 s) with the HORN's sound
+  settings. 2.5 s cooldown.
+- Pitch, not roll (user): speed wobbles are side to side and can't set it
+  off; a single bump, a brake (a long dip) or nose dips don't either.
+- Riding only: it counts while balancing and fires only above 500 ERPM.
+- Controller: new src/kick_horn.c (aux thread, 30 Hz, reads pitch x
+  direction of travel only; no balance, motor or config writes). The beeps
+  are the normal horn (haptic_feedback.c: same 60% duty limit, heat budget
+  and lowest priority, never over a real alert; no motor current added).
+  Saved on the board with the horn settings (word 1, above the buzz
+  frequency; older packages read the buzz frequency, which the horn never
+  uses). COMMAND_HORN_SETTINGS takes an optional byte [10]; new command 132
+  (status for the practice strip, [2] = 1 plays it once: TEST).
+- Practice strip: live tail dip against the threshold line and three dots
+  for the kicks counted (counts while balancing, beeps only riding).
+- Host test tools/lcm_vp_test/kick_test.c: 3 kicks fire once; 2 kicks,
+  slow kicks, small kicks, nose dips, a 2 s brake and slow hills don't;
+  cooldown. Simulator the same. Onboarding Tour: HORN page mentions it.
+- Hardware: NOT VERIFIED (thresholds to be tuned on a real board).

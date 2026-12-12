@@ -322,13 +322,15 @@ Item {
             if (typeof forceMelody === "boolean" && boardProfile.hornHold) return;
             boardProfile.hornHold = false;
             var v = values();
-            var data = commands.createData(10, commands.c_HORN_SETTINGS);
+            // rf224: + the hands-free horn byte, once the controller has it
+            var data = commands.createData(kickHorn.onBoard ? 11 : 10, commands.c_HORN_SETTINGS);
             data.setUint8(2, Math.round(v[0] * 10));
             data.setUint16(3, v[1]);
             data.setUint8(5, Math.round(v[2] * 10));
             data.setUint16(6, v[3]);
             data.setUint8(8, (swSettings.hornBootMelody ? 1 : 0) | (swSettings.hornBootCustom ? 2 : 0));
             data.setUint8(9, Math.round(bootVolume(swSettings.bootMelodyVolume) * 10));
+            if (kickHorn.onBoard) data.setUint8(10, swSettings.kickHorn & 7);
             vescCommands.sendCustomAppData(data.buffer);
             // the melody is a big packet: only when it changed (keeps Bluetooth free
             // so setting changes aren't dropped)
@@ -2492,6 +2494,7 @@ Item {
         readonly property int c_LCM_FW: 128  // Refloat Glow: LCM firmware update relay
         readonly property int c_LCM_BATTERY: 129  // Refloat Glow: battery curve for the LCM status bar
         readonly property int c_AIR_TIME: 131  // Refloat Glow rf205: MAX AIR jumps counted on the controller
+        readonly property int c_KICK_HORN: 132  // Refloat Glow rf224: hands-free horn status / test
         readonly property int c_LCM_DEVICE_INFO: 27  // Refloat: the LCM's own name (SLCM: "VPBL-r<N>-<hash>")
 
         // IEEE-754 16-bit floating-point format (without infinity and NaNs)
@@ -2721,6 +2724,8 @@ Item {
                 batteryCurve.onReply(dv, ind);
             } else if (msgtype === c_AIR_TIME) {
                 airTime.onReply(dv, ind);
+            } else if (msgtype === c_KICK_HORN) {
+                kickHorn.onReply(dv, ind);
             } else if (msgtype == c_LIGHTS_CONTROL) {
                 var values = dv.getUint8(ind++);
                 lights.on = values & 0b01;
@@ -2886,6 +2891,7 @@ Item {
         property int hornBuzzFreq: 70         // Hz
         // simple mode (default): plain 0-10 levels mapped onto the values above
         property bool hornAdvanced: false
+        property int kickHorn: 2  // rf224: hands-free horn: bit 0 on, bits 1-2 sensitivity (MED)
         property bool hornBootMelody: true    // 3 rising notes at power-up
         property bool hornBootCustom: false   // play the custom melody at boot instead
         property int melodyLenS: 4  // rf199: recording window 3-8 s (user; MIXER > REC > LENGTH)
@@ -9502,6 +9508,45 @@ Item {
     // 30 % duty and lasts 0.2 s; feet go light on the pads in the air), so the
     // controller now counts jumps from its accelerometer (air_time.c) and this
     // object reads them (COMMAND_AIR_TIME); the guess stays only as a fallback.
+    // rf224: hands-free horn (three quick tail kicks while riding,
+    // src/kick_horn.c): whether the controller has it, and its live state for
+    // the practice strip in CONTROL > HORN
+    QtObject {
+        id: kickHorn
+        property bool onBoard: false
+        property int unanswered: 0
+        property int count: 0  // kicks counted so far (0-3)
+        property real dip: 0  // deg, + = tail down
+        property real thr: 4.5
+        property bool riding: false
+        property bool watching: false  // the practice strip is on screen
+        property Timer poll: Timer {
+            interval: kickHorn.watching ? 100 : 2000
+            repeat: true
+            running: state.commsState === state.comms_Initialized && !lcmFw.active
+                && (kickHorn.watching || (!kickHorn.onBoard && kickHorn.unanswered < 4))
+            onRunningChanged: if (!running && state.commsState !== state.comms_Initialized) { kickHorn.onBoard = false; kickHorn.unanswered = 0; }
+            onTriggered: kickHorn.ask(false)
+        }
+        function ask(test) {
+            unanswered++;
+            var d = commands.createData(test ? 3 : 2, commands.c_KICK_HORN);
+            if (test) d.setUint8(2, 1);
+            vescCommands.sendCustomAppData(d.buffer);
+        }
+        // 101, 132, version, cfg, count, dip (0.1 deg, s8), threshold (0.1 deg), riding
+        function onReply(dv, ind) {
+            if (dv.byteLength - ind < 6) return;
+            var was = onBoard;
+            onBoard = true; unanswered = 0;
+            count = dv.getUint8(ind + 2);
+            dip = dv.getInt8(ind + 3) / 10;
+            thr = dv.getUint8(ind + 4) / 10;
+            riding = dv.getUint8(ind + 5) !== 0;
+            if (!was) hornSettingsSender.send();
+        }
+    }
+
     QtObject {
         id: airTime
         readonly property real minS: 0.3
@@ -14502,7 +14547,7 @@ Item {
             ["✦", "REFLOAT GLOW", "WELCOME", "Built on Refloat 1.2.3 by Lukáš Hrázký (lukash) and the Refloat community, reimagined with a Neon Future style theme and a bunch of extra features. Swipe through what's new; it takes a minute."],
             ["◔", "HOME SCREEN", "MAIN VIEW", "Speed, duty and current on the neon speedo. The side and front views tilt with your board, the battery bar shows your real charge. TILT slider and TOP SPEED / MAX DUTY right there (plus MAX AIR; turn it off in Settings › PREFERENCES). POSI and DMF under the footpad switch Refloat's Treat Both Sensors as One and Disable Moving Faults."],
             ["≡", "PULL-UP SHEET", "SWIPE UP", "Drag the sheet up for TUNES, CONTROL, MIXER, DATA, BOARD STYLE and LEDS. Tap anywhere on the main view (except HORN) to put it away."],
-            ["♫", "HORN", "HOME + CONTROL", "Hold HORN to beep through the motor, no extra hardware. Sound and volume (10/10 = 4 V) in CONTROL › HORN SETTINGS. It stays well within safe, low motor current."],
+            ["♫", "HORN", "HOME + CONTROL", "Hold HORN to beep through the motor, no extra hardware. Sound and volume (10/10 = 4 V) in CONTROL › HORN SETTINGS. It stays well within safe, low motor current. HANDS-FREE: kick the tail down 3 times fast while riding for beep-beep x3."],
             ["⚙", "RIDE SETTINGS", "SETTINGS › RIDE", "Tap the gear, then RIDE. HAPTIC FEEDBACK: the warning tone at your duty or speed. PUSHBACK: when and how much the nose lifts (duty, speed, battery voltage). Both are Refloat's own settings and only save while the board is stopped.", "ride"],
             ["♪", "THE MIXER", "MIXER TAB", "Your board is an instrument. Ten neon tiles, ten notes, played right through the motor. Tap and hold a tile in LIVE to jam. \u266F adds the sharps as piano black keys; LABELS shows each tile's number and note; the corner button goes full screen."],
             ["●", "RECORD A MELODY", "MIXER › REC", "Hit REC, then play your tune on the tiles: recording starts with your first note. \u266A BEEP adds a controller beep. The timeline fills as you go; CLEAR to start over."],
@@ -17983,6 +18028,110 @@ Item {
                             value: swSettings.hornBuzzFreq
                             from: 30; to: 150; step: 5; suffix: " Hz"
                             onMoved: { swSettings.hornBuzzFreq = newValue; hornSettingsSender.changed(); }
+                        }
+
+                        // rf224: HANDS-FREE horn - three quick tail kicks while riding
+                        SwNeonLabel {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            font.pixelSize: 0.3 * unit
+                            text: "HANDS-FREE HORN"
+                        }
+
+                        Row {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            spacing: 0.12 * unit
+                            readonly property bool on: (swSettings.kickHorn & 1) !== 0
+
+                            SwPill {
+                                label: parent.on ? "ON" : "OFF"
+                                minWidth: 1.1 * unit
+                                lit: parent.on
+                                onClicked: { swSettings.kickHorn ^= 1; hornSettingsSender.changed(); }
+                            }
+                            Repeater {
+                                model: ["LOW", "MED", "HIGH"]
+                                SwPill {
+                                    label: modelData
+                                    minWidth: 1.1 * unit
+                                    opacity: parent.on ? 1 : 0.4
+                                    lit: parent.on && ((swSettings.kickHorn >> 1) & 3) === index
+                                    onClicked: { swSettings.kickHorn = (swSettings.kickHorn & 1) | (index << 1); hornSettingsSender.changed(); }
+                                }
+                            }
+                        }
+
+                        SwLText {
+                            width: parent.width
+                            horizontalAlignment: Text.AlignHCenter
+                            wrapMode: Text.WordWrap
+                            font.pixelSize: fontSizeSmall
+                            text: !kickHorn.onBoard ? "Needs this package on the board (install it, then reconnect)."
+                                : "Kick the tail down 3 times fast (1.5 s) while riding: beep-beep x3. HIGH needs the smallest kick."
+                        }
+
+                        // practice strip: live tail dip vs. the threshold, and the kicks counted
+                        Rectangle {
+                            id: kickStrip
+                            visible: kickHorn.onBoard && (swSettings.kickHorn & 1) !== 0
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            width: Math.min(parent.width, 8 * unit)
+                            height: 1.25 * unit
+                            radius: 0.15 * unit
+                            color: "#140a26"
+                            border.color: swTheme.neonPurple
+                            border.width: 1
+                            Binding { target: kickHorn; property: "watching"; value: kickStrip.visible && bottomStackTabs.currentIndex === 1 && bottomSheet.fraction > 0.5 }
+
+                            // dip bar: 0 at the left, the threshold line at 2/3
+                            Item {
+                                id: dipTrack
+                                anchors.left: parent.left
+                                anchors.right: kickDots.left
+                                anchors.margins: 0.2 * unit
+                                anchors.verticalCenter: parent.verticalCenter
+                                height: 0.32 * unit
+                                Rectangle { anchors.fill: parent; radius: height / 2; color: "#2a1a48" }
+                                Rectangle {
+                                    height: parent.height
+                                    radius: height / 2
+                                    width: parent.width * Math.max(0, Math.min(1, kickHorn.dip / (kickHorn.thr * 1.5)))
+                                    color: kickHorn.dip > kickHorn.thr ? swTheme.neonGreen : swTheme.neonPurple
+                                }
+                                Rectangle { x: parent.width * 2 / 3; width: 2; height: parent.height + 0.16 * unit; anchors.verticalCenter: parent.verticalCenter; color: "#FFB300" }
+                                Text {
+                                    anchors.top: parent.bottom
+                                    anchors.topMargin: 0.04 * unit
+                                    text: kickHorn.riding ? "TAIL DIP" : "TAIL DIP · counts, beeps only riding"
+                                    color: "#b98cff"
+                                    font.family: "Exan"
+                                    font.pixelSize: 0.16 * unit
+                                }
+                            }
+                            Row {
+                                id: kickDots
+                                anchors.right: kickTest.left
+                                anchors.rightMargin: 0.2 * unit
+                                anchors.verticalCenter: parent.verticalCenter
+                                spacing: 0.1 * unit
+                                Repeater {
+                                    model: 3
+                                    Rectangle {
+                                        width: 0.28 * unit; height: width; radius: width / 2
+                                        color: index < kickHorn.count ? swTheme.neonGreen : "transparent"
+                                        border.color: swTheme.neonGreen
+                                        border.width: 2
+                                    }
+                                }
+                            }
+                            SwPill {
+                                id: kickTest
+                                anchors.right: parent.right
+                                anchors.rightMargin: 0.15 * unit
+                                anchors.verticalCenter: parent.verticalCenter
+                                label: "TEST"
+                                minWidth: 1.0 * unit
+                                onClicked: kickHorn.ask(true)
+                            }
                         }
 
                         // boot melody: OFF / DEFAULT / CUSTOM, CUSTOM MELODY editor, TEST

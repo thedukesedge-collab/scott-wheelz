@@ -82,6 +82,7 @@ void haptic_feedback_init(HapticFeedback *hf) {
     hf->horn_on = false;
     hf->horn_used = false;
     hf->horn_mode = HORN_MODE_BOTH;
+    hf->kick_on = false;
     hf->horn_custom = false;
     hf->melody_active = false;
     hf->melody_beep_step = 0;
@@ -208,7 +209,32 @@ void haptic_feedback_horn(HapticFeedback *hf, const Time *time, uint8_t req, uin
     hf->horn_on = true;
 }
 
+// rf224: hands-free horn pattern: beep 0.12 s, gap 0.08 s, beep 0.12 s,
+// pause 0.3 s; three times (1.56 s)
+#define KICK_PATTERN_CYCLE 0.62f
+#define KICK_PATTERN_LENGTH 1.56f
+
+void haptic_feedback_horn_pattern(HapticFeedback *hf, const Time *time) {
+    if (hf->horn_budget < KICK_PATTERN_LENGTH * HORN_DRAIN_RIDING * 0.5f) {
+        return;
+    }
+    hf->kick_start = time->now;
+    hf->kick_on = true;
+}
+
+static inline bool kick_active(const HapticFeedback *hf, const Time *time) {
+    return hf->kick_on && !timer_older(time, hf->kick_start, KICK_PATTERN_LENGTH);
+}
+
+static inline bool kick_beep(const HapticFeedback *hf, const Time *time) {
+    float t = fmodf(timer_age(time, hf->kick_start), KICK_PATTERN_CYCLE);
+    return t < 0.12f || (t >= 0.2f && t < 0.32f);
+}
+
 static inline bool horn_active(const HapticFeedback *hf, const Time *time, float max_time) {
+    if (kick_active(hf, time) && hf->horn_budget > 0.0f) {
+        return true;
+    }
     if (!hf->horn_used || hf->horn_budget <= 0.0f || timer_older(time, hf->horn_start, max_time)) {
         return false;
     }
@@ -420,6 +446,10 @@ void haptic_feedback_update(
         hf->can_change_type = true;
     }
 
+    if (hf->kick_on && !kick_active(hf, time)) {
+        hf->kick_on = false;
+    }
+
     // Refloat Glow: horn heat budget (main loop only)
     float dt = timer_age(time, hf->horn_budget_timer);
     hf->horn_budget_timer = time->now;
@@ -448,7 +478,9 @@ void haptic_feedback_update(
     if (hf->type_playing != HAPTIC_FEEDBACK_NONE) {
         uint8_t beats = get_beats(hf->type_playing);
         if (beats == 0) {
-            should_be_playing = true;
+            // rf224: the hands-free pattern's gaps
+            should_be_playing = hf->type_playing != HAPTIC_FEEDBACK_HORN ||
+                !kick_active(hf, time) || kick_beep(hf, time);
             hf->can_change_type = true;
         } else {
             float period = TONE_LENGTH * beats;
@@ -503,7 +535,7 @@ void haptic_feedback_update(
         // would add a square wave on top of the balance current. rf140: the
         // buzz branches that could never run were removed.
         bool play_buzz = !horn && buzz_strength > 0.0f;
-        if (horn && hf->horn_mode == HORN_MODE_ALT) {
+        if (horn && hf->horn_mode == HORN_MODE_ALT && !kick_active(hf, time)) {
             // beep, pause, beep, ...
             uint32_t step = (uint32_t) (timer_age(time, hf->horn_start) / HORN_ALT_STEP);
             play_beep = play_beep && (step % 2) == 0;
