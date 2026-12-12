@@ -2581,3 +2581,7 @@ rider releases are tags `v1.3.x-rfN`, never marked "latest".
   sideways; EXIT / LABELS / sharps on top. Tour MIXER page mentions it.
 - QML size: ~15 help texts shortened to stay under the 120 KB limit
   (122,802 of 122,880 bytes). Hardware NOT VERIFIED.
+
+### MIXER row fits again (v1.3.1-rf26)
+- Same as 1.2.3-rf228: tighter MIXER top row so the HORIZONTAL button
+  stays on screen; LCM unit-test mock synced.

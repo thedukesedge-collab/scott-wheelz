@@ -19417,7 +19417,7 @@ Item {
                         RowLayout {
                             id: mixerModeRow  // rf166: Onboarding Tour target
                             Layout.fillWidth: true
-                            spacing: 0.15 * unit
+                            spacing: 0.1 * unit  // rf228: room for HORIZONTAL
 
                             SwPill {
                                 label: "LIVE"
@@ -19461,7 +19461,7 @@ Item {
                             // rf221: full screen (corner brackets out / in)
                             SwPill {
                                 id: mixerFullBtn
-                                minWidth: 0.8 * unit
+                                minWidth: 0.75 * unit
                                 lit: bottomSheet.mixerFull
                                 onClicked: {
                                     bottomSheet.mixerFull = !bottomSheet.mixerFull;
@@ -19496,7 +19496,7 @@ Item {
                             // rf227: HORIZONTAL mode - a phone turning on its side
                             SwPill {
                                 id: mixerSideBtn
-                                minWidth: 0.8 * unit
+                                minWidth: 0.75 * unit
                                 lit: bottomSheet.mixerSide
                                 onClicked: bottomSheet.mixerSide = !bottomSheet.mixerSide
                                 Canvas {
