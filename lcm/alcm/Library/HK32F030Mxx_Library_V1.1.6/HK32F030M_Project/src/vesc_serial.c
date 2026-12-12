@@ -88,6 +88,9 @@
  *       bit5 = headlights dark in snooze
  *       bit6 = power off requested from the app (SLCM r22+; only taken
  *       while idle: the normal shutdown, as when holding the button)
+ *       bit7 = sounds playing on the board (MIXER, melodies, horn; package
+ *       rf227+, SLCM r43+): counts as activity, so idle doesn't snooze /
+ *       power off while someone is playing
  *   18  idle animation      (animation_option_t)
  *   19  riding animation
  *   20  dozing ("snooze") animation
@@ -121,6 +124,7 @@
 #define VP_FLAG_UPDATE 0x10U    // firmware update staged: hand over to the bootloader
 #define VP_FLAG_DOZE_DARK 0x20U // headlights off in snooze (no breathing)
 #define VP_FLAG_POWER_OFF 0x40U // app asks for a shutdown (button-hold equivalent)
+#define VP_FLAG_ACTIVITY 0x80U  // r43: sounds playing on the board = activity
 #endif
 #endif
 
@@ -908,6 +912,11 @@ static void vp_apply_block(const uint8_t *block, settings_t *settings)
     if (((flags & VP_FLAG_POWER_OFF) != 0U) && (board_mode_get() == BOARD_MODE_IDLE))
     {
         event_queue_push(EVENT_COMMAND_SHUTDOWN, NULL);
+    }
+
+    if ((flags & VP_FLAG_ACTIVITY) != 0U)
+    {
+        board_mode_activity();
     }
 
     // Test beep: the app toggles bit 3; the first block only records it

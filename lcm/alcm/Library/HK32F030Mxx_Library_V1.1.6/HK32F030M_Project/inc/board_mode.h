@@ -74,6 +74,9 @@ lcm_status_t board_mode_init(void);
  * Whenever the mode or submode changes, the board_mode_changed event is raised.
  */
 board_mode_t board_mode_get(void);
+#ifdef VP_LIGHT_CONTROL
+void board_mode_activity(void);  // r43: sounds playing = activity
+#endif
 board_submode_t board_submode_get(void);
 #ifdef VP_LIGHT_CONTROL
 bool_t board_mode_fault_is_quiet(void);

@@ -2742,6 +2742,7 @@ static __attribute__((noinline)) void lcm_poll(Data *d, unsigned char *buffer, u
     lcm_poll_request(&d->lcm, buffer, len);
     lcm_fw_poll_seen(&d->lcm_fw, &d->time);
     d->lcm.vp_update = lcm_fw_update_flag(&d->lcm_fw, &d->state, &d->time);
+    d->lcm.vp_activity = !timer_older(&d->time, d->haptic_feedback.sound_time, 3.0f);
     d->lcm.vp_battery = battery_curve_update(
         &d->battery_curve,
         VESC_IF->mc_get_input_voltage_filtered(),

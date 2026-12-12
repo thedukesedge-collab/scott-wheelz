@@ -1137,7 +1137,7 @@ Item {
         readonly property var refVer: relTag !== "" && picked.slcm ? parseVer(picked.slcm) : pkgVer
         // rf219: short SLCM change log, shown before an update (keep current:
         // one line per SLCM revision that matters to riders)
-        readonly property var notes: ({42: "Fixed: the power button could stop powering off until a restart.", 41: "Status bar: own colors and speed per animation.", 40: "App updates find the bootloader on more LCMs.", 39: "Diagnostic beep when an update hands over.", 38: "Room for every timer.", 37: "Full speed on every chip with the bootloader.", 36: "Power button works like Dado's firmware.", 34: "One firmware for every controller setup.", 32: "Hard power off: hold 3 s.", 31: "Power button works even when the VESC never answers.", 26: "Works properly with stock Refloat.", 22: "POWER OFF BOARD from the app.", 21: "Fixed: power button hold-to-off."})
+        readonly property var notes: ({43: "Playing sounds (MIXER, melodies, horn) keeps the board awake.", 42: "Fixed: the power button could stop powering off until a restart.", 41: "Status bar: own colors and speed per animation.", 40: "App updates find the bootloader on more LCMs.", 39: "Diagnostic beep when an update hands over.", 38: "Room for every timer.", 37: "Full speed on every chip with the bootloader.", 36: "Power button works like Dado's firmware.", 34: "One firmware for every controller setup.", 32: "Hard power off: hold 3 s.", 31: "Power button works even when the VESC never answers.", 26: "Works properly with stock Refloat.", 22: "POWER OFF BOARD from the app.", 21: "Fixed: power button hold-to-off."})
         function whatsNew(from, to) {
             var out = [];
             if (from > 0 && to > from)
@@ -9474,6 +9474,89 @@ Item {
         }
     }
 
+    // rf227: MIXER HORIZONTAL mode - the keys in one row, laid out for the
+    // phone held sideways (turned left). Same tiles, same LIVE / REC.
+    Rectangle {
+        id: mixerSide
+        visible: bottomSheet.mixerSide
+        anchors.fill: parent
+        z: 50
+        color: swTheme.background
+        MouseArea { anchors.fill: parent }  // nothing underneath takes taps
+        Item {
+            id: sideBox
+            width: parent.height
+            height: parent.width
+            anchors.centerIn: parent
+            rotation: 90
+            Row {
+                id: sideTop
+                x: 0.3 * unit; y: 0.2 * unit
+                spacing: 0.15 * unit
+                SwPill { label: "\u2715 EXIT"; minWidth: 1.6 * unit; onClicked: bottomSheet.mixerSide = false }
+                SwPill { label: "LABELS"; minWidth: 1.4 * unit; lit: swSettings.mixerLabels !== 0; onClicked: swSettings.mixerLabels = swSettings.mixerLabels ? 0 : 1 }
+                SwPill { label: "\u266F"; minWidth: 0.8 * unit; lit: swSettings.mixerSharps; onClicked: swSettings.mixerSharps = !swSettings.mixerSharps }
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    color: melodyPad.capturing ? "#ff4d6d" : "#b98cff"
+                    font.family: "Exan"
+                    font.pixelSize: 0.26 * unit
+                    text: !melodyPad.recording ? "LIVE"
+                        : melodyPad.capturing ? "\u25CF REC " + (melodyPad.recMs / 1000).toFixed(1) + " / " + melodyPad.windowMs / 1000 + " S"
+                        : melodyPad.armed ? "REC: FIRST TAP STARTS" : "REC DONE: PLAY / SAVE IN THE MIXER"
+                }
+            }
+            Row {
+                id: sideKeys
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.bottom: parent.bottom
+                anchors.top: sideTop.bottom
+                anchors.margins: 0.3 * unit
+                spacing: 0.1 * unit
+                Repeater {
+                    model: 10
+                    Rectangle {
+                        id: sideTile
+                        property int level: index + 1
+                        property bool held: melodyPad.holdLevel === level
+                        width: (sideKeys.width - 9 * sideKeys.spacing) / 10
+                        height: sideKeys.height
+                        z: 10 - index
+                        radius: 0.2 * unit
+                        color: held ? melodyPad.tileColor(level) : "#140a26"
+                        border.color: melodyPad.tileColor(level)
+                        border.width: 3
+                        Column {
+                            visible: swSettings.mixerLabels !== 0
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            anchors.bottom: parent.bottom
+                            anchors.bottomMargin: 0.3 * unit
+                            Text { anchors.horizontalCenter: parent.horizontalCenter; text: String(sideTile.level); color: sideTile.held ? swTheme.background : melodyPad.tileColor(sideTile.level); font.family: "Exan"; font.pixelSize: 0.4 * unit }
+                            Text { anchors.horizontalCenter: parent.horizontalCenter; text: melodyPad.noteNames[sideTile.level - 1]; color: sideTile.held ? swTheme.background : "#ead6ff"; font.family: "Exan"; font.pixelSize: 0.22 * unit }
+                        }
+                        MouseArea { anchors.fill: parent; onPressed: melodyPad.press(sideTile.level); onReleased: melodyPad.release(); onCanceled: melodyPad.release() }
+                        // the black key to its right
+                        Rectangle {
+                            property int level: melodyPad.sharpOf[index]
+                            property bool held: melodyPad.holdLevel === level
+                            visible: swSettings.mixerSharps && level > 0
+                            width: sideTile.width * 0.62
+                            height: sideTile.height * 0.55
+                            x: sideTile.width + sideKeys.spacing / 2 - width / 2
+                            radius: 0.12 * unit
+                            color: held ? melodyPad.tileColor(level) : "#0d0618"
+                            border.color: level > 0 ? melodyPad.tileColor(level) : "transparent"
+                            border.width: 2
+                            Text { visible: swSettings.mixerLabels !== 0; anchors.horizontalCenter: parent.horizontalCenter; anchors.bottom: parent.bottom; anchors.bottomMargin: 0.08 * unit; text: melodyPad.noteOf(parent.level); color: parent.held ? swTheme.background : "#ead6ff"; font.family: "Exan"; font.pixelSize: 0.2 * unit }
+                            MouseArea { anchors.fill: parent; onPressed: melodyPad.press(parent.level); onReleased: melodyPad.release(); onCanceled: melodyPad.release() }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     // rf225: soft prompt when Refloat's Persistent Fatal Error kicks in: what
     // the controller reported, then IGNORE (clear it once) or TURN PFE OFF
     // (Refloat's persistent_fatal_error, written when stopped) + clear
@@ -14593,7 +14676,7 @@ Item {
             ["≡", "PULL-UP SHEET", "SWIPE UP", "Drag the sheet up for TUNES, CONTROL, MIXER, DATA, BOARD STYLE and LEDS. Tap anywhere on the main view (except HORN) to put it away."],
             ["♫", "HORN", "HOME + CONTROL", "Hold HORN to beep through the motor, no extra hardware. Sound and volume (10/10 = 4 V) in CONTROL › HORN SETTINGS. It stays well within safe, low motor current. HANDS-FREE: kick the tail down 3 times fast while riding for beep-beep x3."],
             ["⚙", "RIDE SETTINGS", "SETTINGS › RIDE", "Tap the gear, then RIDE. HAPTIC FEEDBACK: the warning tone at your duty or speed. PUSHBACK: when and how much the nose lifts (duty, speed, battery voltage). Both are Refloat's own settings and only save while the board is stopped.", "ride"],
-            ["♪", "THE MIXER", "MIXER TAB", "Your board is an instrument. Ten neon tiles, ten notes, played right through the motor. Tap and hold a tile in LIVE to jam. \u266F adds the sharps as piano black keys; LABELS shows each tile's number and note; the corner button goes full screen."],
+            ["♪", "THE MIXER", "MIXER TAB", "Your board is an instrument. Ten neon tiles, ten notes, played right through the motor. Tap and hold a tile in LIVE to jam. \u266F adds the sharps as piano black keys; LABELS shows each tile's number and note; the corner button goes full screen, the phone button lays the keys out sideways."],
             ["●", "RECORD A MELODY", "MIXER › REC", "Hit REC, then play your tune on the tiles: recording starts with your first note. \u266A BEEP adds a controller beep. The timeline fills as you go; CLEAR to start over."],
             ["▶", "PLAY & SAVE", "MIXER › PLAY / SAVE", "PLAY to hear it back, SAVE to keep it, DONE to make it the melody your board plays when it boots."],
             ["♥", "MY MELODIES", "CONTROL › MY MELODIES", "All your saved tunes in one place. Tap one to make it your boot melody, ✎ to edit it on the tiles, ⧉ to copy, ✕ to delete. DEFAULT MELODY brings the original back; MELODY VOLUME sets how loud."],
@@ -17419,6 +17502,7 @@ Item {
         // rf221: MIXER full screen (the button next to the sharp); ends when
         // the sheet goes down or another tab is picked
         property bool mixerFull: false
+        property bool mixerSide: false  // rf227: HORIZONTAL mode (one row of keys, phone held sideways)
         property real fraction: 0  // 0 = collapsed, 1 = fully up
         property bool dragging: false
 
@@ -17431,11 +17515,11 @@ Item {
         Component.onCompleted: fraction = 0
         onFractionChanged: {
             if (fraction > 0.1) sheetHint.done = true;
-            if (fraction < 0.05) mixerFull = false;
+            if (fraction < 0.05) { mixerFull = false; mixerSide = false; }
         }
         Connections {
             target: bottomStackTabs
-            function onCurrentIndexChanged() { bottomSheet.mixerFull = false; }
+            function onCurrentIndexChanged() { bottomSheet.mixerFull = false; bottomSheet.mixerSide = false; }
         }
 
         // Refloat Glow: the sheet is "magnetic": it always settles fully up or
@@ -18716,6 +18800,37 @@ Item {
                                             g.lineTo(px, py + (full ? -dy : dy) * k);
                                             g.stroke();
                                         }
+                                    }
+                                }
+                            }
+
+                            // rf227: HORIZONTAL mode - a phone turning on its side
+                            SwPill {
+                                id: mixerSideBtn
+                                minWidth: 0.8 * unit
+                                lit: bottomSheet.mixerSide
+                                onClicked: bottomSheet.mixerSide = !bottomSheet.mixerSide
+                                Canvas {
+                                    anchors.centerIn: parent
+                                    width: 0.4 * unit
+                                    height: width
+                                    property color c: mixerSideBtn.lit ? swTheme.background : swTheme.neonPurple
+                                    onCChanged: requestPaint()
+                                    onPaint: {
+                                        var g = getContext("2d"), w = width;
+                                        g.reset();
+                                        g.strokeStyle = c;
+                                        g.lineWidth = w * 0.09;
+                                        // a phone lying on its side, and an arrow turning it
+                                        g.strokeRect(w * 0.08, w * 0.42, w * 0.84, w * 0.5);
+                                        g.beginPath();
+                                        g.arc(w * 0.5, w * 0.42, w * 0.3, Math.PI * 1.1, Math.PI * 1.85);
+                                        g.stroke();
+                                        g.beginPath();
+                                        g.moveTo(w * 0.62, w * 0.02);
+                                        g.lineTo(w * 0.78, w * 0.15);
+                                        g.lineTo(w * 0.6, w * 0.25);
+                                        g.stroke();
                                     }
                                 }
                             }

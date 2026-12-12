@@ -68,7 +68,7 @@ and 13 = the idle headlight %):
 | --- | --- |
 | 15 | magic `0x56` ('V') |
 | 16 | version `1` |
-| 17 | flags: bit0 headlights on, bit1 status bar on, bit2 beeper on, bit3 toggles once per test-beep request (one 160 ms beep) |
+| 17 | flags: bit0 headlights on, bit1 status bar on, bit2 beeper on, bit3 toggles once per test-beep request (one 160 ms beep), bit4 update staged, bit5 headlights dark in snooze, bit6 reserved, bit7 sounds playing on the board (package rf227+, SLCM r43+: counts as activity, the idle countdown starts over) |
 | 18 | idle animation |
 | 19 | riding animation |
 | 20 | dozing (snooze) animation |

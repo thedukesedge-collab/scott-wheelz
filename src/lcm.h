@@ -48,6 +48,8 @@ typedef enum {
 #define LCM_VP_FLAG_UPDATE 0x10  // firmware update staged: start the LCM bootloader (not stored)
 #define LCM_VP_FLAG_DOZE_DARK 0x20  // headlights off in snooze (no breathing)
 // 0x40: reserved (rf74-rf76 power off from the app; removed in rf77, never sent)
+#define LCM_VP_FLAG_ACTIVITY                                                                       \
+    0x80  // rf227: sounds playing - keeps an idle SLCM (r43+) awake (not stored)
 #define LCM_VP_STORED_FLAGS                                                                        \
     (LCM_VP_FLAG_HEADLIGHTS | LCM_VP_FLAG_STATUS_BAR | LCM_VP_FLAG_BEEP | LCM_VP_FLAG_DOZE_DARK)
 #define LCM_VP_ANIMATIONS 5  // idle, riding, dozing (snooze), boot, shutdown
@@ -130,6 +132,7 @@ typedef struct {
     LcmVpSettings vp;
     bool vp_test_beep;  // toggled by COMMAND_LCM_TEST_BEEP, sent as LCM_VP_FLAG_TEST_BEEP
     bool vp_update;  // set from lcm_fw_update_flag() before each poll reply
+    bool vp_activity;  // rf227: a sound played in the last 3 s (LCM_VP_FLAG_ACTIVITY)
     uint8_t vp_battery;  // battery % from the curve (battery_curve.h), 0xFF = VESC's own
 } LcmData;
 

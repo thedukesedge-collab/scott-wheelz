@@ -2723,3 +2723,27 @@ UI only (ui.qml.in + simulator); no firmware change.
   own look; a new board starts from the current one. The stock boot melody
   is "Charge!" since rf223 (DEFAULT MELODY). Onboarding Tour checked: no
   change needed.
+
+### SLCM r43: sounds keep the board awake; MIXER HORIZONTAL mode (v1.2.3-rf227)
+- User: playing the MIXER should count as activity. The package now sets
+  bit 7 of the VP flags (lcm/README.md) while a tone has sounded in the
+  last 3 s (MIXER tiles, CHOIR, melodies, horn; haptic_feedback.c
+  sound_time). SLCM r43 treats it like use: while idle or snoozing the
+  idle countdown starts over (board_mode_activity()), so the board doesn't
+  snooze / power off while someone plays (a board already snoozing stays
+  in snooze, no headlight flashing). Riding, faults, locked and shutting
+  down are left alone. Older SLCMs ignore the bit; an older package never
+  sets it. Bootloader, hand-over and update protocol unchanged.
+- SLCM flash: four "is_timer_active() then cancel_timer()" guards in
+  board_mode.c / animations.c / buzzer.c dropped (cancel_timer() already
+  ignores an ended timer and ids are never reused since r42): 14,696 of
+  14,720 bytes (24 free). WHAT'S NEW note for r43.
+- MIXER: HORIZONTAL mode (new button, a phone turning on its side): the
+  keys in one row of ten (sharps as black keys), laid out for the phone
+  held sideways (turned left), with EXIT, LABELS and the sharp switch on
+  top. LIVE and REC work the same (REC's PLAY / SAVE / DONE stay in the
+  MIXER). Not automatic rotation (user). Ends when the sheet goes down or
+  another tab is picked.
+- Simulator the same. Onboarding Tour: MIXER TAB page mentions the phone
+  button. Hardware NOT VERIFIED; SLCM OTA bench test r42 -> r43 -> r42
+  needed.

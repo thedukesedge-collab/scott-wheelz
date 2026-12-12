@@ -215,11 +215,9 @@ void set_board_mode(board_mode_t mode, board_submode_t submode)
                 break;
             case BOARD_SUBMODE_IDLE_CONFIG:
                 // User is configuring the board, so don't need to set a timer
-                if (board_mode_idle_timer_id != INVALID_TIMER_ID &&
-                    is_timer_active(board_mode_idle_timer_id))
-                {
-                    cancel_timer(board_mode_idle_timer_id);
-                }
+                // (r43: cancel_timer() ignores a timer that already ended - ids are never
+                // reused since r42 - so no is_timer_active() check first)
+                cancel_timer(board_mode_idle_timer_id);
                 break;
             default:
                 fault(EMERGENCY_FAULT_INVALID_STATE);
@@ -227,26 +225,14 @@ void set_board_mode(board_mode_t mode, board_submode_t submode)
             }
             break;
         case BOARD_MODE_RIDING:
-            if (board_mode_idle_timer_id != INVALID_TIMER_ID &&
-                is_timer_active(board_mode_idle_timer_id))
-            {
-                cancel_timer(board_mode_idle_timer_id);
-            }
+            cancel_timer(board_mode_idle_timer_id);
             break;
         case BOARD_MODE_FAULT:
-            if (board_mode_idle_timer_id != INVALID_TIMER_ID &&
-                is_timer_active(board_mode_idle_timer_id))
-            {
-                cancel_timer(board_mode_idle_timer_id);
-            }
+            cancel_timer(board_mode_idle_timer_id);
             break;
         case BOARD_MODE_DISABLED:
             // Locked by the VESC - stay powered on indefinitely until unlocked
-            if (board_mode_idle_timer_id != INVALID_TIMER_ID &&
-                is_timer_active(board_mode_idle_timer_id))
-            {
-                cancel_timer(board_mode_idle_timer_id);
-            }
+            cancel_timer(board_mode_idle_timer_id);
             break;
         default:
             // Do nothing
@@ -411,6 +397,24 @@ void board_mode_boot_timer_handler(uint32_t system_tick)
     if (board_mode == BOARD_MODE_BOOTING)
     {
         set_board_mode(BOARD_MODE_IDLE, BOARD_SUBMODE_IDLE_ACTIVE);
+    }
+}
+#endif
+
+#ifdef VP_LIGHT_CONTROL
+/**
+ * @brief Refloat Glow r43: the package is playing sounds (MIXER, melodies,
+ * horn): the idle countdown starts over (a snoozing board stays in snooze
+ * but won't power off). Riding, faults and shutting down are left alone.
+ */
+void board_mode_activity(void)
+{
+    // idle (not dozing yet) or snoozing: the countdown starts over, so it
+    // never gets to snooze / power off while sounds keep playing
+    if (board_mode == BOARD_MODE_IDLE &&
+        (board_submode == BOARD_SUBMODE_IDLE_DEFAULT || board_submode == BOARD_SUBMODE_IDLE_DOZING))
+    {
+        board_mode_idle_timer_id = set_timer(IDLE_DEFAULT_TIMEOUT, board_mode_idle_timer_handler, false);
     }
 }
 #endif
