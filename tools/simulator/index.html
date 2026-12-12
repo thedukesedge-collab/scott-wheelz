@@ -193,7 +193,9 @@
   .modal button.pri { border-color: var(--green); background: var(--green); color: var(--bg); }
   .modal .hint { text-align: center; font-size: 10px; color: #9d8ac0; margin-top: 6px; }
   .modal .tabs { display: flex; justify-content: center; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
-  .modal .tabs .pill { padding: 6px 10px; font-size: 11px; }  /* rf182: four tabs fit the window */
+  .modal .tabs .pill { padding: 6px 10px; font-size: 11px; }
+  #mxRow .pill { padding: 6px 9px; flex-shrink: 0; }
+  #mxRow #mxFull, #mxRow #mxSide { align-self: stretch; justify-content: center; }  /* rf228: the MIXER row (with HORIZONTAL) fits a phone */  /* rf182: four tabs fit the window */
   .modal .card { border: 2px solid #3a2266; background: #100a24; border-radius: 12px; padding: 10px; margin-bottom: 10px; }
   .modal .card b { display: block; color: var(--purple); font-family: Orbitron, monospace; font-size: 12px; letter-spacing: .05em; margin-bottom: 6px; }
   .modal .card p { margin: 0 0 8px; font-size: 11px; color: #cbb8ec; text-align: center; }
@@ -368,7 +370,7 @@
           <div style="text-align:center;margin:18px 0 6px"><span id="msLink" style="font-size:11px;color:#5c5470;cursor:pointer"></span></div>
         </div>
         <div class="page" id="pgMixer">
-          <div style="display:flex;align-items:center;gap:8px"><div class="pill" id="mxPlay">LIVE</div><div class="pill" id="mxRec">&#9679; REC</div><div class="pill" id="mxNotes">BLANK</div><div class="pill on" id="mxBeep" style="background:#ff8a1f;border-color:#ff8a1f;box-shadow:0 0 10px rgba(255,138,31,.55)">&#9834; BEEP</div><span style="flex:1"></span><span class="neonL" id="mxHint" style="font-size:10px">TAP TO PLAY</span></div>
+          <div id="mxRow" style="display:flex;align-items:center;gap:5px"><div class="pill" id="mxPlay">LIVE</div><div class="pill" id="mxRec">&#9679; REC</div><div class="pill" id="mxNotes">BLANK</div><div class="pill on" id="mxBeep" style="background:#ff8a1f;border-color:#ff8a1f;box-shadow:0 0 10px rgba(255,138,31,.55)">&#9834; BEEP</div><span style="flex:1"></span><span class="neonL" id="mxHint" style="font-size:10px;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis">TAP TO PLAY</span></div>
           <div class="recOnly" id="padLine" style="position:relative;height:28px;background:#140a26;border:1px solid #3d2266;border-radius:4px;overflow:hidden"></div>
           <div id="padTiles" style="flex:1;min-height:0;display:grid;grid-template-columns:repeat(5,1fr);grid-template-rows:1fr 1fr;gap:8px"></div>
           <div class="pills recOnly"><div class="pill" id="padClear">CLEAR</div><div class="pill" id="padPlay">PLAY</div><div class="pill" id="padSave">SAVE</div><div class="pill on" id="padDone">DONE</div></div>

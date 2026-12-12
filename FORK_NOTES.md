@@ -2747,3 +2747,9 @@ UI only (ui.qml.in + simulator); no firmware change.
 - Simulator the same. Onboarding Tour: MIXER TAB page mentions the phone
   button. Hardware NOT VERIFIED; SLCM OTA bench test r42 -> r43 -> r42
   needed.
+
+### MIXER row fits again (v1.2.3-rf228)
+- The new HORIZONTAL button pushed the MIXER top row past the screen edge
+  (user, simulator). Tighter spacing and padding; the hint text shrinks
+  with "..." as before. LCM unit-test mock for board_mode_activity() added
+  (the r43 CI unit tests didn't link). No firmware change.
