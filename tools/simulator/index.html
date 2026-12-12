@@ -195,7 +195,7 @@
   .modal .tabs { display: flex; justify-content: center; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
   .modal .tabs .pill { padding: 6px 10px; font-size: 11px; }
   #mxRow .pill { padding: 6px 9px; flex-shrink: 0; }
-  #mxRow #mxFull, #mxRow #mxSide { align-self: stretch; justify-content: center; }  /* rf228: the MIXER row (with HORIZONTAL) fits a phone */  /* rf182: four tabs fit the window */
+  #mxRow #mxFull { align-self: stretch; justify-content: center; }  /* rf228: the MIXER row (with HORIZONTAL) fits a phone */  /* rf182: four tabs fit the window */
   .modal .card { border: 2px solid #3a2266; background: #100a24; border-radius: 12px; padding: 10px; margin-bottom: 10px; }
   .modal .card b { display: block; color: var(--purple); font-family: Orbitron, monospace; font-size: 12px; letter-spacing: .05em; margin-bottom: 6px; }
   .modal .card p { margin: 0 0 8px; font-size: 11px; color: #cbb8ec; text-align: center; }
@@ -826,7 +826,7 @@ function applySheet() {
   $('sheetHint').style.bottom = px(h + 2); sheetHintShow();
 }
 var mxFull = false;  // rf221: MIXER full screen (session only)
-function setSheet(f) { sheetF = f; P.sheet = f; save(); if (f < 0.05 && mxFull) { mxFull = false; layout(); } if (f < 0.05 && window.setSide && mxSide) setSide(false); $('sheet').classList.add('anim'); applySheet(); }
+function setSheet(f) { sheetF = f; P.sheet = f; save(); if (f < 0.05 && mxFull) { mxFull = false; layout(); } $('sheet').classList.add('anim'); applySheet(); }
 // rf156: SNOOZE (?) - the explanation in a window (the sim's VESC powers off after 10 min)
 $('snzHelp').onclick = e => { e.stopPropagation();
   const G = t => t, b = P.ledSnoozeMin;  // rf158: no highlighted words
@@ -851,7 +851,7 @@ $('sheetDismiss').addEventListener('click', () => { if (dismissHorn) { dismissHo
   const end = () => { if (!dragging) return; dragging = false; hd.classList.remove('drag'); if (!moved) setSheet(sheetF < 0.5 ? 1 : 0); else setSheet(sheetF < 0.5 ? 0 : 1); };
   hd.addEventListener('pointerup', end); hd.addEventListener('pointercancel', end);
 })();
-function setTab(i) { const was = P.tab; P.tab = i; save(); if (mxFull && i !== 2) { mxFull = false; layout(); } if (i !== 2 && window.setSide && mxSide) setSide(false); if (i !== 2 && typeof padRelease === 'function') padRelease(); if ((was === 2) !== (i === 2)) layout(); document.querySelectorAll('.tab').forEach((t, k) => t.classList.toggle('on', k === i)); document.querySelectorAll('.page').forEach((p, k) => p.classList.toggle('on', k === i)); if (i === 2) renderPad(); if (i === 1 && typeof renderMelody === 'function') renderMelody(); }
+function setTab(i) { const was = P.tab; P.tab = i; save(); if (mxFull && i !== 2) { mxFull = false; layout(); } if (i !== 2 && typeof padRelease === 'function') padRelease(); if ((was === 2) !== (i === 2)) layout(); document.querySelectorAll('.tab').forEach((t, k) => t.classList.toggle('on', k === i)); document.querySelectorAll('.page').forEach((p, k) => p.classList.toggle('on', k === i)); if (i === 2) renderPad(); if (i === 1 && typeof renderMelody === 'function') renderMelody(); }
 document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => setTab(+t.dataset.i)));
 
 // ---------- long press helper ----------
@@ -886,7 +886,7 @@ const TOUR = [
   ["≡", "PULL-UP SHEET", "SWIPE UP", "Drag the sheet up for TUNES, CONTROL, MIXER, DATA, BOARD STYLE and LEDS. Tap the main view (not HORN) to put it away."],
   ["♫", "HORN", "HOME + CONTROL", "Hold HORN to beep through the motor, no extra hardware. Sound and volume (10/10 = 4 V) in CONTROL › HORN SETTINGS. It stays well within safe, low motor current. HANDS-FREE: kick the tail down 3 times fast while riding for beep-beep x3."],
   ["⚙", "RIDE SETTINGS", "SETTINGS › RIDE", "Gear › RIDE. HAPTIC FEEDBACK: the warning tone at your duty or speed. PUSHBACK: when and how far the nose lifts (duty, speed, voltage). Refloat's own settings; saved while stopped.", "ride"],
-  ["♪", "THE MIXER", "MIXER TAB", "Your board is an instrument: ten neon tiles played through the motor. Hold a tile in LIVE to jam. \u266F adds sharps; LABELS shows numbers and notes; the corner button goes full screen, the phone button lays the keys out sideways."],
+  ["♪", "THE MIXER", "MIXER TAB", "Your board is an instrument: ten neon tiles played through the motor. Hold a tile in LIVE to jam. \u266F adds sharps; LABELS shows numbers and notes; the corner button goes full screen; turn the phone sideways for all keys in one row."],
   ["●", "RECORD A MELODY", "MIXER › REC", "Hit REC, then play your tune on the tiles: recording starts with your first note. The timeline fills as you go; CLEAR to start over."],
   ["▶", "PLAY & SAVE", "MIXER › PLAY / SAVE", "PLAY to hear it back, SAVE to keep it, DONE to make it the melody your board plays when it boots."],
   ["♥", "MY MELODIES", "CONTROL › MY MELODIES", "Your saved tunes. Tap one for your boot melody; ✎ edit, ⧉ copy, ✕ delete. DEFAULT MELODY brings the original back; MELODY VOLUME sets how loud."],
@@ -1804,21 +1804,19 @@ function mxFullPaint() {
 }
 $('mxFull').onclick = () => { mxFull = !mxFull; mxFullPaint(); layout(); setSheet(1); };
 mxFullPaint();
-// rf227: HORIZONTAL mode - the keys in one row, laid out for the phone held
-// sideways (turned left); the tiles move into a rotated overlay and back
-{ const sb = document.createElement('div'); sb.className = 'pill'; sb.id = 'mxSide'; sb.style.cssText = 'padding:0 9px;display:flex;align-items:center';
-  sb.innerHTML = '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="1.5" y="7" width="13" height="7.5" rx="1.5"/><path d="M4 5.5 A5 5 0 0 1 11.5 3.5" /><path d="M10 1.2 L12.3 3.5 L9.7 4.6"/></svg>';
-  $('mxFull').after(sb); }
+// rf227 / rf230: MIXER sideways - with the MIXER open and the phone turned
+// sideways, the keys go in one row across the screen (the real one: VESC
+// Tool rotates the screen). Phones only: a desktop window is wide anyway.
 var mxSide = false;
 const sideBox = document.createElement('div');
 sideBox.id = 'mxSideBox';
-sideBox.style.cssText = 'position:fixed;left:50%;top:50%;width:100vh;height:100vw;transform:translate(-50%,-50%) rotate(90deg);background:var(--bg,#05060d);z-index:80;display:none;flex-direction:column;padding:14px 18px;box-sizing:border-box;gap:10px';
-sideBox.innerHTML = '<div style="display:flex;gap:8px;align-items:center"><div class="pill" id="sdExit">\u2715 EXIT</div><div class="pill" id="sdLabels">LABELS</div><div class="pill" id="sdSharp">\u266F</div><span id="sdState" class="neonL" style="font-size:12px"></span></div>';
+sideBox.style.cssText = 'position:fixed;inset:0;background:var(--bg,#05060d);z-index:80;display:none;flex-direction:column;padding:10px 16px;box-sizing:border-box;gap:8px';
+sideBox.innerHTML = '<div style="display:flex;gap:8px;align-items:center"><div class="pill" id="sdLabels">LABELS</div><div class="pill" id="sdSharp">\u266F</div><span id="sdState" class="neonL" style="font-size:12px"></span></div>';
 document.body.appendChild(sideBox);
 window.setSide = setSide;
 function setSide(on) {
+  if (on === mxSide) return;
   mxSide = on; const pt = $('padTiles');
-  $('mxSide').classList.toggle('on', on);
   sideBox.style.display = on ? 'flex' : 'none';
   if (on) sideBox.appendChild(pt); else $('padLine').after(pt);
   pt.style.gridTemplateColumns = on ? 'repeat(10,1fr)' : 'repeat(5,1fr)';
@@ -1828,13 +1826,13 @@ function setSide(on) {
 }
 function sidePaint() {
   $('sdLabels').classList.toggle('on', !!P.mixerLabels); $('sdSharp').classList.toggle('on', !!P.mixerSharps);
-  $('sdState').textContent = !mxRec ? 'LIVE' : take ? '\u25CF REC' : armed ? 'REC: FIRST TAP STARTS' : 'REC DONE: PLAY / SAVE IN THE MIXER';
+  $('sdState').textContent = !mxRec ? 'LIVE' : take ? '\u25CF REC' : armed ? 'REC: FIRST TAP STARTS' : 'REC DONE: TURN THE PHONE BACK TO PLAY / SAVE';
 }
-$('mxSide').onclick = () => setSide(!mxSide);
-$('sdExit').onclick = () => setSide(false);
 $('sdLabels').onclick = () => { $('mxNotes').click(); sidePaint(); };
 $('sdSharp').onclick = () => { $('mxSharp').click(); sidePaint(); };
-setInterval(() => { if (mxSide) sidePaint(); }, 250);
+const sideMq = matchMedia('(orientation: landscape) and (pointer: coarse)');
+function sideCheck() { setSide(sideMq.matches && P.tab === 2 && sheetF > 0.5); }
+setInterval(() => { sideCheck(); if (mxSide) sidePaint(); }, 250);
 $('mxNotes').onclick = () => { P.mixerLabels = P.mixerLabels ? 0 : 1; save(); renderPad(); };
 $('mxSharp').onclick = () => { P.mixerSharps = !P.mixerSharps; save(); renderPad(); };
 $('mxBeep').onclick = () => {

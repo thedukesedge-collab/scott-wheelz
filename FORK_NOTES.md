@@ -2585,3 +2585,7 @@ rider releases are tags `v1.3.x-rfN`, never marked "latest".
 ### MIXER row fits again (v1.3.1-rf26)
 - Same as 1.2.3-rf228: tighter MIXER top row so the HORIZONTAL button
   stays on screen; LCM unit-test mock synced.
+
+### MIXER sideways is automatic (v1.3.1-rf27)
+- Same as 1.2.3-rf230: the HORIZONTAL button is replaced by the automatic
+  one-row MIXER when the phone is turned sideways (122,721 of 122,880 B).
