@@ -15,7 +15,8 @@ const KEY = 'fpBoardProfiles';
 const MAX = 20;
 export const PROFILE_KEY = k =>
   /^(led|slcm|snz|bat|peak)/.test(k) || k === 'stSnz' ||
-  ['hAdv', 'hBeep', 'hBeepHz', 'hBootCustom', 'hBuzz', 'hBuzzHz', 'hMelody', 'bootVol', 'rec', 'melLen'].includes(k);
+  ['hAdv', 'hBeep', 'hBeepHz', 'hBootCustom', 'hBuzz', 'hBuzzHz', 'hMelody', 'bootVol', 'rec', 'melLen',
+    'rail', 'tire', 'flip'].includes(k);  // + BOARD STYLE (rail, tire, mirrored view)
 
 export function initProfiles(link) {
   const P = () => (window.__simP ? window.__simP() : null);

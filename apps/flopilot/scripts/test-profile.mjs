@@ -19,7 +19,7 @@ assert.equal(m.batCell, 'MY CELL'); assert.deepEqual(m.batCustom.points, pts); a
 const store = {};
 globalThis.localStorage = { getItem: k => store[k] ?? null, setItem: (k, v) => { store[k] = v; } };
 const timers = []; globalThis.setInterval = f => timers.push(f);
-const P = { ledCfg: true, ledColor: 120, hBeep: 5, batPar: 2, peakSpeed: 30, tab: 1 };
+const P = { ledCfg: true, ledColor: 120, hBeep: 5, batPar: 2, peakSpeed: 30, tab: 1, rail: 2, tire: 0 };
 globalThis.window = { __simP: () => P };
 const link = { live: true, deviceId: 'A' };
 initProfiles(link);
@@ -30,10 +30,12 @@ assert.equal(P.ledColor, 120);
 link.deviceId = 'B'; tick();
 assert.equal(window.RF_PROFILE_ID, 'B'); assert.equal(window.RF_HORN_HOLD, true);
 assert.equal(P.ledCfg, false); assert.equal(P.peakSpeed, 0);
-P.ledColor = 300; P.batPar = 3; P.ledCfg = true; tick();
+P.ledColor = 300; P.batPar = 3; P.ledCfg = true; P.rail = 3; P.tire = 1; tick();
 link.deviceId = 'A'; tick();
 assert.equal(P.ledColor, 120); assert.equal(P.batPar, 2); assert.equal(P.peakSpeed, 30); assert.equal(window.RF_HORN_HOLD, false);
+assert.equal(P.rail, 2); assert.equal(P.tire, 0);  // its own rails and tire
 link.deviceId = 'B'; tick();
 assert.equal(P.ledColor, 300); assert.equal(P.batPar, 3); assert.equal(P.ledCfg, true);
+assert.equal(P.rail, 3); assert.equal(P.tire, 1);
 assert.equal(P.tab, 1);  // not per board
 console.log('profile tests passed');

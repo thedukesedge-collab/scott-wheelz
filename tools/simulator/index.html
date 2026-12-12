@@ -1630,9 +1630,9 @@ setInterval(() => {
     if (!toneRest) { toneRest = true; liveStop(); (playMelody.oscs || []).forEach(o => { try { o.stop(); } catch (e) {} }); playMelody.until = 0; toast('Board resting its motor for a moment'); }
   } else if (toneRest && toneBudget >= 3) toneRest = false;
 }, 100);
-const DEFAULT_MELODY = [[8,180],[0,40],[8,180],[0,40],[8,400],[0,40],[8,180],[0,40],[8,180],[0,40],[8,400],[0,40],[8,180],[0,40],[10,180],[0,40],[6,280],[0,40],[7,80],[0,40],[8,840]];
+const DEFAULT_MELODY = [[3,120],[0,40],[6,120],[0,40],[8,120],[0,40],[10,280],[0,40],[8,120],[0,40],[10,600]];  // Charge! (RF Glow rf223 haptic_feedback.c)
 function playMelody(notes) {
-  // default boot melody (rf106): Jingle Bells (same table as haptic_feedback.c)
+  // default boot melody (RF Glow rf223): Charge! (same table as haptic_feedback.c)
   const dflt = false; notes = notes || DEFAULT_MELODY;
   if (toneRest) { toast('Board resting its motor for a moment'); return; }
   // FloPilot app with a board: the board's motor plays it (apps/flopilot/src/sound.js)

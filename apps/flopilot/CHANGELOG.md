@@ -408,3 +408,10 @@ the board's own settings and features the way RF Glow's screen does.
 - The setting rides along with the horn settings, only to boards that
   answer the new status command (older packages would reject the longer
   packet). Protocol test for the 132 reply.
+
+**Board style per board; "Charge!" as the stock melody**
+- BOARD STYLE (rails, tire, mirrored view) is now saved per board with the
+  other per-board settings: each board shows its own rails when it
+  connects. Profile test covers it.
+- The app's preview of DEFAULT MELODY is now "Charge!", matching the
+  package's stock boot melody since RF Glow rf223 (was Jingle Bells).
