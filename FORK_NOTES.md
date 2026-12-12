@@ -2762,3 +2762,14 @@ UI only (ui.qml.in + simulator); no firmware change.
   suites pass. SLCM app: 14,700 of 14,720 bytes (20 free). The published
   SLCM build number is the commit count, so this build is r45 (same
   behaviour as r43: sounds keep the board awake).
+
+### MIXER sideways is automatic (v1.2.3-rf230)
+- VESC Tool rotates the screen, which fought the rf227 HORIZONTAL button
+  (user). Back to the automatic idea: with the MIXER open and the phone
+  turned sideways (screen wider than tall), the ten keys go in one row
+  across the screen, with LABELS, sharps and LIVE / REC status on top.
+  Turning the phone back brings the normal MIXER (REC's PLAY / SAVE / DONE
+  live there). The HORIZONTAL button is gone. Sizes use the short side of
+  the screen. Simulator: phones only (orientation + touch).
+- Onboarding Tour MIXER page: "turn the phone sideways for all keys in
+  one row". Hardware NOT VERIFIED.
