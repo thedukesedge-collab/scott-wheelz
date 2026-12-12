@@ -57,6 +57,11 @@ answer([Comm.customAppData, Rf.pkgId, 131, 1, 0, 3, ...u16(720), 0, 0, 0x05, 0xd
 assert.equal(board.air.seq, 3); assert.equal(board.air.best, 720); assert.equal(board.air.total, 1500);
 assert.deepEqual(board.air.ring.slice(0, 3), [720, 410, 370]);
 
+// RF Glow rf224 COMMAND_KICK_HORN reply: on + MED, 2 kicks, dip -1.5 deg, threshold 4.5, riding
+answer([Comm.customAppData, Rf.pkgId, 132, 1, 3, 2, 0xf1, 45, 1]);
+assert.equal(board.kick.cfg, 3); assert.equal(board.kick.count, 2); assert.equal(board.kick.dip, -1.5);
+assert.equal(board.kick.thr, 4.5); assert.equal(board.kick.riding, true);
+
 // horn / melody / tilt through the Lisp REPL (sound.js), against the firmware's
 // rules: one command at a time, >= 0.5 s apart, memory checked first
 const { Sound, REPL_GAP, INSTALL_CMDS } = await import('../src/sound.js');

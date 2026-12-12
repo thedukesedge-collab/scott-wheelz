@@ -216,6 +216,21 @@ export function initControl(link, ledSync, toast) {
     }
   }
 
+  // ---------- RF Glow rf224: hands-free horn status (practice strip) ----------
+  // ask 4 times whether the board has it; then every 200 ms while the
+  // practice strip is on screen
+  setInterval(() => {
+    const b = link.board, p = P();
+    if (!b || !link.live || link.installing || !p || !rfGlow()) return;
+    const strip = document.getElementById('kickStrip');
+    const watch = b.kick && (p.kickHorn ?? 2) & 1 && strip && strip.offsetParent;
+    if (watch || (!b.kick && (b.kickTries || 0) < 4 && Date.now() - (b.kickAsk || 0) > 2000)) {
+      b.kickAsk = Date.now(); b.kickTries = (b.kickTries || 0) + 1; b.app([132]);
+    }
+  }, 200);
+  window.RF_KICK_STATE = () => { const b = link.board; return link.live && b && b.kick && Date.now() - b.kick.at < 1500 ? b.kick : null; };
+  window.RF_KICK_TEST = () => { const b = link.board; if (link.live && b && b.kick) b.app([132, 1]); else toast('Connect a board with Refloat Glow rf224 or newer'); };
+
   // ---------- RF Glow: horn / boot melody settings, battery gauge ----------
   let hornKey = '', melKey = '', batKey = null, batAsk = 0, lastBoard = null, hornHold = false;
   setInterval(() => {
@@ -232,6 +247,10 @@ export function initControl(link, ledSync, toast) {
     const flags = (p.hMelody ? 1 : 0) | (p.hBootCustom ? 2 : 0);
     const vol = Math.round(Math.max(1, Math.min(10, p.bootVol || 6)) * 0.25 * 10);
     const hb = [122, Math.round(beepV * 10) & 255, (beepHz >> 8) & 255, beepHz & 255, Math.round(buzzA * 10) & 255, (buzzHz >> 8) & 255, buzzHz & 255, flags, vol];
+    // RF Glow rf224: hands-free horn byte, only for boards that answer 132
+    // (older packages reject the longer settings packet)
+    if (b.kick) hb.push((p.kickHorn ?? 2) & 7);
+
     // a board new to the app keeps its own horn tones until they're changed here (profile.js)
     if (hornHold && !hornKey) hornKey = hb.join();
     if (hb.join() !== hornKey) { hornKey = hb.join(); b.app(hb); }

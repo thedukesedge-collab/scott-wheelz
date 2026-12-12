@@ -396,3 +396,15 @@ the board's own settings and features the way RF Glow's screen does.
 - PREVIEW ON PHONE plays both parts on the phone, no board needed.
 - Bluetooth adds a little timing wobble between boards (tens of ms).
 - Not tested with real boards yet.
+
+## 2026-12-12 (Sat)
+
+**Hands-free horn (needs Refloat Glow rf224)**
+- CONTROL › HORN SETTINGS › HANDS-FREE HORN: ON / OFF, LOW / MED / HIGH,
+  the practice strip (live tail dip from the board, three dots for the
+  kicks it counted) and TEST (the board plays beep-beep x3). Three quick
+  tail kicks while riding sound the horn; the board does the counting, so
+  it works without the phone too.
+- The setting rides along with the horn settings, only to boards that
+  answer the new status command (older packages would reject the longer
+  packet). Protocol test for the 132 reply.

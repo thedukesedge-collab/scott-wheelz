@@ -245,6 +245,14 @@ export class Board {
         const ring = []; for (let i = 0; i < 8; i++) ring.push(r.u16());
         this.air = { seq, best, total, ring, at: Date.now() };
       } catch (e) {}
+    } else if (msg === 132) {
+      // RF Glow rf224 COMMAND_KICK_HORN: version, cfg, count, dip (0.1 deg s8),
+      // threshold (0.1 deg), riding - the hands-free horn (kick_horn.c)
+      try {
+        r.u8();
+        const cfg = r.u8(), count = r.u8(), dip = ((r.u8() << 24) >> 24) / 10, thr = r.u8() / 10, riding = r.u8() !== 0;
+        this.kick = { cfg, count, dip, thr, riding, at: Date.now() };
+      } catch (e) {}
     } else if (msg === Rf.lights) {
       this.lights = r.u8();  // bit 0 = lights on, bit 1 = headlights on
     } else if (msg === Rf.realtimeData) {

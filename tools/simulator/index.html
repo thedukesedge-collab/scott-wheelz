@@ -350,6 +350,15 @@
           <p style="font-size:12px;color:#d6ffe4;margin:0 4px">Only for the HORN button (separate from Haptic Feedback). A beep, no motor buzz; while riding only below 60% duty, never over a real warning.</p>
           <div style="display:flex;justify-content:center;margin:8px 0"><div id="hornMode" style="display:flex;border:2px solid var(--purple);border-radius:999px;background:#0b0718;padding:2px"><div data-v="0" style="padding:5px 14px;border-radius:999px;font-family:Orbitron,monospace;font-size:10px;cursor:pointer">SIMPLE</div><div data-v="1" style="padding:5px 14px;border-radius:999px;font-family:Orbitron,monospace;font-size:10px;cursor:pointer">ADVANCED</div></div></div>
           <div id="hornSteps"></div>
+          <!-- rf224: hands-free horn (three quick tail kicks while riding) -->
+          <div class="secTitle neonL" style="font-size:12px;margin-top:10px">HANDS-FREE HORN</div>
+          <div class="pills" id="kickPills"></div>
+          <p style="font-size:12px;color:#d6ffe4;margin:2px 4px;text-align:center">Kick the tail down 3 times fast (1.5 s) while riding: beep-beep x3. HIGH needs the smallest kick.</p>
+          <div id="kickStrip" style="display:flex;align-items:center;gap:10px;margin:6px auto;max-width:330px;padding:10px;border:1px solid var(--purple);border-radius:8px;background:#140a26">
+            <div style="flex:1;position:relative;height:12px;border-radius:6px;background:#2a1a48"><i id="kickBar" style="position:absolute;left:0;top:0;bottom:0;width:0;border-radius:6px;background:var(--purple)"></i><b style="position:absolute;left:66.7%;top:-4px;bottom:-4px;width:2px;background:#FFB300"></b><span class="neonL" style="position:absolute;top:15px;font-size:8px">TAIL DIP</span></div>
+            <div id="kickDots" style="display:flex;gap:4px"></div>
+            <div class="pill" id="kickTest">TEST</div>
+          </div>
           <div class="secTitle neonL" style="font-size:12px;margin-top:10px">BOOT MELODY</div>
           <div class="pills" id="melBoot"></div>
           <div id="melVolSteps"></div>
@@ -908,7 +917,7 @@ const TOUR = [
   ["✦", "REFLOAT GLOW", "WELCOME", "Built on Refloat 1.2.3 by Lukáš Hrázký (lukash) and the Refloat community, reimagined with a Neon Future style theme and a bunch of extra features. Swipe through what's new; it takes a minute."],
   ["◔", "HOME SCREEN", "MAIN VIEW", "Speed, duty and current on the neon speedo. The side and front views tilt with your board, the battery bar shows your real charge. TILT slider and TOP SPEED / MAX DUTY right there (plus MAX AIR, if you turn it on in Settings › PREFERENCES). POSI and DMF under the footpad switch Refloat's Treat Both Sensors as One and Disable Moving Faults."],
   ["≡", "PULL-UP SHEET", "SWIPE UP", "Drag the sheet up for TUNES, CONTROL, MIXER, DATA, BOARD STYLE and LEDS. Tap anywhere on the main view (except HORN) to put it away."],
-  ["♫", "HORN", "HOME + CONTROL", "Hold HORN to beep through the motor, no extra hardware. Sound and volume (10/10 = 4 V) in CONTROL › HORN SETTINGS. It stays well within safe, low motor current."],
+  ["♫", "HORN", "HOME + CONTROL", "Hold HORN to beep through the motor, no extra hardware. Sound and volume (10/10 = 4 V) in CONTROL › HORN SETTINGS. It stays well within safe, low motor current. HANDS-FREE: kick the tail down 3 times fast while riding for beep-beep x3."],
   ["⚙", "RIDE SETTINGS", "SETTINGS › RIDE", "Tap the gear, then RIDE. HAPTIC FEEDBACK: the warning tone at your duty or speed. PUSHBACK: when and how much the nose lifts (duty, speed, battery voltage). Both are Refloat's own settings and only save while the board is stopped.", "ride"],
   ["♪", "THE MIXER", "MIXER TAB", "Your board is an instrument. Ten neon tiles, ten notes, played right through the motor. Tap and hold a tile in LIVE to jam. \u266F adds the sharps as piano black keys; LABELS shows each tile's number and note. \u266B CHOIR plays a song across two boards."],
   ["●", "RECORD A MELODY", "MIXER › REC", "Hit REC, then play your tune on the tiles: recording starts with your first note. The timeline fills as you go; CLEAR to start over."],
@@ -1548,6 +1557,64 @@ function renderHorn() {
     paint(); box.appendChild(row);
   });
 }
+// rf224: hands-free horn. The simulator board's pitch is the tail dip;
+// three quick kicks (each up to 0.6 s, within 1.5 s) while riding play
+// beep-beep x3 (same rules as src/kick_horn.c)
+const KICK_THR = [6, 4.5, 3];
+const kick = { base: 0, down: false, t0: 0, first: 0, count: 0, fire: -1e9, dip: 0 };
+function kickBeeps() {
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext, ac = new AC(), t = ac.currentTime;
+    const hz = P.hAdv ? P.hBeepHz || 495 : simplePitchHz(P.hsPitch || 5);
+    for (let c = 0; c < 3; c++) for (const off of [0, 0.2]) {
+      const o = ac.createOscillator(), g = ac.createGain(), s = t + c * 0.62 + off;
+      o.type = 'square'; o.frequency.value = hz; g.gain.value = 0; g.gain.setValueAtTime(0.05 + hornVolume() * 0.02, s); g.gain.setValueAtTime(0, s + 0.12);
+      o.connect(g); g.connect(ac.destination); o.start(s); o.stop(s + 0.13);
+    }
+    setTimeout(() => ac.close(), 2200);
+  } catch (e) {}
+}
+function kickPaint() {
+  const on = (P.kickHorn ?? 2) & 1, sens = ((P.kickHorn ?? 2) >> 1) & 3, box = $('kickPills');
+  box.innerHTML = '';
+  ['ON', 'LOW', 'MED', 'HIGH'].forEach((t, i) => {
+    const b = document.createElement('div'); b.className = 'pill';
+    b.textContent = i ? t : (on ? 'ON' : 'OFF');
+    b.classList.toggle('on', i ? on && sens === i - 1 : !!on);
+    if (i && !on) b.style.opacity = 0.4;
+    b.onclick = () => { P.kickHorn = i ? (on | ((i - 1) << 1)) : ((P.kickHorn ?? 2) ^ 1); save(); kickPaint(); };
+    box.appendChild(b);
+  });
+  $('kickStrip').style.display = on ? 'flex' : 'none';
+  // FloPilot: the real board's counter (RF_KICK_STATE, control.js) when connected
+  const live = window.RF_KICK_STATE && window.RF_KICK_STATE(), k = live || kick;
+  $('kickDots').innerHTML = [0, 1, 2].map(i => '<i style="width:11px;height:11px;border-radius:50%;border:2px solid var(--green);background:' + (i < k.count ? 'var(--green)' : 'none') + '"></i>').join('');
+  const thr = live ? live.thr : KICK_THR[sens];
+  $('kickBar').style.width = Math.max(0, Math.min(100, 100 * k.dip / (thr * 1.5))) + '%';
+  $('kickBar').style.background = k.dip > thr ? 'var(--green)' : 'var(--purple)';
+}
+setInterval(() => {
+  const cfg = P.kickHorn ?? 2, now = Date.now() / 1000;
+  if (!(cfg & 1) || S.mode !== 'running' || window.RF_KICK_STATE) { kick.down = false; kick.count = 0; kick.base = S.pitch || 0; kick.dip = 0; }
+  else {
+    const thr = KICK_THR[(cfg >> 1) & 3], p = S.pitch || 0;
+    kick.dip = Math.abs(p - kick.base);  // simulator: either way counts
+    if (!kick.down) {
+      if (kick.dip < thr / 2) kick.base += (p - kick.base) * 0.04;
+      if (kick.dip > thr) { kick.down = true; kick.t0 = now; }
+      if (kick.count && now - kick.first > 1.5) kick.count = 0;
+    } else if (now - kick.t0 > 0.6) { kick.count = 0; if (kick.dip < thr * 0.4) kick.down = false; }
+    else if (kick.dip < thr * 0.4) {
+      kick.down = false;
+      if (!kick.count || now - kick.first > 1.5) { kick.count = 1; kick.first = now; } else kick.count++;
+      if (kick.count >= 3) { kick.count = 0; if (now - kick.fire > 2.5 && Math.abs(S.speed || 0) > 1.5) { kick.fire = now; kickBeeps(); toast('Hands-free horn: beep-beep x3'); } }
+    }
+  }
+  if ($('kickStrip') && $('kickStrip').offsetParent) kickPaint();
+}, 33);
+$('kickTest').onclick = () => window.RF_KICK_TEST ? window.RF_KICK_TEST() : kickBeeps();
+kickPaint();
+
 // boot melody: pitch levels 1, 2, 3 (300, 375, 450 Hz), 0.5 s each, at the horn volume
 function hornVolume() { return P.hAdv ? Math.min(4, P.hBeep) : P.hsVol * 0.4; }  // volts (rf81: 10/10 = 4 V)
 // boot melody: its own volume, 1-10 -> 0.25-2.5 V (capped low on purpose)
