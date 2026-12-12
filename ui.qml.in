@@ -1145,7 +1145,7 @@ Item {
         readonly property var refVer: relTag !== "" && picked.slcm ? parseVer(picked.slcm) : pkgVer
         // rf219: short SLCM change log, shown before an update (keep current:
         // one line per SLCM revision that matters to riders)
-        readonly property var notes: ({42: "Fixed: the power button could stop powering off until a restart.", 41: "Status bar: own colors and speed per animation.", 40: "App updates find the bootloader on more LCMs.", 39: "Diagnostic beep when an update hands over.", 38: "Room for every timer.", 37: "Full speed on every chip with the bootloader.", 36: "Power button works like Dado's firmware.", 34: "One firmware for every controller setup.", 32: "Hard power off: hold 3 s.", 31: "Power button works even when the VESC never answers.", 26: "Works properly with stock Refloat.", 22: "POWER OFF BOARD from the app.", 21: "Fixed: power button hold-to-off."})
+        readonly property var notes: ({43: "Playing sounds (MIXER, melodies, horn) keeps the board awake.", 42: "Fixed: the power button could stop powering off until a restart.", 41: "Status bar: own colors and speed per animation.", 40: "App updates find the bootloader on more LCMs.", 39: "Diagnostic beep when an update hands over.", 38: "Room for every timer.", 37: "Full speed on every chip with the bootloader.", 36: "Power button works like Dado's firmware.", 34: "One firmware for every controller setup.", 32: "Hard power off: hold 3 s.", 31: "Power button works even when the VESC never answers.", 26: "Works properly with stock Refloat.", 22: "POWER OFF BOARD from the app.", 21: "Fixed: power button hold-to-off."})
         function whatsNew(from, to) {
             var out = [];
             if (from > 0 && to > from)
@@ -8652,7 +8652,7 @@ Item {
                             title: "PACKAGE"
 
                             SetupDescription {
-                                text: "Before running the motor wizard, disable the package so the two don't fight over the motor. Re-enable it after configuring your motor."
+                                text: "Disable the package before the motor wizard (both would drive the motor); re-enable it afterwards."
                             }
 
                             NeonButton {
@@ -8667,7 +8667,7 @@ Item {
                             title: "HANDTEST"
 
                             SetupDescription {
-                                text: "After setup, turn on Handtest and engage the board by hand to check it balances the right way. Motor currents are limited to a safe level."
+                                text: "After setup, turn on Handtest and engage by hand to check it balances the right way (motor current is limited)."
                             }
 
                             NeonButton {
@@ -9565,11 +9565,11 @@ Item {
                 font.pointSize: 12
                 wrapMode: Text.WordWrap
                 text: "Refloat Glow is an unofficial side project, built for fun. It's not an official Refloat release.\n\n"
-                    + "Everything in Refloat Glow works off your current Refloat settings: tunes, lights, sounds and the rest read and write Refloat's own configuration.\n\n"
-                    + "To use its features properly you need a working board that is set up and rides correctly on Refloat, and working LEDs for the light features.\n\n"
+                    + "Refloat Glow uses your current Refloat settings: tunes, lights and sounds read and write Refloat's own configuration.\n\n"
+                    + "It needs a board that's set up and rides correctly on Refloat (and working LEDs for the light features).\n\n"
                     + "Based on Refloat 1.3.1 (riding code unchanged). 1.3 rides differently from 1.2.x: coming from Refloat Glow 1.2.3 or older Refloat, expect a different feel and adjust your tune.\n\n"
                     + "All credit goes to Lukáš Hrázký (lukash), the author of Refloat, and to the original Float package authors (Mitch Lustig, Dado Mista, Nico Aleman). I take zero credit for any of it.\n\n"
-                    + "If something doesn't work, check the board and its Refloat settings in VESC Tool first. As always, ride at your own risk."
+                    + "If something doesn't work, check the board and its Refloat settings in VESC Tool first. Ride at your own risk."
             }
 
             CheckBox {
@@ -10045,6 +10045,89 @@ Item {
                 + "Refloat's warning: needs correct speed calibration and a tail-heavy board. The board WILL ghost if your normal speeds read negative or the board is nose-heavy."
         }
         NoWarnRow { id: dmfConfirmNoWarn }
+        }
+    }
+
+    // rf227: MIXER HORIZONTAL mode - the keys in one row, laid out for the
+    // phone held sideways (turned left). Same tiles, same LIVE / REC.
+    Rectangle {
+        id: mixerSide
+        visible: bottomSheet.mixerSide
+        anchors.fill: parent
+        z: 50
+        color: swTheme.background
+        MouseArea { anchors.fill: parent }  // nothing underneath takes taps
+        Item {
+            id: sideBox
+            width: parent.height
+            height: parent.width
+            anchors.centerIn: parent
+            rotation: 90
+            Row {
+                id: sideTop
+                x: 0.3 * unit; y: 0.2 * unit
+                spacing: 0.15 * unit
+                SwPill { label: "\u2715 EXIT"; minWidth: 1.6 * unit; onClicked: bottomSheet.mixerSide = false }
+                SwPill { label: "LABELS"; minWidth: 1.4 * unit; lit: swSettings.mixerLabels !== 0; onClicked: swSettings.mixerLabels = swSettings.mixerLabels ? 0 : 1 }
+                SwPill { label: "\u266F"; minWidth: 0.8 * unit; lit: swSettings.mixerSharps; onClicked: swSettings.mixerSharps = !swSettings.mixerSharps }
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    color: melodyPad.capturing ? "#ff4d6d" : "#b98cff"
+                    font.family: "Exan"
+                    font.pixelSize: 0.26 * unit
+                    text: !melodyPad.recording ? "LIVE"
+                        : melodyPad.capturing ? "\u25CF REC " + (melodyPad.recMs / 1000).toFixed(1) + " / " + melodyPad.windowMs / 1000 + " S"
+                        : melodyPad.armed ? "REC: FIRST TAP STARTS" : "REC DONE: PLAY / SAVE IN THE MIXER"
+                }
+            }
+            Row {
+                id: sideKeys
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.bottom: parent.bottom
+                anchors.top: sideTop.bottom
+                anchors.margins: 0.3 * unit
+                spacing: 0.1 * unit
+                Repeater {
+                    model: 10
+                    Rectangle {
+                        id: sideTile
+                        property int level: index + 1
+                        property bool held: melodyPad.holdLevel === level
+                        width: (sideKeys.width - 9 * sideKeys.spacing) / 10
+                        height: sideKeys.height
+                        z: 10 - index
+                        radius: 0.2 * unit
+                        color: held ? melodyPad.tileColor(level) : "#140a26"
+                        border.color: melodyPad.tileColor(level)
+                        border.width: 3
+                        Column {
+                            visible: swSettings.mixerLabels !== 0
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            anchors.bottom: parent.bottom
+                            anchors.bottomMargin: 0.3 * unit
+                            Text { anchors.horizontalCenter: parent.horizontalCenter; text: String(sideTile.level); color: sideTile.held ? swTheme.background : melodyPad.tileColor(sideTile.level); font.family: "Exan"; font.pixelSize: 0.4 * unit }
+                            Text { anchors.horizontalCenter: parent.horizontalCenter; text: melodyPad.noteNames[sideTile.level - 1]; color: sideTile.held ? swTheme.background : "#ead6ff"; font.family: "Exan"; font.pixelSize: 0.22 * unit }
+                        }
+                        MouseArea { anchors.fill: parent; onPressed: melodyPad.press(sideTile.level); onReleased: melodyPad.release(); onCanceled: melodyPad.release() }
+                        // the black key to its right
+                        Rectangle {
+                            property int level: melodyPad.sharpOf[index]
+                            property bool held: melodyPad.holdLevel === level
+                            visible: swSettings.mixerSharps && level > 0
+                            width: sideTile.width * 0.62
+                            height: sideTile.height * 0.55
+                            x: sideTile.width + sideKeys.spacing / 2 - width / 2
+                            radius: 0.12 * unit
+                            color: held ? melodyPad.tileColor(level) : "#0d0618"
+                            border.color: level > 0 ? melodyPad.tileColor(level) : "transparent"
+                            border.width: 2
+                            Text { visible: swSettings.mixerLabels !== 0; anchors.horizontalCenter: parent.horizontalCenter; anchors.bottom: parent.bottom; anchors.bottomMargin: 0.08 * unit; text: melodyPad.noteOf(parent.level); color: parent.held ? swTheme.background : "#ead6ff"; font.family: "Exan"; font.pixelSize: 0.2 * unit }
+                            MouseArea { anchors.fill: parent; onPressed: melodyPad.press(parent.level); onReleased: melodyPad.release(); onCanceled: melodyPad.release() }
+                        }
+                    }
+                }
+            }
         }
     }
 
@@ -11173,7 +11256,7 @@ Item {
                 width: parent.width
                 font.pointSize: 12
                 wrapMode: Text.WordWrap
-                text: "For limiting how fast the tire free-spins in the air (off a jump). It sets VESC's Max ERPM from your wheel diameter; off unless you set it."
+                text: "Limits how fast the tire free-spins in the air (off a jump), via VESC's Max ERPM from your wheel diameter. Off unless set."
             }
 
             // rf107: the warning in red
@@ -11219,7 +11302,7 @@ Item {
                 width: parent.width
                 font.pointSize: 12
                 wrapMode: Text.WordWrap
-                text: "Check first: compare the speed here with a GPS speed app at a steady speed. If they differ, fix the values in VESC Tool before setting a limit.\n\n"
+                text: "Check first: compare this speed with a GPS app at a steady speed; if they differ, fix the values in VESC Tool first.\n\n"
                     + "Set it well above your fastest riding. Re-check after changing the wheel or tire. Ride at your own risk."
             }
 
@@ -13062,7 +13145,7 @@ Item {
                             width: parent.width
                             wrapMode: Text.WordWrap
                             font.pixelSize: fontSizeSmall
-                            text: "\u2022 Only for LCMs with the bootloader (SLCM.hex, flashed once with an ST-Link). Stock LCM firmware can't be flashed from the app.\n"
+                            text: "\u2022 Only for LCMs with the bootloader (SLCM.hex, flashed once with an ST-Link), not stock LCM firmware.\n"
                                 + "\u2022 Board on and idle; refused while riding. Don't ride until done.\n"
                                 + "\u2022 Lights and beeper go off for about a minute. Keep the app connected.\n"
                                 + "\u2022 If interrupted, the LCM stays on and waits: FLASH LCM again (power-cycle first if needed). Hold the button 2 s to power off."
@@ -13288,7 +13371,7 @@ Item {
                         text: "AUTO = cell resistance \u00D7 series \u00F7 parallel: " + batteryCurve.current.ir + " m\u03A9 \u00D7 " + batteryCurve.series
                             + " \u00F7 " + batteryCurve.parallel + " \u2248 " + (2 * batteryCurve.autoRes) + " m\u03A9"
                             + (batteryCurve.current.irEst ? " (cell resistance estimated)" : "") + ". "
-                            + "Adds back the voltage drop under load. Raise it if the gauge drops when you accelerate, lower it if it jumps up.\n\n"
+                            + "Adds back the voltage drop under load: raise it if the gauge drops when you accelerate, lower it if it jumps up.\n\n"
                             + "The curve turns voltage into a % for the SLCM status bar. Series cells come from the motor config (Additional Info)."
                     }
                 }
@@ -13337,7 +13420,7 @@ Item {
                 font.pixelSize: fontSizeSmall
                 text: "This rewrites the firmware of your board's light control module (LCM), the part that also switches the board's power.\n\n"
                     + "Firmware: " + (lcmFw.image ? (lcmFw.usePicked ? "file " : "built-in ") + lcmFw.image.version + " (" + lcmFw.image.size + " bytes)" : "none") + "\n\n"
-                    + "\u2022 Only for Floatwheel LCMs (tested: XRV) with the SLCM bootloader (SLCM.hex via ST-Link once). Not stock LCM firmware.\n"
+                    + "\u2022 Only Floatwheel LCMs (tested: XRV) with the SLCM bootloader (SLCM.hex via ST-Link once).\n"
                     + "\u2022 Only flash files built for this bootloader (SLCM) from a source you trust.\n"
                     + "\u2022 Board on, idle, on a stand. Don't ride, step on it or switch it off until Done (about a minute).\n"
                     + "\u2022 Headlights and beeper are off while it flashes. Keep this app open and connected.\n"
@@ -13636,8 +13719,8 @@ Item {
                     ? (lcmFw.fitted === "recovery"
                         ? "The LCM bootloader is waiting (an update didn't finish). Continue to flash and recover it."
                         : lcmFw.fitted === "legacy"
-                        ? "Your light module works with the package, but it's an older build (before r15) that doesn't say whether it has the bootloader.\n\n"
-                            + "TRY UPDATE is safe: with the bootloader it updates; without, nothing happens and after 15 s the app says so (then flash SLCM.hex with an ST-Link)."
+                        ? "Your light module works, but it's an older build (before r15) that doesn't report the bootloader.\n\n"
+                            + "TRY UPDATE is safe: with the bootloader it updates; without, nothing happens and after 15 s the app says so (then use an ST-Link)."
                             + (lcmFw.pkgVer ? "\n\nThis package goes with SLCM " + lcmFw.verText(lcmFw.pkgVer) + "." : "")
                         : "Found SLCM light module firmware with the bootloader, so the package can update it over Bluetooth.\n\n"
                             + lcmFw.fitText
@@ -15306,10 +15389,10 @@ Item {
         readonly property var pages: [
             ["✦", "REFLOAT GLOW", "WELCOME", "Built on Refloat 1.3.1 by Lukáš Hrázký (lukash) and the Refloat community, reimagined with a Neon Future style theme and a bunch of extra features. Swipe through what's new; it takes a minute."],
             ["◔", "HOME SCREEN", "MAIN VIEW", "Speed, duty and current on the neon speedo; the side and front views tilt with your board, the battery bar shows real charge. TILT, TOP SPEED / MAX DUTY and MAX AIR (Settings › PREFERENCES). POSI and DMF under the footpad: Refloat's Treat Both Sensors as One and Disable Moving Faults."],
-            ["≡", "PULL-UP SHEET", "SWIPE UP", "Drag the sheet up for TUNES, CONTROL, MIXER, DATA, BOARD STYLE and LEDS. Tap anywhere on the main view (except HORN) to put it away."],
+            ["≡", "PULL-UP SHEET", "SWIPE UP", "Drag the sheet up for TUNES, CONTROL, MIXER, DATA, BOARD STYLE and LEDS. Tap the main view (not HORN) to put it away."],
             ["♫", "HORN", "HOME + CONTROL", "Hold HORN to beep through the motor, no extra hardware. Sound and volume (10/10 = 4 V) in CONTROL › HORN SETTINGS. It stays well within safe, low motor current. HANDS-FREE: kick the tail down 3 times fast while riding for beep-beep x3."],
             ["⚙", "RIDE SETTINGS", "SETTINGS › RIDE", "Gear › RIDE. HAPTIC FEEDBACK: the warning tone at your duty or speed. PUSHBACK: when and how far the nose lifts (duty, speed, voltage). Refloat's own settings; saved while stopped.", "ride"],
-            ["♪", "THE MIXER", "MIXER TAB", "Your board is an instrument: ten neon tiles played through the motor. Hold a tile in LIVE to jam. \u266F adds sharps; LABELS shows numbers and notes; the corner button goes full screen."],
+            ["♪", "THE MIXER", "MIXER TAB", "Your board is an instrument: ten neon tiles played through the motor. Hold a tile in LIVE to jam. \u266F adds sharps; LABELS shows numbers and notes; the corner button goes full screen, the phone button lays the keys out sideways."],
             ["●", "RECORD A MELODY", "MIXER › REC", "Hit REC, then play your tune on the tiles: recording starts with your first note. \u266A BEEP adds a controller beep. The timeline fills as you go; CLEAR to start over."],
             ["▶", "PLAY & SAVE", "MIXER › PLAY / SAVE", "PLAY to hear it back, SAVE to keep it, DONE to make it the melody your board plays when it boots."],
             ["♥", "MY MELODIES", "CONTROL › MY MELODIES", "Your saved tunes. Tap one for your boot melody; ✎ edit, ⧉ copy, ✕ delete. DEFAULT MELODY brings the original back; MELODY VOLUME sets how loud."],
@@ -15639,7 +15722,7 @@ Item {
                                     width: parent.width
                                     horizontalAlignment: Text.AlignHCenter
                                     wrapMode: Text.WordWrap
-                                    text: "Shown when an SLCM light module is connected. Only tagged releases; the tour never downloads or flashes anything."
+                                    text: "Shown with an SLCM connected. Only tagged releases; the tour never downloads or flashes anything."
                                     color: "#9a86b8"
                                     font.pixelSize: 0.18 * unit
                                 }
@@ -17949,7 +18032,7 @@ Item {
                         + ". The lights switch to their snooze look (BREATHE, DIM, DARK... set in HEAD/TAIL LIGHTS and STATUS BAR).",
                     // rf158: leds.c: a separate power-off warning on top of any snooze
                     // look (also with NEVER); last minute, last 15 s for a 1 min timer
-                    snoozeHelp.offMin >= 1 ? "Separately, in the last minute before power-off (last 15 s with a 1 minute timer) the lights flash twice every 15 s, whatever the snooze setting." : "",
+                    snoozeHelp.offMin >= 1 ? "In the last minute before power-off (last 15 s with a 1 minute timer) the lights flash twice every 15 s." : "",
                     "To reset the clock, " + snoozeHelp.g + "roll the wheel forward" + snoozeHelp.e + " (or ride). The idle power-off clock " + snoozeHelp.g + "starts over" + snoozeHelp.e
                         + ", snooze ends and the lights go back to their " + snoozeHelp.g + "normal idle look" + snoozeHelp.e + ". Pressing the footpads or lifting the board doesn't reset it.",
                     "Use the arrows to pick how many minutes before power-off snooze starts (" + snoozeHelp.g + "NEVER" + snoozeHelp.e + " = no snooze)."
@@ -18114,6 +18197,7 @@ Item {
         // rf221: MIXER full screen (the button next to the sharp); ends when
         // the sheet goes down or another tab is picked
         property bool mixerFull: false
+        property bool mixerSide: false  // rf227: HORIZONTAL mode (one row of keys, phone held sideways)
         property real fraction: 0  // 0 = collapsed, 1 = fully up
         property bool dragging: false
 
@@ -18126,11 +18210,11 @@ Item {
         Component.onCompleted: fraction = 0
         onFractionChanged: {
             if (fraction > 0.1) sheetHint.done = true;
-            if (fraction < 0.05) mixerFull = false;
+            if (fraction < 0.05) { mixerFull = false; mixerSide = false; }
         }
         Connections {
             target: bottomStackTabs
-            function onCurrentIndexChanged() { bottomSheet.mixerFull = false; }
+            function onCurrentIndexChanged() { bottomSheet.mixerFull = false; bottomSheet.mixerSide = false; }
         }
 
         // Refloat Glow: the sheet is "magnetic": it always settles fully up or
@@ -19405,6 +19489,37 @@ Item {
                                             g.lineTo(x, y + f * dy * k);
                                             g.stroke();
                                         }
+                                    }
+                                }
+                            }
+
+                            // rf227: HORIZONTAL mode - a phone turning on its side
+                            SwPill {
+                                id: mixerSideBtn
+                                minWidth: 0.8 * unit
+                                lit: bottomSheet.mixerSide
+                                onClicked: bottomSheet.mixerSide = !bottomSheet.mixerSide
+                                Canvas {
+                                    anchors.centerIn: parent
+                                    width: 0.4 * unit
+                                    height: width
+                                    property color c: mixerSideBtn.lit ? swTheme.background : swTheme.neonPurple
+                                    onCChanged: requestPaint()
+                                    onPaint: {
+                                        var g = getContext("2d"), w = width;
+                                        g.reset();
+                                        g.strokeStyle = c;
+                                        g.lineWidth = w * 0.09;
+                                        // a phone lying on its side, and an arrow turning it
+                                        g.strokeRect(w * 0.08, w * 0.42, w * 0.84, w * 0.5);
+                                        g.beginPath();
+                                        g.arc(w * 0.5, w * 0.42, w * 0.3, Math.PI * 1.1, Math.PI * 1.85);
+                                        g.stroke();
+                                        g.beginPath();
+                                        g.moveTo(w * 0.62, w * 0.02);
+                                        g.lineTo(w * 0.78, w * 0.15);
+                                        g.lineTo(w * 0.6, w * 0.25);
+                                        g.stroke();
                                     }
                                 }
                             }

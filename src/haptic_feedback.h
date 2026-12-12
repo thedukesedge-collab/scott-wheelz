@@ -80,6 +80,7 @@ typedef struct {
     HapticFeedbackType type_playing;
     time_t tone_timer;
     bool is_playing;
+    time_t sound_time;  // rf227: last time a tone sounded (keeps the SLCM awake)
     bool can_change_type;
 
     // Refloat Glow horn: set from the command thread, read in the main loop.

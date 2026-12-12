@@ -376,6 +376,11 @@ void haptic_feedback_update(
     const AlertTracker *at,
     const Time *time
 ) {
+    // rf227: sounds (MIXER, melodies, horn) count as activity for the SLCM
+    if (hf->is_playing) {
+        hf->sound_time = time->now;
+    }
+
     // Refloat Glow: tone budget for melodies + live tiles
     float tdt = fminf(timer_age(time, hf->tone_budget_timer), 0.1f);
     hf->tone_budget_timer = time->now;

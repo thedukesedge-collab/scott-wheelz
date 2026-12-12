@@ -2572,3 +2572,12 @@ rider releases are tags `v1.3.x-rfN`, never marked "latest".
   own look; a new board starts from the current one. The stock boot melody
   is "Charge!" since rf223 (DEFAULT MELODY). Onboarding Tour checked: no
   change needed.
+
+### Sounds keep the SLCM awake; MIXER HORIZONTAL mode (v1.3.1-rf25)
+- From 1.2.3-rf227: the package sets VP flag bit 7 while a tone has sounded
+  in the last 3 s; SLCM r43 (built from main) restarts its idle countdown
+  on it, so the board doesn't snooze / power off while someone plays.
+- MIXER HORIZONTAL mode: phone button, keys in one row for the phone held
+  sideways; EXIT / LABELS / sharps on top. Tour MIXER page mentions it.
+- QML size: ~15 help texts shortened to stay under the 120 KB limit
+  (122,802 of 122,880 bytes). Hardware NOT VERIFIED.

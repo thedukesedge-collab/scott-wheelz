@@ -978,11 +978,9 @@ TIMER_CALLBACK(animation, tick)
  */
 void stop_animation(void)
 {
-    if (animation_timer != INVALID_TIMER_ID && is_timer_active(animation_timer))
-    {
-        cancel_timer(animation_timer);
-        animation_timer = INVALID_TIMER_ID;
-    }
+    // r43: cancel_timer() ignores an ended timer (ids never reused since r42)
+    cancel_timer(animation_timer);
+    animation_timer = INVALID_TIMER_ID;
     timer_callback = NULL;
 }
 

@@ -176,7 +176,8 @@ void lcm_poll_response(
             // rf77: bit 6 (power off, SLCM r22) is never set - the package
             // can't power the board off
             buffer[ind++] = vp->flags | (lcm->vp_test_beep ? LCM_VP_FLAG_TEST_BEEP : 0) |
-                (lcm->vp_update ? LCM_VP_FLAG_UPDATE : 0);
+                (lcm->vp_update ? LCM_VP_FLAG_UPDATE : 0) |
+                (lcm->vp_activity ? LCM_VP_FLAG_ACTIVITY : 0);
             // idle following Refloat: its animation, translated (the
             // fill / scan ones need SLCM r19+, older builds get STANDARD)
             uint8_t custom[LCM_VP_CUSTOM_LENGTH];
