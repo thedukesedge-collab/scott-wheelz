@@ -59,12 +59,12 @@
 #define HORN_MAX_BEEP_STRENGTH 4.0f
 #define HORN_DEFAULT_BEEP_FREQUENCY 495
 // Refloat Glow: the default boot melody, in the custom melody format
-// (pitch level 1-10 = E4..G5, 0 = rest; length in 20 ms units). rf106: Jingle
-// Bells (public domain; same as the app's CLASSICS one), 3.48 s. (rf68-rf105:
-// the rider's "Melody 2".)
+// (pitch level 1-10 = E4..G5, 0 = rest; length in 20 ms units). rf223:
+// "Charge!" (the traditional bugle call, public domain; same as the app's
+// CLASSICS one), 1.56 s. (rf106-rf222: Jingle Bells; rf68-rf105: the
+// rider's "Melody 2".)
 static const uint8_t default_melody[] = {
-    8,  9, 0, 2, 8, 9, 0, 2,  8, 20, 0, 2, 8,  9, 0, 2, 8, 9, 0, 2, 8,
-    20, 0, 2, 8, 9, 0, 2, 10, 9, 0,  2, 6, 14, 0, 2, 7, 4, 0, 2, 8, 42,
+    3, 6, 0, 2, 6, 6, 0, 2, 8, 6, 0, 2, 10, 14, 0, 2, 8, 6, 0, 2, 10, 30,
 };
 
 void haptic_feedback_init(HapticFeedback *hf) {

@@ -2671,3 +2671,11 @@ UI only (ui.qml.in + simulator); no firmware change.
 - QML test screenshots now use VESC Tool's real package area on an iPhone
   (395 x 710 instead of 393 x 852).
 - Simulator the same. Onboarding Tour checked: no change needed.
+
+### Default boot melody: "Charge!" (v1.2.3-rf223)
+- The default boot melody (DEFAULT MELODY) is now "Charge!", the
+  traditional bugle call (public domain, the same as the CLASSICS one):
+  G4 C5 E5 G5, E5 G5, 1.56 s. Was Jingle Bells (rf106). Saved melodies
+  and MY MELODIES picks are unchanged; only boards on DEFAULT MELODY hear
+  the new one. Simulator the same. Onboarding Tour checked: no change
+  needed.
