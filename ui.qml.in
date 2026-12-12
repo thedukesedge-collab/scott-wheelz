@@ -9474,6 +9474,50 @@ Item {
         }
     }
 
+    // rf225: soft prompt when Refloat's Persistent Fatal Error kicks in: what
+    // the controller reported, then IGNORE (clear it once) or TURN PFE OFF
+    // (Refloat's persistent_fatal_error, written when stopped) + clear
+    BaseDialog {
+        id: pfePrompt
+        parent: ApplicationWindow.overlay
+        title: "\u26A0 FATAL ERROR"
+        titleColor: "#ff4d6d"
+        standardButtons: Dialog.Ok | Dialog.Cancel
+        property string reason: ""
+        function lastFault() {
+            if (alerts.activeFwFaultName !== "") return alerts.activeFwFaultName;
+            var best = null;
+            alerts.alertsLog.forEach(function(r) { if (r.id === alerts.alert_fwFault && r.text && (!best || r.time > best.time)) best = r; });
+            return best ? best.text : "";
+        }
+        property Connections watch: Connections {
+            target: state
+            function onFatalErrorChanged() {
+                if (state.fatalError && !pfePrompt.visible) pfeShow.restart();
+            }
+        }
+        // a moment for the alert list to arrive (polled every 0.5 s)
+        property Timer delay: Timer {
+            id: pfeShow
+            interval: 1200
+            onTriggered: if (state.fatalError) { pfePrompt.reason = pfePrompt.lastFault(); pfePrompt.open(); }
+        }
+        onOpened: { standardButton(Dialog.Ok).text = "Turn PFE off"; standardButton(Dialog.Cancel).text = "Ignore"; }
+        onAccepted: { ledSender.setFatalPersist(false); alerts.clearFatalError(); }
+        onRejected: alerts.clearFatalError()
+        Text {
+            width: pfePrompt.availableWidth
+            wrapMode: Text.WordWrap
+            color: "#ead6ff"
+            font.pixelSize: 0.3 * unit
+            lineHeight: 1.15
+            text: "The controller reported: " + (pfePrompt.reason !== "" ? pfePrompt.reason : "a fault (no name given)")
+                + (alerts.isFatalActive ? " (still happening)." : " (it's over now).")
+                + "\n\nPersistent Fatal Error keeps beeping until it's cleared. A short fault can come from a hard landing, airtime or a curb drop; a repeating one needs checking before you ride."
+                + "\n\nIGNORE clears it this once. TURN PFE OFF stops it staying on after a fault (saved when the board is stopped). Tap the status text for all alerts."
+        }
+    }
+
     BaseDialog {
         id: posiConfirm
         parent: ApplicationWindow.overlay

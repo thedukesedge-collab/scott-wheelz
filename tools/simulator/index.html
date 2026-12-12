@@ -403,7 +403,7 @@
             <div class="ledTile wide" data-w="bar" style="height:92px"><canvas id="statusArt" style="display:none;position:absolute;left:8px;right:8px;top:6px;width:calc(100% - 16px);height:94px"></canvas><span class="bArt"><i style="--i:0"></i><i style="--i:1"></i><i style="--i:2"></i><i style="--i:3"></i><i style="--i:4"></i><i style="--i:5"></i><i style="--i:6"></i><i style="--i:7"></i><i style="--i:8"></i><i style="--i:9"></i></span><b>STATUS BAR</b><small id="ltBar"></small><i>&#8250;</i></div>
           </div>
           <div class="ledCard" id="ledsSnzCard" style="display:none"><div class="cardT" style="position:relative">SNOOZE<span id="snzHelp" style="position:absolute;right:2px;top:50%;transform:translateY(-50%);width:22px;height:22px;line-height:19px;border:2px solid var(--purple);border-radius:50%;color:var(--green);font-size:13px;cursor:pointer;box-sizing:border-box;text-align:center">?</span></div><div id="ledsSnzSteps"></div></div>
-          <div class="ledCard" id="ledsBeepCard" style="display:none"><div class="pills"><div class="pill" id="ledsBeepP"></div><div class="pill on" id="ledsTestBeep">&#9834; TEST BEEP</div></div><p class="ledHint" style="text-align:center">Refloat's beeper. OFF also mutes the warnings.</p><div class="pills" style="align-items:center"><div class="pill" id="ledsFatalP"></div><span id="fatalHelp" style="display:inline-block;width:22px;height:22px;line-height:19px;border:2px solid var(--purple);border-radius:50%;color:var(--green);font:13px Orbitron,monospace;cursor:pointer;box-sizing:border-box;text-align:center">?</span></div><p class="ledHint" style="text-align:center">Keeps beeping after a fault until the board is power-cycled.</p></div>
+          <div class="ledCard" id="ledsBeepCard" style="display:none"><div class="pills"><div class="pill" id="ledsBeepP"></div><div class="pill on" id="ledsTestBeep">&#9834; TEST BEEP</div></div><p class="ledHint" style="text-align:center">Refloat's beeper. OFF also mutes the warnings.</p><div class="pills" style="align-items:center"><div class="pill" id="ledsFatalP"></div><span id="fatalHelp" style="display:inline-block;width:22px;height:22px;line-height:19px;border:2px solid var(--purple);border-radius:50%;color:var(--green);font:13px Orbitron,monospace;cursor:pointer;box-sizing:border-box;text-align:center">?</span></div><p class="ledHint" style="text-align:center">Keeps beeping after a fault until the board is power-cycled.</p><p class="ledHint" style="text-align:center;opacity:.7;margin:2px 0">Simulator only:</p><div class="pills"><div class="pill" id="simFault">PRETEND A FAULT</div></div></div>
           <div class="pills" id="ledsWaitBox" style="display:none"><div class="pill on" id="ledsWaitP">&#10003; APPLY WAITING LED CHANGES</div></div>
           <div class="ledTiles" id="rgbTileBox"><div class="ledTile wide" data-w="rgb"><span class="g">&#9672;</span><b>RGB LIGHTS</b><small id="ltRgb"></small><i>&#8250;</i></div></div>
           <p style="font-size:11px;color:var(--text);text-align:center;margin:8px 6px">These are Refloat's LED settings (VESC Tool &#8250; Refloat Cfg &#8250; LEDs), kept in step both ways, so they work the same on every controller.</p>
@@ -2376,6 +2376,19 @@ $('fatalHelp').onclick = e => { e.stopPropagation();
     "Saved to the board only while it's " + G('stopped') + ". Refloat's default is ON."
   ].map(t => '<p style="color:#ead6ff;font-size:13px;line-height:1.45;margin:0 0 10px">' + t + '</p>').join('') + '<div class="btns"><button class="pri" data-close>GOT IT</button></div>');
 };
+// rf225: soft prompt when Persistent Fatal Error kicks in (ui.qml.in pfePrompt)
+function pfePrompt(reason, still) {
+  if ($('modal').classList.contains('on')) return;
+  modal('<div id="pfeBox"><h3 style="color:#ff4d6d">\u26A0 FATAL ERROR</h3>' + [
+    'The controller reported: ' + (reason || 'a fault (no name given)') + (still ? ' (still happening).' : " (it's over now)."),
+    "Persistent Fatal Error keeps beeping until it's cleared. A short fault can come from a hard landing, airtime or a curb drop; a repeating one needs checking before you ride.",
+    'IGNORE clears it this once. TURN PFE OFF stops it staying on after a fault (saved when the board is stopped). Tap the status text for all alerts.'
+  ].map(t => '<p style="color:#ead6ff;font-size:13px;line-height:1.45;margin:0 0 10px">' + t + '</p>').join('')
+    + '<div class="btns"><button data-close>IGNORE</button><button class="pri" data-close id="pfeOff">TURN PFE OFF</button></div></div>');
+  $('pfeOff').addEventListener('click', () => { P.fatalPersist = false; save(); renderLedsSoft(); toast('Persistent Fatal Error: OFF'); });
+}
+$('simFault').onclick = e => { e.stopPropagation(); if (P.fatalPersist === false) { toast('PFE is off: the fault beeps only while it happens'); return; } pfePrompt('FAULT_CODE_ABS_OVER_CURRENT', false); };
+
 // any change inside an ADVANCED view while AUTO APPLY is off waits
 $('ledWin').addEventListener('click', e => {
   if (!manual() || curLedWin === 'battery' || e.target.closest('.autoCard') || e.target.closest('#applyBar') || e.target.id === 'ledWinBack' || e.target.closest('#rgbSimpleP,#rgbAdvP,#barSimpleP,#barAdvP')) return;

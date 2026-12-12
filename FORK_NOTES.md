@@ -2703,3 +2703,16 @@ UI only (ui.qml.in + simulator); no firmware change.
   slow kicks, small kicks, nose dips, a 2 s brake and slow hills don't;
   cooldown. Simulator the same. Onboarding Tour: HORN page mentions it.
 - Hardware: NOT VERIFIED (thresholds to be tuned on a real board).
+
+### Fatal error prompt: the reason, IGNORE or TURN PFE OFF (v1.2.3-rf225)
+- When Refloat's Persistent Fatal Error kicks in (the four beeps), a soft
+  prompt shows what the controller reported (the fault name from Refloat's
+  alert list, still happening or over), a short note (a brief fault can
+  come from a hard landing, airtime or a curb drop; a repeating one needs
+  checking), and two choices: IGNORE (clear it this once, PFE stays on) or
+  TURN PFE OFF (Refloat's persistent_fatal_error off, written when the
+  board is stopped, and cleared). Shown once per fatal error, 1.2 s after
+  it, so the alert list has arrived. Refloat's Alerts window (tap the
+  status text) is unchanged.
+- No controller change. Simulator: Settings › RIDE › BEEPER › PRETEND A
+  FAULT. Onboarding Tour checked: no change needed.
