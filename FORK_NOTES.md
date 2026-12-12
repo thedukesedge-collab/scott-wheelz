@@ -2545,3 +2545,11 @@ rider releases are tags `v1.3.x-rfN`, never marked "latest".
 ### Bigger speedo, closer to FloPilot (v1.3.1-rf21)
 - Same as v1.2.3-rf222 (MAX AIR in the board name row; QML test screenshots
   at 395 x 710). Onboarding Tour checked: no change needed.
+
+### Default boot melody: "Charge!" (v1.3.1-rf22)
+- The default boot melody (DEFAULT MELODY) is now "Charge!", the
+  traditional bugle call (public domain, the same as the CLASSICS one):
+  G4 C5 E5 G5, E5 G5, 1.56 s. Was Jingle Bells (rf106). Saved melodies
+  and MY MELODIES picks are unchanged; only boards on DEFAULT MELODY hear
+  the new one. Simulator the same. Onboarding Tour checked: no change
+  needed.
