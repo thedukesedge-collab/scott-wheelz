@@ -86,23 +86,6 @@ Item {
         return Math.abs(a - b);
     }
 
-    function parseVersion(ver) {
-        var dotSplit = ver.split(".");
-        if (dotSplit.length < 3) {
-            return [0, 0, 0, ""];
-        }
-
-        var lastPart = dotSplit[2];
-        var dashPos = lastPart.search("-");
-        var patch = lastPart;
-        var suffix = "";
-        if (dashPos > 0) {
-            patch = lastPart.substring(0, dashPos);
-            suffix = lastPart.substring(dashPos + 1);
-        }
-
-        return [Number(dotSplit[0]), Number(dotSplit[1]), Number(patch), suffix];
-    }
 
     function versionMajorMinor(ver) {
         var arr = ver.split(".");
@@ -114,16 +97,6 @@ Item {
     }
 
     // Expects arrays containing 3 numbers, returns -1 if a < b, 1 if a > b and 0 if a == b
-    function cmpVersion(a, b) {
-        for (var i = 0; i < 3; i++) {
-            if (a[i] < b[i]) {
-                return -1;
-            } else if (a[i] > b[i]) {
-                return 1;
-            }
-        }
-        return 0;
-    }
 
     function getDarkThemeColor(name) {
         switch (name) {
@@ -1522,8 +1495,9 @@ Item {
             lcmAsk.restart();
             get(latestApi, "application/vnd.github+json", function(status, text) {
                 if (status === 404) {
-                    phase = 3;
+                    phase = swSettings.devUpdates ? 2 : 3;
                     message = "No rider release has been published yet.";
+                    checkDev();
                     return;
                 }
                 if (status !== 200) {
@@ -1569,7 +1543,118 @@ Item {
                 rel = r;
                 phase = 2;
                 message = "Latest release: " + r.name + ".";
+                checkDev();
             });
+        }
+
+        // ---- rf231: package update from the app (download, check, confirm,
+        // install with VESC Tool's own package installer). Only with the
+        // board stopped; the package (and the board's balancing) is off
+        // while it installs, like an install from VESC Packages.
+        readonly property string devTag: "dev-build-1.3"
+        property var dev: null  // {version, sha, pkgUrl, name} of the DEV build
+        property int pkgSt: 0  // 0 -, 1 downloading, 2 ready, 3 installing, 4 done, 5 failed
+        property string pkgMsg: ""
+        property var pkgData: null
+        property string pkgNews: ""
+        function newer(v) {
+            var a = parsePkg(v), b = parsePkg(lcmFw.pkgVersion);
+            return !!a && !!b && (cmpBase(a.base, b.base) || (a.rf - b.rf)) > 0;
+        }
+        // what UPDATE PACKAGE installs: the rider release, or (DEV BUILDS on)
+        // a newer DEV build
+        readonly property var offer: {
+            var r = rel && rel.pkgUrl && pkgFit === "newer" ? {version: rel.version, url: rel.pkgUrl, ref: rel.tag, dev: false} : null;
+            var d = swSettings.devUpdates && dev && dev.pkgUrl && newer(dev.version) ? {version: dev.version, url: dev.pkgUrl, ref: dev.sha, dev: true} : null;
+            if (d && r) {
+                var a = parsePkg(d.version), b = parsePkg(r.version);
+                return (cmpBase(a.base, b.base) || (a.rf - b.rf)) > 0 ? d : r;
+            }
+            return d || r;
+        }
+        function checkDev() {
+            dev = null;
+            if (!swSettings.devUpdates) return;
+            get("https://api.github.com/repos/" + repo + "/releases/tags/" + devTag, "application/vnd.github+json", function(status, text) {
+                var j;
+                try { j = status === 200 ? JSON.parse(text) : null; } catch (e) { j = null; }
+                var m = j && /(\d+\.\d+\.\d+-rf\d+)/.exec(j.name || "");
+                if (!m) return;
+                var d = {version: m[1], sha: j.target_commitish || "", pkgUrl: "", name: j.name};
+                (j.assets || []).forEach(function(a) { if (/\.vescpkg$/.test(a.name || "")) d.pkgUrl = a.browser_download_url; });
+                dev = d;
+            });
+        }
+        function stoppedNow() {
+            return VescIf.isPortConnected() && !mainItem.boardRunning && Math.abs(state.rtData["motor.speed"] || 0) < 0.8;
+        }
+        function fetchPkg() {
+            var o = offer;
+            if (!o || pkgSt === 1 || pkgSt === 3) return;
+            pkgSt = 1;
+            pkgData = null;
+            pkgNews = "";
+            pkgMsg = "Downloading Refloat Glow " + o.version + "...";
+            var r = new XMLHttpRequest();
+            r.open("GET", o.url, true);
+            r.responseType = "arraybuffer";
+            r.onreadystatechange = function() {
+                if (r.readyState !== XMLHttpRequest.DONE || pkgSt !== 1) return;
+                pkgTimeout.stop();
+                var b = r.status === 200 && r.response ? new Uint8Array(r.response) : null;
+                // a .vescpkg is Qt-compressed: 4-byte size, then a zlib stream
+                var size = b && b.length > 8 ? ((b[0] << 24) | (b[1] << 16) | (b[2] << 8) | b[3]) >>> 0 : 0;
+                if (!b || b.length < 20000 || b.length > 4000000 || b[4] !== 0x78 || size < b.length || size > 32000000) {
+                    pkgSt = 5;
+                    pkgMsg = "Download failed (" + (b ? "not a valid package" : r.status === 0 ? "no connection" : "HTTP " + r.status) + "). Nothing was changed.";
+                    return;
+                }
+                pkgData = r.response;
+                // WHAT'S NEW: the changelog entries newer than this package
+                var n = new XMLHttpRequest();
+                n.open("GET", "https://raw.githubusercontent.com/" + repo + "/" + o.ref + "/FORK_NOTES.md", true);
+                n.onreadystatechange = function() {
+                    if (n.readyState !== XMLHttpRequest.DONE) return;
+                    var cur = parsePkg(lcmFw.pkgVersion), out = [];
+                    var re = /^### (.+?) \(v(\d+\.\d+\.\d+)-rf(\d+)\)/gm, m;
+                    while (n.status === 200 && cur && (m = re.exec(n.responseText)))
+                        if (m[2] === cur.base && parseInt(m[3]) > cur.rf) out.unshift("\u2022 rf" + m[3] + ": " + m[1]);
+                    pkgNews = out.length ? "WHAT'S NEW\n" + out.slice(0, 8).join("\n") : "";
+                    pkgSt = 2;
+                    pkgMsg = "Downloaded and checked: Refloat Glow " + o.version + " (" + Math.round(b.length / 1024) + " KB).";
+                    pkgPrompt.ver = o.version;
+                    pkgPrompt.dev = o.dev;
+                    pkgPrompt.open();
+                };
+                n.send();
+            };
+            pkgTimeout.restart();
+            r.send();
+        }
+        property Timer pkgTimeout: Timer {
+            interval: 60000
+            onTriggered: if (updater.pkgSt === 1) { updater.pkgSt = 5; updater.pkgMsg = "Timed out. Nothing was changed."; }
+        }
+        function installPkg() {
+            if (!pkgData || pkgSt !== 2) return;
+            if (!stoppedNow()) {
+                pkgMsg = "Board connected and stopped first, then UPDATE PACKAGE again.";
+                VescIf.emitStatusMessage("Only with the board connected and stopped", false);
+                return;
+            }
+            pkgSt = 3;
+            pkgMsg = "Installing... keep VESC Tool open.";
+            pkgGo.start();  // lets the screen show the message first
+        }
+        property Timer pkgGo: Timer {
+            interval: 300
+            onTriggered: {
+                var ok = packageLoader.installVescPackage(updater.pkgData);
+                updater.pkgData = null;
+                updater.pkgSt = ok ? 4 : 5;
+                updater.pkgMsg = ok ? "Installed. VESC Tool reloads the package (reconnect if not)."
+                    : "The install didn't finish: UPDATE PACKAGE again, or use VESC Packages.";
+            }
         }
 
         function download() {
@@ -3028,15 +3113,9 @@ Item {
         property int wdDur: 10            // held this long (s)
         property int wdTail: 10           // parked = tilted at least this (deg)
         property string wdData: "{}"      // per board: warning history, daily resting volts, emergency originals
+        property bool devUpdates: false   // rf231: UPDATES also offers DEV builds (bench testing)
     }
 
-    Settings {
-        id: persistentData
-        category: "persistentData"
-
-        property var lastPackageUpdateCheck
-        property var packageUpdateSnooze
-    }
 
     QtObject {
         id: updateChecker
@@ -3044,71 +3123,12 @@ Item {
         property CodeLoader packageLoader: CodeLoader {
             id: packageLoader
 
-            function getPackageVersion(pkgName) {
-                var pkgs = reloadPackageArchive();
-
-                for (var pkg of pkgs) {
-                    if (!pkg.isLibrary && shouldShowPackage(pkg) && pkg.name === pkgName) {
-                        // HTML text
-                        var li = pkg.description.match(/<li>Version: [a-zA-Z0-9._-]+<\/li>/g);
-                        if (li) {
-                            var version = li[0];
-                            return version.substring(13, version.length - 5);
-                        }
-
-                        // markdown text
-                        var md_bullet = pkg.description.match(/\n- Version: [a-zA-Z0-9._-]+\n/g);
-                        if (md_bullet) {
-                            var version = md_bullet[0];
-                            return version.substring(11, version.length);
-                        }
-                    }
-                }
-
-                return null;
-            }
 
             Component.onCompleted: {
                 setVesc(VescIf)
             }
         }
 
-        function check() {
-            if (!preferences.checkForNewVersions) {
-                return;
-            }
-
-            var pkgName = "{{PACKAGE_NAME}}";
-            var pkgVersion = "{{VERSION}}";
-            if (pkgName.includes("PACKAGE_NAME")) {
-                // Don't run when loading the teplate itself for development/debugging
-                return;
-            }
-
-            var now = Date.now();
-            var oneDayMs = 24 * 60 * 60 * 1000;
-
-            var lpuc = persistentData.lastPackageUpdateCheck;
-            if (!lpuc || now - lpuc > oneDayMs) {
-                packageLoader.downloadPackageArchive();
-                persistentData.lastPackageUpdateCheck = Date.now();
-            }
-
-            var pus = persistentData.packageUpdateSnooze;
-            if (pus && now - pus < 30 * oneDayMs) {
-                return;
-            }
-
-            var version = packageLoader.getPackageVersion(pkgName);
-            if (!version) {
-                print("{{PACKAGE_NAME}}: Failed to retrieve package version");
-                return;
-            }
-
-            if (cmpVersion(parseVersion(version), parseVersion(pkgVersion)) == 1) {
-                newPackageVersionDialog.show(version);
-            }
-        }
     }
 
     component UIHint : Item {
@@ -3379,7 +3399,7 @@ Item {
             UIHintText {
                 anchors.horizontalCenter: subject.horizontalCenter
                 anchors.bottom: subject.top
-                text: "Shows whether the board is recording; tap to start or stop. It records while engaged (long press to change that and the length).\n\nIf you nosedive, check the recording before engaging again!"
+                text: "Recording on/off (tap). It records while engaged; long press for that and the length.\n\nAfter a nosedive, check the recording before engaging again!"
                 visible: hintId === "drStartStop"
             }
 
@@ -8274,7 +8294,6 @@ Item {
         interval: 10
 
         onTriggered: {
-            updateChecker.check();
         }
     }
 
@@ -9307,34 +9326,6 @@ Item {
         }
     }
 
-    BaseDialog {
-        id: newPackageVersionDialog
-        parent: ApplicationWindow.overlay
-
-        title: "New Package Version"
-        standardButtons: Dialog.Ok | Dialog.Abort
-
-        property string version
-
-        function show(newVersion) {
-            version = newVersion;
-            standardButton(Dialog.Abort).text = "Snooze for one month"
-
-            open();
-        }
-
-        onRejected: {
-            persistentData.packageUpdateSnooze = Date.now();
-        }
-
-        NText {
-            width: newPackageVersionDialog.availableWidth
-            font.pointSize: 12
-            horizontalAlignment: Text.AlignHCenter
-            wrapMode: TextEdit.WordWrap
-            text: "New {{PACKAGE_NAME}} version available: %1\n\nUpdate it in the Package Store. Your configuration migrates automatically; a backup (XML or Backup Configs) is still recommended.".arg(newPackageVersionDialog.version)
-        }
-    }
 
     // rf89: MAX SPEED - VESC's own Max ERPM (motor config), worked out from
     // the wheel diameter, motor poles and gear ratio set in VESC Tool. Near
@@ -9567,7 +9558,7 @@ Item {
                 text: "Refloat Glow is an unofficial side project, built for fun. It's not an official Refloat release.\n\n"
                     + "Refloat Glow uses your current Refloat settings: tunes, lights and sounds read and write Refloat's own configuration.\n\n"
                     + "It needs a board that's set up and rides correctly on Refloat (and working LEDs for the light features).\n\n"
-                    + "Based on Refloat 1.3.1 (riding code unchanged). 1.3 rides differently from 1.2.x: coming from Refloat Glow 1.2.3 or older Refloat, expect a different feel and adjust your tune.\n\n"
+                    + "Based on Refloat 1.3.1 (riding code unchanged). It rides differently from 1.2.x: expect a different feel and adjust your tune.\n\n"
                     + "All credit goes to Lukáš Hrázký (lukash), the author of Refloat, and to the original Float package authors (Mitch Lustig, Dado Mista, Nico Aleman). I take zero credit for any of it.\n\n"
                     + "If something doesn't work, check the board and its Refloat settings in VESC Tool first. Ride at your own risk."
             }
@@ -9711,7 +9702,7 @@ Item {
                 wrapMode: Text.WordWrap
                 font.pixelSize: fontSizeSmall
                 text: "A warning tone through the motor at the duty or speed set here (solid a little above it). "
-                    + "Refloat's settings: STRENGTH = Warning Audible Strength; AT DUTY / AT SPEED = its pushback thresholds (the nose lifts there too unless PUSHBACK is OFF). Saved when idle."
+                    + "Refloat's settings: STRENGTH = Warning Audible Strength; AT DUTY / AT SPEED = pushback thresholds (the nose lifts there too unless PUSHBACK is OFF)."
             }
             Text {
                 width: parent.width
@@ -10170,7 +10161,7 @@ Item {
             lineHeight: 1.15
             text: "The controller reported: " + (pfePrompt.reason !== "" ? pfePrompt.reason : "a fault (no name given)")
                 + (alerts.isFatalActive ? " (still happening)." : " (it's over now).")
-                + "\n\nPersistent Fatal Error keeps beeping until it's cleared. A short fault can come from a hard landing, airtime or a curb drop; a repeating one needs checking before you ride."
+                + "\n\nPersistent Fatal Error beeps until cleared. A one-off can come from a hard landing or airtime; a repeating one needs checking before you ride."
                 + "\n\nIGNORE clears it this once. TURN PFE OFF stops it staying on after a fault (saved when the board is stopped). Tap the status text for all alerts."
         }
     }
@@ -12405,7 +12396,7 @@ Item {
                             width: parent.width
                             wrapMode: Text.WordWrap
                             font.pixelSize: fontSizeSmall
-                            text: "BATTERY / DUTY: battery, then the duty bar from the set duty (NEVER = battery only). Other animations have their own colors and speed; the duty bar still takes over. FOOTPAD SENSORS: show a released sensor while riding. "
+                            text: "BATTERY / DUTY: battery, then the duty bar from the set duty (NEVER = battery only); the duty bar takes over any animation. FOOTPAD SENSORS: show a released sensor while riding. "
                                 + "Same as Refloat's Status Duty Threshold and Show Sensor Indicators While Running."
                         }
                         }
@@ -12786,6 +12777,15 @@ Item {
                             }
                         }
 
+                        // rf231: DEV builds too (bench testing)
+                        SwPill {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            minWidth: 3.2 * unit
+                            label: "DEV BUILDS: " + (swSettings.devUpdates ? "ON" : "OFF")
+                            lit: swSettings.devUpdates
+                            onClicked: { swSettings.devUpdates = !swSettings.devUpdates; updater.dev = null; }
+                        }
+
                         SwLText {
                             width: parent.width
                             horizontalAlignment: Text.AlignHCenter
@@ -12793,17 +12793,17 @@ Item {
                             font.pixelSize: fontSizeSmall
                             color: updater.phase === 3 ? "#FFB300" : swTheme.neonGreen
                             text: updater.message !== "" ? updater.message
-                                : "Checks GitHub for the latest bench-tested rider release (never dev builds) and this package's own SLCM. Needs internet."
+                                : "Checks GitHub for the latest rider release (DEV builds too if DEV BUILDS is on) and this package's own SLCM. Needs internet."
                         }
 
                         // package
                         Rectangle {
-                            visible: !!updater.rel
+                            visible: !!updater.rel || !!updater.offer
                             width: parent.width
                             height: pkgCol.implicitHeight + 0.3 * unit
                             radius: 0.08 * unit
-                            readonly property color tone: updater.pkgFit === "newer" ? "#FFB300" : swTheme.neonGreen
-                            color: updater.pkgFit === "newer" ? "#2A1F00" : "#0d2a12"
+                            readonly property color tone: updater.offer ? "#FFB300" : swTheme.neonGreen
+                            color: updater.offer ? "#2A1F00" : "#0d2a12"
                             border.color: tone
                             border.width: 2
                             Column {
@@ -12818,7 +12818,7 @@ Item {
                                     color: parent.parent.tone
                                     font.family: "Exan"
                                     font.pixelSize: 0.26 * unit
-                                    text: updater.pkgFit === "newer" ? "PACKAGE UPDATE AVAILABLE"
+                                    text: updater.offer ? "PACKAGE UPDATE AVAILABLE"
                                         : updater.pkgFit === "same" ? "PACKAGE UP TO DATE"
                                         : updater.pkgFit === "older" ? "PACKAGE NEWER THAN THE RELEASE" : "PACKAGE"
                                 }
@@ -12828,19 +12828,20 @@ Item {
                                     wrapMode: Text.WordWrap
                                     color: "#ead6ff"
                                     font.pixelSize: fontSizeSmall
-                                    text: !updater.rel ? ""
-                                        : updater.pkgFit === "newer" ? updater.rel.version + " is out (you have " + lcmFw.pkgVersion + "). Install it in VESC Tool › VESC Packages, then update the light module."
+                                    text: updater.pkgSt > 0 ? updater.pkgMsg
+                                        : updater.offer ? updater.offer.version + (updater.offer.dev ? " (DEV build: bench testing only, not for riding)" : "") + " is out (you have " + lcmFw.pkgVersion + ")."
+                                        : !updater.rel ? ""
                                         : updater.pkgFit === "same" ? "You have the latest release, " + lcmFw.pkgVersion + "."
                                         : updater.pkgFit === "older" ? "You have " + lcmFw.pkgVersion + ", newer than the latest release (" + updater.rel.version + "): a development build."
                                         : "Latest release: " + updater.rel.version + "."
                                 }
                                 SwPill {
-                                    visible: updater.pkgFit === "newer" && !!updater.rel && updater.rel.pkgUrl !== ""
+                                    visible: !!updater.offer && updater.pkgSt !== 1 && updater.pkgSt !== 3 && updater.pkgSt !== 4
                                     anchors.horizontalCenter: parent.horizontalCenter
                                     minWidth: 3.6 * unit
-                                    label: "DOWNLOAD PACKAGE"
+                                    label: "UPDATE PACKAGE"
                                     lit: true
-                                    onClicked: Qt.openUrlExternally(updater.rel.pkgUrl)
+                                    onClicked: updater.pkgSt === 2 ? pkgPrompt.open() : updater.fetchPkg()
                                 }
                             }
                         }
@@ -13074,7 +13075,7 @@ Item {
                                 : updater.pkgDl === 1 || updater.pkgDl === 3 ? updater.pkgDlMsg
                                 : (lcmFw.builtinImage
                                     ? "Built into this package: SLCM build " + lcmFw.builtin.version + " (" + lcmFw.builtin.size + " bytes)."
-                                    : "Get the latest SLCM in UPDATES, or PICK .HEX FILE with SLCM.hex from github.com/thedukesedge-collab/scott-wheelz (lcm-dev for DEV packages, else lcm-latest)."
+                                    : "Get the latest SLCM in UPDATES, or PICK .HEX FILE (SLCM.hex from the scott-wheelz GitHub releases)."
                                         + (lcmFw.pkgVer ? " This package goes with SLCM " + lcmFw.verText(lcmFw.pkgVer) + "." : ""))
                         }
 
@@ -13646,6 +13647,61 @@ Item {
                         updatePrompt.close();
                         updater.flash();
                     }
+                }
+            }
+        }
+    }
+
+    // rf231: package downloaded and checked: what's new, then INSTALL
+    Popup {
+        id: pkgPrompt
+        parent: mainItem
+        x: (mainItem.width - width) / 2
+        y: (mainItem.height - height) / 2
+        width: mainItem.width * 0.92
+        modal: true
+        dim: true
+        padding: 0.3 * unit
+        closePolicy: Popup.CloseOnEscape
+        property string ver: ""
+        property bool dev: false
+        background: Rectangle {
+            color: "#06180b"
+            radius: 0.25 * unit
+            border.color: pkgPrompt.dev ? "#FFB300" : swTheme.neonGreen
+            border.width: 3
+        }
+        Column {
+            width: parent.width
+            spacing: 0.2 * unit
+            Text {
+                width: parent.width
+                horizontalAlignment: Text.AlignHCenter
+                wrapMode: Text.WordWrap
+                text: "\u2714 PACKAGE " + pkgPrompt.ver + " DOWNLOADED"
+                color: pkgPrompt.dev ? "#FFB300" : swTheme.neonGreen
+                font.family: "Exan"
+                font.pixelSize: 0.3 * unit
+            }
+            Text {
+                width: parent.width
+                wrapMode: Text.WordWrap
+                color: "#c9ffd8"
+                font.pixelSize: fontSizeSmall
+                text: (pkgPrompt.dev ? "DEV build: bench testing only.\n\n" : "")
+                    + (updater.pkgNews ? updater.pkgNews + "\n\n" : "")
+                    + "You have " + lcmFw.pkgVersion + ". INSTALL uses VESC Tool's installer. Board on and stopped, phone close; no balancing while it installs. Settings are kept."
+
+            }
+            Row {
+                anchors.horizontalCenter: parent.horizontalCenter
+                spacing: 0.3 * unit
+                SwPill { minWidth: 2.2 * unit; label: "LATER"; onClicked: pkgPrompt.close() }
+                SwPill {
+                    minWidth: 3.2 * unit
+                    label: "INSTALL"
+                    lit: true
+                    onClicked: { pkgPrompt.close(); updater.installPkg(); }
                 }
             }
         }
@@ -15121,7 +15177,7 @@ Item {
                 LText {
                     Layout.fillWidth: true
                     wrapMode: Text.WordWrap
-                    text: "Not set up yet? Configure the motor and IMU before riding. For the motor wizard, first disable {{PACKAGE_NAME}} in Settings > Setup (cog, top right), then check balance in Handtest mode.\n\nSet the High and Low Voltage Thresholds in Refloat Cfg > Specs for your battery; the other defaults ride well.\n\nHappy shredding!\n\nGo to Settings > Setup now?"
+                    text: "Not set up yet? Configure the motor and IMU before riding: disable {{PACKAGE_NAME}} in Settings > Setup (cog) for the motor wizard, then check balance in Handtest.\n\nSet the High / Low Voltage Thresholds (Refloat Cfg > Specs) for your battery.\n\nGo to Settings > Setup now?"
                 }
 
                 CheckBox {
@@ -15256,8 +15312,8 @@ Item {
         // rf174: LIGHTS page, by board: Floatwheel kits with the SLCM light
         // module vs controller-driven LEDs (Thor and every other controller)
         // rf175: LIGHTS page: both kinds of boards, yours first (bold), the other below
-        readonly property string lightsSlcm: "<b>Floatwheel kit (SLCM)</b>: HEAD/TAIL LIGHTS on/off and brightness, STATUS BAR animations, BATTERY GAUGE and the light module's BEEPER, sent straight to your light module."
-        readonly property string lightsCtl: "<b>Controller LEDs</b> (most non-Floatwheel setups, e.g. Thor): HEAD/TAIL LIGHTS effects, colors and brightness, a STATUS BAR and SNOOZE, linked with Refloat's LED settings."
+        readonly property string lightsSlcm: "<b>Floatwheel kit (SLCM)</b>: HEAD/TAIL LIGHTS, STATUS BAR, BATTERY GAUGE and BEEPER, sent straight to the light module."
+        readonly property string lightsCtl: "<b>Controller LEDs</b> (e.g. Thor): HEAD/TAIL LIGHTS effects, colors and brightness, STATUS BAR and SNOOZE, via Refloat's LED settings."
         readonly property string lightsText: slcmDetect.present
             ? "Your board: " + lightsSlcm + "<br><br><font color=\"#9a86b8\">" + lightsCtl + "</font>"
             : (ledSender.rgbAvail || ledSender.rfStatusAvail)
@@ -15387,23 +15443,23 @@ Item {
         // non-interactive picture of the real UPDATES section, "credit" = a
         // quiet attribution line); nothing in the tour touches the board
         readonly property var pages: [
-            ["✦", "REFLOAT GLOW", "WELCOME", "Built on Refloat 1.3.1 by Lukáš Hrázký (lukash) and the Refloat community, reimagined with a Neon Future style theme and a bunch of extra features. Swipe through what's new; it takes a minute."],
-            ["◔", "HOME SCREEN", "MAIN VIEW", "Speed, duty and current on the neon speedo; the side and front views tilt with your board, the battery bar shows real charge. TILT, TOP SPEED / MAX DUTY and MAX AIR (Settings › PREFERENCES). POSI and DMF under the footpad: Refloat's Treat Both Sensors as One and Disable Moving Faults."],
+            ["✦", "REFLOAT GLOW", "WELCOME", "Built on Refloat 1.3.1 by Lukáš Hrázký (lukash) and the Refloat community, with a Neon Future theme and extras. Swipe for what's new."],
+            ["◔", "HOME SCREEN", "MAIN VIEW", "Speed, duty and current on the speedo; the views tilt with your board; the battery bar shows real charge. TILT, TOP SPEED, MAX AIR: Settings › PREFERENCES. POSI / DMF: Refloat's Treat Both Sensors as One / Disable Moving Faults."],
             ["≡", "PULL-UP SHEET", "SWIPE UP", "Drag the sheet up for TUNES, CONTROL, MIXER, DATA, BOARD STYLE and LEDS. Tap the main view (not HORN) to put it away."],
-            ["♫", "HORN", "HOME + CONTROL", "Hold HORN to beep through the motor, no extra hardware. Sound and volume (10/10 = 4 V) in CONTROL › HORN SETTINGS. It stays well within safe, low motor current. HANDS-FREE: kick the tail down 3 times fast while riding for beep-beep x3."],
-            ["⚙", "RIDE SETTINGS", "SETTINGS › RIDE", "Gear › RIDE. HAPTIC FEEDBACK: the warning tone at your duty or speed. PUSHBACK: when and how far the nose lifts (duty, speed, voltage). Refloat's own settings; saved while stopped.", "ride"],
-            ["♪", "THE MIXER", "MIXER TAB", "Your board is an instrument: ten neon tiles played through the motor. Hold a tile in LIVE to jam. \u266F adds sharps; LABELS shows numbers and notes; the corner button goes full screen; turn the phone sideways for all keys in one row."],
-            ["●", "RECORD A MELODY", "MIXER › REC", "Hit REC, then play your tune on the tiles: recording starts with your first note. \u266A BEEP adds a controller beep. The timeline fills as you go; CLEAR to start over."],
+            ["♫", "HORN", "HOME + CONTROL", "Hold HORN to beep through the motor (low, safe current). Sound and volume (10/10 = 4 V): CONTROL › HORN SETTINGS. HANDS-FREE: kick the tail down 3 times fast while riding."],
+            ["⚙", "RIDE SETTINGS", "SETTINGS › RIDE", "Gear › RIDE. HAPTIC FEEDBACK: warning tone at your duty or speed. PUSHBACK: when and how far the nose lifts. Refloat's own settings, saved while stopped.", "ride"],
+            ["♪", "THE MIXER", "MIXER TAB", "Ten neon tiles played through the motor: hold one in LIVE. \u266F adds sharps, LABELS shows notes, the corner button goes full screen; turn the phone sideways for one row of keys."],
+            ["●", "RECORD A MELODY", "MIXER › REC", "Hit REC and play: recording starts with your first note. \u266A BEEP adds a controller beep; CLEAR starts over."],
             ["▶", "PLAY & SAVE", "MIXER › PLAY / SAVE", "PLAY to hear it back, SAVE to keep it, DONE to make it the melody your board plays when it boots."],
             ["♥", "MY MELODIES", "CONTROL › MY MELODIES", "Your saved tunes. Tap one for your boot melody; ✎ edit, ⧉ copy, ✕ delete. DEFAULT MELODY brings the original back; MELODY VOLUME sets how loud."],
             ["◢", "BOARD STYLE", "BOARD STYLE TAB", "Pick rails, tire and colors so the board on screen looks like yours."],
-            ["◉", "LIGHTS", "LEDS TAB", "HEAD/TAIL LIGHTS: riding and idle effects, colors and brightness (RGB LEDs like Thor), SNOOZE before the board powers off. STATUS BAR: idle and riding animations. All linked with Refloat's settings."],
-            ["▮", "BATTERY GAUGE", "LEDS › BATTERY GAUGE", "Pick your cells and pack, then APPLY, for a battery % you can trust, on screen and on the status bar. Saved on each board; the P count comes from VESC Tool."],
+            ["◉", "LIGHTS", "LEDS TAB", "HEAD/TAIL LIGHTS: effects, colors, brightness (RGB LEDs like Thor), SNOOZE. STATUS BAR: idle and riding animations. Linked with Refloat's settings."],
+            ["▮", "BATTERY GAUGE", "LEDS › BATTERY GAUGE", "Pick cells and pack, then APPLY, for a battery % you can trust. Saved per board; the P count comes from VESC Tool."],
             ["♬", "BEEPER", "SETTINGS › RIDE › BEEPER", "Controller beeper on/off with a TEST BEEP and PERSISTENT FATAL BEEP, in Settings (gear) › RIDE. The light module's own beeper stays in LEDS › BEEPER."],
-            ["↻", "UPDATES", "LEDS › UPDATES", "NEW: update your light module (LCM) from Refloat Glow over Bluetooth, no laptop or cables. New Refloat Glow releases show up here too. (Needs the SLCM base firmware.)", "updates"],
-            ["⛨", "GHOSTING PROTECTION", "SETTINGS › WATCHDOG", "Refloat Glow watches both footpad sensors while parked on its tail: a pad stuck high gets a warning, both stuck = ghosting alert. One failed pad? WATCHDOG's emergency setting can switch it off until replaced."],
+            ["↻", "UPDATES", "LEDS › UPDATES", "Update your light module (SLCM) over Bluetooth, no cables. New Refloat Glow releases install here too, with one OK.", "updates"],
+            ["⛨", "GHOSTING PROTECTION", "SETTINGS › WATCHDOG", "Footpad sensors are watched while parked on the tail: one stuck high = warning, both = ghosting alert. Failed pad? WATCHDOG can switch it off until replaced."],
             ["★", "CREDIT WHERE IT'S DUE", "THE ORIGINAL", "Refloat Glow builds on Refloat by Lukáš Hrázký (lukash), which itself builds on the Float package by Mitch Lustig, Dado Mista and Nico Aleman. Their work made this project possible. Full credit and appreciation go to the original developers and community.", "credit"],
-            ["⚠", "SAME RIDE", "RIDE WITH CONFIDENCE", "Underneath, Refloat Glow keeps Refloat 1.3.1's riding behavior (balance, pushback, footpads, alerts); additions are mostly customization, lights and sounds. Optional settings like SPEED CAP change how the board behaves, so review them."]
+            ["⚠", "SAME RIDE", "RIDE WITH CONFIDENCE", "Refloat Glow keeps Refloat 1.3.1's riding behavior (balance, pushback, footpads, alerts); the additions are mostly looks, lights and sounds. Optional settings like SPEED CAP change how it behaves: review them."]
         ]
 
         MouseArea { anchors.fill: parent }  // block the screen behind (spotlight included)
@@ -15674,7 +15730,7 @@ Item {
                                     anchors.horizontalCenter: parent.horizontalCenter
                                     spacing: 0.15 * unit
                                     Repeater {
-                                        model: [["PACKAGE", "DOWNLOAD PACKAGE", "then install it in VESC Tool (VESC Packages)"],
+                                        model: [["PACKAGE", "UPDATE PACKAGE", "downloads and installs it after you OK it, board at rest"],
                                                 ["LIGHT MODULE", "FLASH UPDATE", "SLCM over Bluetooth, board at rest"]]
                                         Rectangle {
                                             width: (tourPageCol.width - 0.15 * unit) / 2
@@ -15722,7 +15778,7 @@ Item {
                                     width: parent.width
                                     horizontalAlignment: Text.AlignHCenter
                                     wrapMode: Text.WordWrap
-                                    text: "Shown with an SLCM connected. Only tagged releases; the tour never downloads or flashes anything."
+                                    text: "Shown with an SLCM connected. The tour never installs anything."
                                     color: "#9a86b8"
                                     font.pixelSize: 0.18 * unit
                                 }

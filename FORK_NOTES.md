@@ -2589,3 +2589,15 @@ rider releases are tags `v1.3.x-rfN`, never marked "latest".
 ### MIXER sideways is automatic (v1.3.1-rf27)
 - Same as 1.2.3-rf230: the HORIZONTAL button is replaced by the automatic
   one-row MIXER when the phone is turned sideways (122,721 of 122,880 B).
+
+### Package updates install from the app (v1.3.1-rf28)
+- From 1.2.3-rf231/232: UPDATES › UPDATE PACKAGE downloads the package,
+  checks it, shows WHAT'S NEW from FORK_NOTES.md and installs it with VESC
+  Tool's package installer after INSTALL (board connected and stopped).
+  DEV BUILDS: ON/OFF offers dev-build-1.3 (bench testing only).
+- To fit the 120 KB limit (122,871 of 122,880 B): the upstream Package
+  Store "new version" check is removed (it looked for this package's name
+  in the VESC package archive, where Refloat Glow isn't listed, so it never
+  fired but downloaded the archive daily); about 20 help / tour texts
+  shortened. 1.3 has no room left for new UI without more trimming.
+- Onboarding Tour UPDATES page updated. NOT VERIFIED on hardware.

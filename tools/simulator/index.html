@@ -485,7 +485,7 @@
           <div id="rideColSteps"></div>
           <div id="rfRideSteps"></div>
           <div class="pills"><div class="pill" id="rfSensPill"></div></div>
-          <p class="ledHint">BATTERY / DUTY: battery, then the duty bar from the set duty (NEVER = battery only). Other animations have their own colors and speed; the duty bar still takes over. FOOTPAD SENSORS: show a released sensor while riding. Same as Refloat's Status Duty Threshold and Show Sensor Indicators While Running.</p>
+          <p class="ledHint">BATTERY / DUTY: battery, then the duty bar from the set duty (NEVER = battery only); the duty bar takes over any animation. FOOTPAD SENSORS: show a released sensor while riding. Same as Refloat's Status Duty Threshold and Show Sensor Indicators While Running.</p>
         </div>
         </div>
         </div>
@@ -537,8 +537,9 @@
           <p class="ledHint" style="text-align:center;color:#FFB300;margin:2px 0">Simulator only - pretend GitHub has (not real releases):</p>
           <div class="pills" id="updSim"><div class="pill" data-k="newer">NEWER RELEASE</div><div class="pill" data-k="same">THIS RELEASE</div><div class="pill" data-k="none">NO RELEASE YET</div><div class="pill" data-k="offline">OFFLINE</div><div class="pill" data-k="live">LIVE (REAL GITHUB)</div></div>
           <div id="updCheckBtn" class="bigBeep">&#8635;&nbsp; CHECK FOR UPDATES</div>
+          <div class="pills"><div class="pill" id="updDev">DEV BUILDS: OFF</div></div>
           <p id="updMsg" style="text-align:center;font-size:12px;color:var(--green);margin:6px 8px"></p>
-          <div class="fwFit" id="updPkg" style="margin:6px;display:none"><div id="updPkgTitle" class="nf" style="font-size:13px;margin-bottom:4px"></div><div id="updPkgText" style="color:#ead6ff"></div><div class="pills" style="margin-top:6px"><div class="pill on" id="updPkgDl">DOWNLOAD PACKAGE</div></div></div>
+          <div class="fwFit" id="updPkg" style="margin:6px;display:none"><div id="updPkgTitle" class="nf" style="font-size:13px;margin-bottom:4px"></div><div id="updPkgText" style="color:#ead6ff"></div><div class="pills" style="margin-top:6px"><div class="pill on" id="updPkgDl">UPDATE PACKAGE</div></div></div>
           <div class="fwFit" id="updLcm" style="margin:6px;display:none"><div id="updLcmTitle" class="nf" style="font-size:13px;margin-bottom:4px"></div><div id="updLcmText" style="color:#ead6ff;white-space:pre-line"></div><div class="pills" style="margin-top:6px"><div class="pill" id="updDl">DOWNLOAD UPDATE</div><div class="pill on" id="updPkgLcm" style="display:none">UPDATE LCM</div><div class="pill on" id="updFlash" style="display:none">FLASH UPDATE</div></div><div id="updDlMsg" style="margin-top:4px"></div></div>
           <p id="updNotes" style="font-size:11px;color:var(--text);margin:6px 8px;white-space:pre-wrap;display:none"></p>
           <div class="pills"><div class="pill" id="updPage">OPEN RELEASE PAGE</div></div>
@@ -881,23 +882,23 @@ $('btnEdit').onclick = () => {
 };
 // rf87: Neon Future tour (SETTINGS > PREFERENCES > SHOW TIPS & TRICKS), same pages as rinkTour in ui.qml.in
 const TOUR = [
-  ["✦", "REFLOAT GLOW", "WELCOME", "Built on Refloat 1.3.1 by Lukáš Hrázký (lukash) and the Refloat community, reimagined with a Neon Future style theme and a bunch of extra features. Swipe through what's new; it takes a minute."],
-  ["◔", "HOME SCREEN", "MAIN VIEW", "Speed, duty and current on the neon speedo; the side and front views tilt with your board, the battery bar shows real charge. TILT, TOP SPEED / MAX DUTY and MAX AIR (Settings › PREFERENCES). POSI and DMF under the footpad: Refloat's Treat Both Sensors as One and Disable Moving Faults."],
+  ["✦", "REFLOAT GLOW", "WELCOME", "Built on Refloat 1.3.1 by Lukáš Hrázký (lukash) and the Refloat community, with a Neon Future theme and extras. Swipe for what's new."],
+  ["◔", "HOME SCREEN", "MAIN VIEW", "Speed, duty and current on the speedo; the views tilt with your board; the battery bar shows real charge. TILT, TOP SPEED, MAX AIR: Settings › PREFERENCES. POSI / DMF: Refloat's Treat Both Sensors as One / Disable Moving Faults."],
   ["≡", "PULL-UP SHEET", "SWIPE UP", "Drag the sheet up for TUNES, CONTROL, MIXER, DATA, BOARD STYLE and LEDS. Tap the main view (not HORN) to put it away."],
-  ["♫", "HORN", "HOME + CONTROL", "Hold HORN to beep through the motor, no extra hardware. Sound and volume (10/10 = 4 V) in CONTROL › HORN SETTINGS. It stays well within safe, low motor current. HANDS-FREE: kick the tail down 3 times fast while riding for beep-beep x3."],
-  ["⚙", "RIDE SETTINGS", "SETTINGS › RIDE", "Gear › RIDE. HAPTIC FEEDBACK: the warning tone at your duty or speed. PUSHBACK: when and how far the nose lifts (duty, speed, voltage). Refloat's own settings; saved while stopped.", "ride"],
-  ["♪", "THE MIXER", "MIXER TAB", "Your board is an instrument: ten neon tiles played through the motor. Hold a tile in LIVE to jam. \u266F adds sharps; LABELS shows numbers and notes; the corner button goes full screen; turn the phone sideways for all keys in one row."],
+  ["♫", "HORN", "HOME + CONTROL", "Hold HORN to beep through the motor (low, safe current). Sound and volume (10/10 = 4 V): CONTROL › HORN SETTINGS. HANDS-FREE: kick the tail down 3 times fast while riding."],
+  ["⚙", "RIDE SETTINGS", "SETTINGS › RIDE", "Gear › RIDE. HAPTIC FEEDBACK: warning tone at your duty or speed. PUSHBACK: when and how far the nose lifts. Refloat's own settings, saved while stopped.", "ride"],
+  ["♪", "THE MIXER", "MIXER TAB", "Ten neon tiles played through the motor: hold one in LIVE. \u266F adds sharps, LABELS shows notes, the corner button goes full screen; turn the phone sideways for one row of keys."],
   ["●", "RECORD A MELODY", "MIXER › REC", "Hit REC, then play your tune on the tiles: recording starts with your first note. The timeline fills as you go; CLEAR to start over."],
   ["▶", "PLAY & SAVE", "MIXER › PLAY / SAVE", "PLAY to hear it back, SAVE to keep it, DONE to make it the melody your board plays when it boots."],
   ["♥", "MY MELODIES", "CONTROL › MY MELODIES", "Your saved tunes. Tap one for your boot melody; ✎ edit, ⧉ copy, ✕ delete. DEFAULT MELODY brings the original back; MELODY VOLUME sets how loud."],
   ["◢", "BOARD STYLE", "BOARD STYLE TAB", "Pick rails, tire and colors so the board on screen looks like yours."],
-  ["◉", "LIGHTS", "LEDS TAB", "HEAD/TAIL LIGHTS: riding and idle effects, colors and brightness (RGB LEDs like Thor), SNOOZE before the board powers off. STATUS BAR: idle and riding animations. All linked with Refloat's settings."],
-  ["▮", "BATTERY GAUGE", "LEDS › BATTERY GAUGE", "Pick your cells and pack, then APPLY, for a battery % you can trust, on screen and on the status bar. Saved on each board; the P count comes from VESC Tool."],
+  ["◉", "LIGHTS", "LEDS TAB", "HEAD/TAIL LIGHTS: effects, colors, brightness (RGB LEDs like Thor), SNOOZE. STATUS BAR: idle and riding animations. Linked with Refloat's settings."],
+  ["▮", "BATTERY GAUGE", "LEDS › BATTERY GAUGE", "Pick cells and pack, then APPLY, for a battery % you can trust. Saved per board; the P count comes from VESC Tool."],
   ["♬", "BEEPER", "SETTINGS › RIDE › BEEPER", "Controller beeper on/off with a TEST BEEP and PERSISTENT FATAL BEEP, in Settings (gear) › RIDE. The light module's own beeper stays in LEDS › BEEPER."],
-  ["↻", "UPDATES", "LEDS › UPDATES", "NEW: update your light module (LCM) from Refloat Glow over Bluetooth, no laptop or cables. New Refloat Glow releases show up here too. (Needs the SLCM base firmware.)", "updates"],
-  ["⛨", "GHOSTING PROTECTION", "SETTINGS › WATCHDOG", "Refloat Glow watches both footpad sensors while parked on its tail: a pad stuck high gets a warning, both stuck = ghosting alert. One failed pad? WATCHDOG's emergency setting can switch it off until replaced."],
+  ["↻", "UPDATES", "LEDS › UPDATES", "Update your light module (SLCM) over Bluetooth, no cables. New Refloat Glow releases install here too, with one OK.", "updates"],
+  ["⛨", "GHOSTING PROTECTION", "SETTINGS › WATCHDOG", "Footpad sensors are watched while parked on the tail: one stuck high = warning, both = ghosting alert. Failed pad? WATCHDOG can switch it off until replaced."],
   ["★", "CREDIT WHERE IT'S DUE", "THE ORIGINAL", "Refloat Glow builds on Refloat by Lukáš Hrázký (lukash), which itself builds on the Float package by Mitch Lustig, Dado Mista and Nico Aleman. Their work made this project possible. Full credit and appreciation go to the original developers and community.", "credit"],
-  ["⚠", "SAME RIDE", "RIDE WITH CONFIDENCE", "Underneath, Refloat Glow keeps Refloat 1.3.1's riding behavior (balance, pushback, footpads, alerts); additions are mostly customization, lights and sounds. Optional settings like SPEED CAP change how the board behaves, so review them."]
+  ["⚠", "SAME RIDE", "RIDE WITH CONFIDENCE", "Refloat Glow keeps Refloat 1.3.1's riding behavior (balance, pushback, footpads, alerts); the additions are mostly looks, lights and sounds. Optional settings like SPEED CAP change how it behaves: review them."]
 ];
 let tourI = 0, tourX = null;
 // rf175: LIGHTS page: both kinds of boards, yours first (lightsText in ui.qml.in)
@@ -923,9 +924,9 @@ function tourShowDemo() {
   const demo = TOUR[tourI][4];
   $('tourDemo').innerHTML = demo === 'updates' && !tourReal
     ? '<div class="path">SWIPE UP › LEDS › UPDATES</div><div class="chk">↻ CHECK FOR UPDATES</div>'
-      + '<div class="lanes"><div class="lane" style="border-color:var(--green)"><b style="color:var(--green)">PACKAGE</b><i>DOWNLOAD PACKAGE</i>then install it in VESC Tool (VESC Packages)</div>'
+      + '<div class="lanes"><div class="lane" style="border-color:var(--green)"><b style="color:var(--green)">PACKAGE</b><i>UPDATE PACKAGE</i>downloads and installs it after you OK it, board at rest</div>'
       + '<div class="lane"><b>LIGHT MODULE</b><i>FLASH UPDATE</i>SLCM over Bluetooth, board at rest</div></div>'
-      + '<div class="note">Shown with an SLCM connected. Only tagged releases; the tour never downloads or flashes anything.</div>'
+      + '<div class="note">Shown with an SLCM connected. The tour never installs anything.</div>'
     : demo === 'ride' ? '<div class="path" style="margin-top:4px"><span style="opacity:.6">SETUP · PREFERENCES ·</span> <span style="color:var(--green)">RIDE</span> <span style="opacity:.6">· WATCHDOG</span></div>'
       + '<div class="chk" style="margin-bottom:6px">HAPTIC FEEDBACK ›</div><div class="chk">PUSHBACK ›</div>'
     : demo === 'credit' ? '<div class="note" style="font-family:Orbitron,monospace">Refloat · GPL-3.0 · github.com/lukash/refloat</div>' : '';
@@ -2681,7 +2682,7 @@ document.querySelectorAll('#simSetup .pill').forEach(x => x.onclick = () => { P.
 // ---------- UPDATES tab (the real one: updater in ui.qml.in) ----------
 // CHECK FOR UPDATES asks GitHub for the latest rider (tagged) release; the
 // simulator pretends unless LIVE is picked (then it really asks GitHub).
-const UPD = { phase: 0, rel: null, msg: '', dl: 0, dlMsg: '', hex: null };
+const UPD = { phase: 0, rel: null, msg: '', dl: 0, dlMsg: '', hex: null, dev: null, pk: 0, pkMsg: '' };
 const UPD_REPO = 'thedukesedge-collab/scott-wheelz';
 const verRev = v => { const m = /^r(\d+)/.exec(v || ''); return m ? +m[1] : 0; };
 const verTxt = v => { const m = /^(r\d+)-([0-9a-f]+)$/.exec(v || ''); return m ? m[1] + ' (' + m[2] + ')' : (v || '?'); };
@@ -2706,6 +2707,14 @@ function updLcmFit() {
   if (l.split('-')[1] === r.slcm.split('-')[1]) return 'same';
   return verRev(r.slcm) > verRev(l) ? 'newer' : verRev(r.slcm) < verRev(l) ? 'older' : 'other';
 }
+// rf231: what UPDATE PACKAGE installs: the rider release, or (DEV BUILDS on) a
+// newer DEV build (the real one: updater.offer)
+function pkgNewer(a, b) { a = pkgParse(a); b = pkgParse(b); if (!a || !b) return 0; for (let i = 0; i < 4; i++) if (a[i] !== b[i]) return a[i] - b[i]; return 0; }
+function updOffer() {
+  const r = UPD.rel && UPD.rel.pkgUrl && updPkgFit() === 'newer' ? { version: UPD.rel.version, dev: false } : null;
+  const d = P.devUpdates && UPD.dev && pkgNewer(UPD.dev.version, PKG_VER) > 0 ? { version: UPD.dev.version, dev: true } : null;
+  return d && r ? (pkgNewer(d.version, r.version) > 0 ? d : r) : d || r;
+}
 function updPaint() {
   const l = updLcmVer();
   { const pf = updPkgFit(), lf = updLcmFit();
@@ -2716,17 +2725,19 @@ function updPaint() {
   document.querySelectorAll('#updSim .pill').forEach(x => x.classList.toggle('on', x.dataset.k === (P.updSim || 'newer')));
   $('updCheckBtn').innerHTML = UPD.phase === 1 ? 'CHECKING...' : '&#8635;&nbsp; CHECK FOR UPDATES';
   $('updCheckBtn').style.opacity = UPD.phase === 1 || UPD.dl === 1 ? 0.5 : 1;
-  $('updMsg').textContent = UPD.msg || 'Checks GitHub for the latest rider release. Only tagged, bench-tested releases are offered, never development builds; this package’s own SLCM is offered too when it’s newer. Needs the phone’s internet connection.';
+  $('updMsg').textContent = UPD.msg || 'Checks GitHub for the latest rider release (DEV builds too if DEV BUILDS is on) and this package’s own SLCM. Needs internet.';
+  $('updDev').textContent = 'DEV BUILDS: ' + (P.devUpdates ? 'ON' : 'OFF'); $('updDev').classList.toggle('on', !!P.devUpdates);
+  const of = updOffer();
   $('updMsg').style.color = UPD.phase === 3 ? '#FFB300' : 'var(--green)';
   const r = UPD.rel, pf = updPkgFit(), lf = updLcmFit();
-  $('updPkg').style.display = $('updLcm').style.display = r ? '' : 'none';
+  $('updLcm').style.display = r ? '' : 'none'; $('updPkg').style.display = r || of ? '' : 'none';
   $('updNotes').style.display = r && r.notes ? '' : 'none';
-  if (!r) return;
-  $('updPkg').className = 'fwFit' + (pf === 'newer' ? '' : ' ok');
-  $('updPkgTitle').textContent = pf === 'newer' ? 'PACKAGE UPDATE AVAILABLE' : pf === 'same' ? 'PACKAGE UP TO DATE' : pf === 'older' ? 'PACKAGE NEWER THAN THE RELEASE' : 'PACKAGE';
-  $('updPkgText').textContent = pf === 'newer' ? r.version + ' is out (you have ' + PKG_VER + '). Download it, then install it in VESC Tool › VESC Packages. Update the package first, then the light module.'
+  $('updPkg').className = 'fwFit' + (of ? '' : ' ok');
+  $('updPkgTitle').textContent = of ? 'PACKAGE UPDATE AVAILABLE' : !r ? '' : pf === 'newer' ? 'PACKAGE UPDATE AVAILABLE' : pf === 'same' ? 'PACKAGE UP TO DATE' : pf === 'older' ? 'PACKAGE NEWER THAN THE RELEASE' : 'PACKAGE';
+  $('updPkgText').textContent = UPD.pk ? UPD.pkMsg : of ? of.version + (of.dev ? ' (DEV build: bench testing only, not for riding)' : '') + ' is out (you have ' + PKG_VER + ').' : !r ? '' : pf === 'newer' ? r.version + ' is out (you have ' + PKG_VER + ').'
     : pf === 'same' ? 'You have the latest release, ' + PKG_VER + '.' : pf === 'older' ? 'You have ' + PKG_VER + ', newer than the latest release (' + r.version + '): a development build.' : 'Latest release: ' + r.version + '.';
-  $('updPkgDl').parentNode.style.display = pf === 'newer' && r.pkgUrl ? '' : 'none';
+  $('updPkgDl').parentNode.style.display = of && UPD.pk !== 1 && UPD.pk !== 3 && UPD.pk !== 4 ? '' : 'none';
+  if (!r) return;
   const att = lf === 'newer' || lf === 'package' || lf === 'other' || lf === 'unknown';
   $('updLcm').className = 'fwFit' + (att ? '' : lf === 'same' ? ' ok' : ' idle');
   $('updLcmTitle').textContent = { newer: 'LCM UPDATE AVAILABLE', package: 'LCM UPDATE AVAILABLE', same: 'LCM UP TO DATE', older: 'LCM NEWER THAN THE RELEASE', other: 'DIFFERENT LCM BUILD' }[lf] || 'LIGHT MODULE (SLCM)';
@@ -2753,7 +2764,13 @@ function updCheck() {
   if (UPD.phase === 1 || UPD.dl === 1) return;
   UPD.phase = 1; UPD.rel = null; UPD.dl = 0; UPD.dlMsg = ''; UPD.hex = null; UPD.msg = 'Checking GitHub for the latest release...'; updPaint();
   const k = P.updSim || 'newer';
-  const done = (rel, err) => { UPD.rel = rel; UPD.phase = rel ? 2 : 3; UPD.msg = rel ? 'Latest release: ' + rel.name + '.' : (k !== 'live' ? 'PRETEND (simulator only): ' : '') + err; updPaint(); };
+  UPD.dev = null; UPD.pk = 0;
+  const done = (rel, err) => {
+    UPD.rel = rel; UPD.phase = rel || (P.devUpdates && k !== 'offline') ? 2 : 3; UPD.msg = rel ? 'Latest release: ' + rel.name + '.' : (k !== 'live' ? 'PRETEND (simulator only): ' : '') + err;
+    if (P.devUpdates && k === 'live') fetch('https://api.github.com/repos/' + UPD_REPO + '/releases/tags/' + UPD_DEV_TAG).then(x => x.json()).then(j => { const m = /(\d+\.\d+\.\d+-rf\d+)/.exec(j.name || ''); if (m) { UPD.dev = { version: m[1] }; UPD.msg += ' DEV build: ' + m[1] + '.'; } updPaint(); }).catch(() => {});
+    else if (P.devUpdates && k !== 'offline') { const b = pkgParse(PKG_VER); UPD.dev = { version: b[0] + '.' + b[1] + '.' + b[2] + '-rf' + (b[3] + 1) }; UPD.msg += ' DEV build: ' + UPD.dev.version + ' (pretend).'; }
+    updPaint();
+  };
   if (k === 'live') {
     fetch('https://api.github.com/repos/' + UPD_REPO + '/releases/latest', { headers: { Accept: 'application/vnd.github+json' } })
       .then(res => res.status === 404 ? done(null, 'No rider release has been published yet.')
@@ -2834,7 +2851,28 @@ $('updGo').onclick = () => {
   ledWin('fw'); fwSrcPaint(); fwPaint('Downloaded ' + UPD.hex.file + ': checked and ready.');
   $('fwCheckBtn').onclick();  // CHECK LCM, then CONTINUE / FLASH LCM as always
 };
-$('updPkgDl').onclick = () => UPD.rel && UPD.rel.pkgUrl && window.open(UPD.rel.pkgUrl, '_blank');
+const UPD_DEV_TAG = 'dev-build-1.3';
+$('updDev').onclick = () => { P.devUpdates = !P.devUpdates; save(); UPD.dev = null; updPaint(); };
+// rf231: UPDATE PACKAGE: download, check, WHAT'S NEW + INSTALL, install
+// (pretend here; the real one uses VESC Tool's package installer)
+$('updPkgDl').onclick = () => {
+  const of = updOffer(); if (!of || UPD.pk === 1 || UPD.pk === 3) return;
+  if (UPD.pk === 2) return pkgPrompt(of);
+  if ((P.updSim || 'newer') === 'live') { UPD.pk = 5; UPD.pkMsg = 'The simulator can’t download packages from GitHub (the VESC Tool app can).'; return updPaint(); }
+  UPD.pk = 1; UPD.pkMsg = 'Downloading Refloat Glow ' + of.version + '...'; updPaint();
+  setTimeout(() => { UPD.pk = 2; UPD.pkMsg = 'Downloaded and checked: Refloat Glow ' + of.version + ' (191 KB).'; updPaint(); pkgPrompt(of); }, 1300);
+};
+function pkgPrompt(of) {
+  modal('<h3 style="color:' + (of.dev ? '#FFB300' : 'var(--green)') + '">&#10004; PACKAGE ' + of.version + ' DOWNLOADED</h3><p style="white-space:pre-line">'
+    + (of.dev ? 'DEV build: bench testing only, NOT for riding.\n\n' : '')
+    + 'WHAT’S NEW (pretend)\n• rf' + pkgParse(of.version)[3] + ': the changes since your version, from the changelog\n\n'
+    + 'You have ' + PKG_VER + '. INSTALL puts ' + of.version + ' on the board with VESC Tool’s package installer (same as VESC Packages). Board on and stopped, phone next to it: the board won’t balance while it installs (under a minute). Refloat settings are kept; a Backup Configs first is still a good idea. VESC Tool reloads this screen when it’s done.</p>'
+    + '<div class="btns"><button data-close>LATER</button><button class="pri" data-ok>INSTALL</button></div>', () => {
+      if (S.mode === 'running' || Math.abs(S.erpm || 0) > 300) { UPD.pkMsg = 'Connect the board and keep it stopped (not balancing or rolling), then UPDATE PACKAGE again.'; toast('Only with the board stopped'); return updPaint(); }
+      UPD.pk = 3; UPD.pkMsg = 'Installing... keep the phone next to the board and VESC Tool open.'; updPaint();
+      setTimeout(() => { UPD.pk = 4; UPD.pkMsg = 'Installed (pretend). VESC Tool reloads the package in a moment.'; updPaint(); }, 2500);
+    });
+}
 $('updPage').onclick = () => window.open(UPD.rel && UPD.rel.page || 'https://github.com/' + UPD_REPO + '/releases/latest', '_blank');
 document.querySelectorAll('#updSim .pill').forEach(x => x.onclick = () => { P.updSim = x.dataset.k; save(); UPD.rel = null; UPD.phase = 0; UPD.msg = ''; UPD.dl = 0; UPD.dlMsg = ''; updPaint(); });
 updPaint();
