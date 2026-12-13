@@ -7858,6 +7858,31 @@ Item {
         }
         return false;
     }
+    // rf234 (user): no swiping out of this tab by accident (normal use, the
+    // MIXER): while it's VESC Tool's selected tab, the host SwipeView
+    // (uiApp.swipeViewItem) doesn't swipe; other tabs are a tap on the tab
+    // bar away. Any other tab swipes as usual. VESC Tool sets it back on
+    // every UI reload; we also do when this UI goes away.
+    QtObject {
+        id: swipeLock
+        readonly property var sv: mainItem.parent && mainItem.parent.swipeViewItem ? mainItem.parent.swipeViewItem : null
+        property int mine: -1
+        function update() {
+            if (!sv) return;
+            if (mine < 0) {
+                var pages = sv.contentChildren || [];
+                for (var i = 0; i < pages.length && mine < 0; i++)
+                    for (var it = mainItem.parent; it; it = it.parent) if (it === pages[i]) { mine = i; break; }
+            }
+            if (mine >= 0) sv.interactive = sv.currentIndex !== mine;
+        }
+        property Connections watch: Connections {
+            target: swipeLock.sv
+            ignoreUnknownSignals: true
+            function onCurrentIndexChanged() { swipeLock.update(); }
+        }
+    }
+    Timer { interval: 1000; running: true; onTriggered: swipeLock.update() }
     function packageOnScreen() {
         if (!mainItem.visible || mainItem.width <= 0 || mainItem.height <= 0) return false;
         var w = mainItem.Window.width, h = mainItem.Window.height;
@@ -7889,6 +7914,7 @@ Item {
     }
 
     Component.onDestruction: {
+        if (swipeLock.sv) swipeLock.sv.interactive = true;  // rf234
         if (typeof confCustomLoader !== typeof undefined) {
             print("{{PACKAGE_NAME}}: Unhooking custom config Write button...");
             if (customConfigWriteButton) {
@@ -9714,7 +9740,7 @@ Item {
             lineHeight: 1.15
             text: "The controller reported: " + (pfePrompt.reason !== "" ? pfePrompt.reason : "a fault (no name given)")
                 + (alerts.isFatalActive ? " (still happening)." : " (it's over now).")
-                + "\n\nPersistent Fatal Error keeps beeping until it's cleared. A short fault can come from a hard landing, airtime or a curb drop; a repeating one needs checking before you ride."
+                + "\n\nPersistent Fatal Error beeps until cleared. A one-off can come from a hard landing or airtime; a repeating one needs checking before you ride."
                 + "\n\nIGNORE clears it this once. TURN PFE OFF stops it staying on after a fault (saved when the board is stopped). Tap the status text for all alerts."
         }
     }
@@ -11519,7 +11545,7 @@ Item {
                             text: (ledSender.rgbUi ? "HEAD/TAIL LIGHTS OFF = always off. " : "RIDING: while engaged. IDLE: otherwise. 0% = off; HEAD/TAIL LIGHTS OFF = always off. "
                                 + "Same as Refloat's Headlight Brightness (riding) and Front Brightness (idle). ")
                                 + "SNOOZE uses VESC's power-off idle clock: riding or rolling the wheel restarts it and wakes the lights. "
-                                + "When: LEDS \u203A SNOOZE. BREATHE: slow breath; DIM: low glow; DARK: off. For controller-driven LEDs (an SLCM has its own timer)."
+                                + "When: LEDS \u203A SNOOZE. BREATHE, DIM (low glow) or DARK. Controller-driven LEDs only (an SLCM has its own timer)."
                         }
                     }
                     Column {
@@ -11951,7 +11977,7 @@ Item {
                             width: parent.width
                             wrapMode: Text.WordWrap
                             font.pixelSize: fontSizeSmall
-                            text: "BATTERY / DUTY: battery, then the duty bar from the set duty (NEVER = battery only). Other animations have their own colors and speed; the duty bar still takes over. FOOTPAD SENSORS: show a released sensor while riding. "
+                            text: "BATTERY / DUTY: battery, then the duty bar from the set duty (NEVER = battery only); it takes over any animation. FOOTPAD SENSORS: show a released sensor while riding. "
                                 + "Same as Refloat's Status Duty Threshold and Show Sensor Indicators While Running."
                         }
                         }
@@ -14737,8 +14763,8 @@ Item {
         // rf174: LIGHTS page, by board: Floatwheel kits with the SLCM light
         // module vs controller-driven LEDs (Thor and every other controller)
         // rf175: LIGHTS page: both kinds of boards, yours first (bold), the other below
-        readonly property string lightsSlcm: "<b>Floatwheel kit (SLCM)</b>: HEAD/TAIL LIGHTS on/off and brightness, STATUS BAR animations, BATTERY GAUGE and the light module's BEEPER, sent straight to your light module."
-        readonly property string lightsCtl: "<b>Controller LEDs</b> (most non-Floatwheel setups, e.g. Thor): HEAD/TAIL LIGHTS effects, colors and brightness, a STATUS BAR and SNOOZE, linked with Refloat's LED settings."
+        readonly property string lightsSlcm: "<b>Floatwheel kit (SLCM)</b>: HEAD/TAIL LIGHTS, STATUS BAR, BATTERY GAUGE and BEEPER, sent straight to the light module."
+        readonly property string lightsCtl: "<b>Controller LEDs</b> (e.g. Thor): HEAD/TAIL LIGHTS effects, colors and brightness, STATUS BAR and SNOOZE, via Refloat's LED settings."
         readonly property string lightsText: slcmDetect.present
             ? "Your board: " + lightsSlcm + "<br><br><font color=\"#9a86b8\">" + lightsCtl + "</font>"
             : (ledSender.rgbAvail || ledSender.rfStatusAvail)
@@ -14871,16 +14897,16 @@ Item {
             ["✦", "REFLOAT GLOW", "WELCOME", "Built on Refloat 1.2.3 by Lukáš Hrázký (lukash) and the Refloat community, reimagined with a Neon Future style theme and a bunch of extra features. Swipe through what's new; it takes a minute."],
             ["◔", "HOME SCREEN", "MAIN VIEW", "Speed, duty and current on the neon speedo. The side and front views tilt with your board, the battery bar shows your real charge. TILT slider and TOP SPEED / MAX DUTY right there (plus MAX AIR; turn it off in Settings › PREFERENCES). POSI and DMF under the footpad switch Refloat's Treat Both Sensors as One and Disable Moving Faults."],
             ["≡", "PULL-UP SHEET", "SWIPE UP", "Drag the sheet up for TUNES, CONTROL, MIXER, DATA, BOARD STYLE and LEDS. Tap anywhere on the main view (except HORN) to put it away."],
-            ["♫", "HORN", "HOME + CONTROL", "Hold HORN to beep through the motor, no extra hardware. Sound and volume (10/10 = 4 V) in CONTROL › HORN SETTINGS. It stays well within safe, low motor current. HANDS-FREE: kick the tail down 3 times fast while riding for beep-beep x3."],
+            ["♫", "HORN", "HOME + CONTROL", "Hold HORN to beep through the motor (low, safe current). Sound, volume: CONTROL › HORN SETTINGS. HANDS-FREE: kick the tail down 3 times fast while riding."],
             ["⚙", "RIDE SETTINGS", "SETTINGS › RIDE", "Tap the gear, then RIDE. HAPTIC FEEDBACK: the warning tone at your duty or speed. PUSHBACK: when and how much the nose lifts (duty, speed, battery voltage). Both are Refloat's own settings and only save while the board is stopped.", "ride"],
             ["♪", "THE MIXER", "MIXER TAB", "Your board is an instrument. Ten neon tiles, ten notes, played right through the motor. Tap and hold a tile in LIVE to jam. \u266F adds the sharps as piano black keys; LABELS shows each tile's number and note; the corner button goes full screen; turn the phone sideways for all keys in one row."],
-            ["●", "RECORD A MELODY", "MIXER › REC", "Hit REC, then play your tune on the tiles: recording starts with your first note. \u266A BEEP adds a controller beep. The timeline fills as you go; CLEAR to start over."],
+            ["●", "RECORD A MELODY", "MIXER › REC", "Hit REC and play: recording starts with your first note. \u266A BEEP adds a controller beep; CLEAR starts over."],
             ["▶", "PLAY & SAVE", "MIXER › PLAY / SAVE", "PLAY to hear it back, SAVE to keep it, DONE to make it the melody your board plays when it boots."],
             ["♥", "MY MELODIES", "CONTROL › MY MELODIES", "All your saved tunes in one place. Tap one to make it your boot melody, ✎ to edit it on the tiles, ⧉ to copy, ✕ to delete. DEFAULT MELODY brings the original back; MELODY VOLUME sets how loud."],
             ["◢", "BOARD STYLE", "BOARD STYLE TAB", "Pick rails, tire and colors so the board on screen looks like yours."],
-            ["◉", "LIGHTS", "LEDS TAB", "HEAD/TAIL LIGHTS: riding and idle effects, colors and brightness (RGB LEDs like Thor), SNOOZE before the board powers off. STATUS BAR: idle and riding animations. All linked with Refloat's settings."],
-            ["▮", "BATTERY GAUGE", "LEDS › BATTERY GAUGE", "Pick your cells and pack, then APPLY, for a battery % you can trust, on screen and on the status bar. Saved on each board; the P count comes from VESC Tool."],
-            ["♬", "BEEPER", "SETTINGS › RIDE › BEEPER", "Controller beeper on/off with a TEST BEEP and PERSISTENT FATAL BEEP, in Settings (gear) › RIDE. The light module's own beeper stays in LEDS › BEEPER."],
+            ["◉", "LIGHTS", "LEDS TAB", "HEAD/TAIL LIGHTS: effects, colors, brightness (RGB LEDs like Thor), SNOOZE. STATUS BAR: idle and riding animations. Linked with Refloat's settings."],
+            ["▮", "BATTERY GAUGE", "LEDS › BATTERY GAUGE", "Pick cells and pack, then APPLY, for a battery % you can trust. Saved per board; the P count comes from VESC Tool."],
+            ["♬", "BEEPER", "SETTINGS › RIDE › BEEPER", "Controller beeper, TEST BEEP and PERSISTENT FATAL BEEP: Settings › RIDE. The light module's beeper: LEDS › BEEPER."],
             ["↻", "UPDATES", "LEDS › UPDATES", "NEW: update your light module (LCM) right from Refloat Glow over Bluetooth. No laptop, no cables, just a few taps. New Refloat Glow releases show up here too and install with one OK. (Your LCM needs the SLCM base firmware for Bluetooth updates.)", "updates"],
             ["⛨", "GHOSTING PROTECTION", "SETTINGS › WATCHDOG", "Refloat Glow watches both footpad sensors while your board is parked on its tail. A pad that keeps reading high with nobody on it gets a warning; both pads stuck = ghosting alert. One failed pad? WATCHDOG's emergency setting can switch it off until you replace the sensor."],
             ["★", "CREDIT WHERE IT'S DUE", "THE ORIGINAL", "Refloat Glow builds on Refloat by Lukáš Hrázký (lukash), which itself builds on the Float package by Mitch Lustig, Dado Mista and Nico Aleman. Their work made this project possible. Full credit and appreciation go to the original developers and community.", "credit"],

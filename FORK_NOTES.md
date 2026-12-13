@@ -2810,3 +2810,15 @@ UI only (ui.qml.in + simulator); no firmware change.
 - QML is 122,796 of 122,880 bytes: close to the limit on this line too.
 - Simulator the same. Onboarding Tour checked: no change needed.
   NOT VERIFIED on hardware.
+
+### No swiping out of the Refloat Glow tab (v1.2.3-rf234)
+- User: it's too easy to swipe out of the package UI to VESC Tool's
+  neighboring tabs by accident (riding, the MIXER). While the Refloat Glow
+  tab is the selected one, VESC Tool's page swiping is off (its SwipeView,
+  handed to package UIs as uiApp.swipeViewItem); other tabs are a tap on
+  the tab bar. On any other tab swiping works as usual; it's switched back
+  on when this UI goes away (VESC Tool also resets it on every reload).
+  Swiping inside the UI (the sheet, sliders) is unchanged.
+- Help / tour texts shortened to stay under the 120 KB QML limit
+  (122,812 of 122,880 bytes). Onboarding Tour checked: texts only.
+- NOT VERIFIED in VESC Tool on a phone.
