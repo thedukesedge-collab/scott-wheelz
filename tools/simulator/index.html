@@ -27,7 +27,12 @@
   #battPct { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #d9a6ff; text-shadow: 0 0 6px var(--purple), 0 0 12px var(--purple), 0 0 2px #12051f; z-index: 2; }
   #battV { position: absolute; top: 0; bottom: 0; display: flex; align-items: center; justify-content: center; color: #d9a6ff; font-family: Orbitron, monospace; font-weight: 700; text-shadow: 0 0 6px var(--purple), 0 0 12px var(--purple), 0 0 2px #12051f; z-index: 2; }
   #nameRow { display: flex; align-items: center; flex: none; }
-  #lightsOverride { margin-left: auto; }  /* rf222: stays by the buttons when the name is capped */
+  #lightsOverride { margin-left: auto; }
+  /* rf235: home light buttons */
+  #nameTop { color: var(--green); font-family: Orbitron, monospace; font-weight: 700; font-size: 16px; padding: 2px 0 0 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: none; text-shadow: 0 0 8px rgba(57,255,122,.55); }
+  .pill.hlBtn { font-size: 9px; padding: 5px 8px; white-space: nowrap; min-width: 0; }
+  #hlAll.pill { font-size: 12px; padding: 7px 13px; margin-right: 4px; }
+  .hlSide { position: absolute; z-index: 3; }  /* rf222: stays by the buttons when the name is capped */
   #boardName { flex: 1; color: var(--green); font-family: Orbitron, monospace; font-weight: 700; letter-spacing: .03em; text-shadow: 0 0 1px #0f5a2c, 0 0 8px rgba(57,255,122,.55); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   .neonBtn { border-radius: 50%; border: 2px solid var(--purple); background: var(--bg); box-shadow: 0 0 8px rgba(177,76,255,.6); display: flex; align-items: center; justify-content: center; margin-left: 4px; cursor: pointer; }
   .neonBtn:active { background: var(--purple); }
@@ -278,7 +283,9 @@
   <div id="mainBg" class="gridbg"></div>
   <div id="hud">
     <div id="batt"><div id="battFill"></div><div id="battV"></div><div id="battPct" class="nf"></div></div>
+    <div id="nameTop" class="nf" style="display:none"></div>
     <div id="nameRow">
+      <div class="pill hlBtn" id="hlAll" style="display:none">ALL</div>
       <div id="boardName"></div>
       <div id="lightsOverride"></div>
       <div class="neonBtn" id="btnEdit"><svg viewBox="0 0 50 50"><path d="M 10.59 24 L 17.63 32.42 L 6 35 L 10.59 24 M 10.59 24 L 34.39 4 L 41.49 12.42 L 17.69 32.42 M 4 42 L 46 42" fill="none" stroke="#39ff7a" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
@@ -287,6 +294,7 @@
     <div class="spacer"></div>
     <div id="speedoWrap">
       <canvas id="speedo"></canvas>
+      <div class="pill hlBtn hlSide" id="hlHead" style="display:none">HEAD/TAIL</div><div class="pill hlBtn hlSide" id="hlStat" style="display:none">STATUS</div>
       <div class="peak nf" id="pkSpeed"><div class="v"></div><div class="l">TOP SPEED</div></div>
       <div class="nf" id="msOffBadge" style="display:none;position:absolute;left:50%;transform:translateX(-50%);top:-6px;z-index:3;background:#0b0718;font-size:10px;color:var(--purple);border:1px solid var(--purple);border-radius:999px;padding:2px 9px;white-space:nowrap">SPEED CAP: OFF</div><!-- rf169 --><div class="nf" id="msBadge" style="display:none;position:absolute;left:50%;transform:translateX(-50%);top:-6px;z-index:3;background:#2a1d00;font-size:17px;font-weight:700;color:#FFB300;border:3px solid #FFB300;border-radius:999px;padding:4px 14px;white-space:nowrap;max-width:44%;box-shadow:0 0 10px rgba(255,179,0,.45)"></div><!-- rf161: bigger -->
       <div class="peak nf" id="pkDuty"><div class="v"></div><div class="l">MAX DUTY</div></div>
@@ -883,7 +891,7 @@ $('btnEdit').onclick = () => {
 // rf87: Neon Future tour (SETTINGS > PREFERENCES > SHOW TIPS & TRICKS), same pages as rinkTour in ui.qml.in
 const TOUR = [
   ["✦", "REFLOAT GLOW", "WELCOME", "Built on Refloat 1.2.3 by Lukáš Hrázký (lukash) and the Refloat community, reimagined with a Neon Future style theme and a bunch of extra features. Swipe through what's new; it takes a minute."],
-  ["◔", "HOME SCREEN", "MAIN VIEW", "Speed, duty and current on the neon speedo. The side and front views tilt with your board, the battery bar shows your real charge. TILT slider and TOP SPEED / MAX DUTY right there (plus MAX AIR; turn it off in Settings › PREFERENCES). POSI and DMF under the footpad switch Refloat's Treat Both Sensors as One and Disable Moving Faults."],
+  ["◔", "HOME SCREEN", "MAIN VIEW", "Speed, duty and current on the neon speedo. The side and front views tilt with your board, the battery bar shows your real charge. TILT slider and TOP SPEED / MAX DUTY right there (plus MAX AIR). ALL, HEAD/TAIL and STATUS switch the lights; pick which show (or MAX AIR) in Settings › PREFERENCES. POSI and DMF under the footpad switch Refloat's Treat Both Sensors as One and Disable Moving Faults."],
   ["≡", "PULL-UP SHEET", "SWIPE UP", "Drag the sheet up for TUNES, CONTROL, MIXER, DATA, BOARD STYLE and LEDS. Tap anywhere on the main view (except HORN) to put it away."],
   ["♫", "HORN", "HOME + CONTROL", "Hold HORN to beep through the motor (low, safe current). Sound, volume: CONTROL › HORN SETTINGS. HANDS-FREE: kick the tail down 3 times fast while riding."],
   ["⚙", "RIDE SETTINGS", "SETTINGS › RIDE", "Tap the gear, then RIDE. HAPTIC FEEDBACK: the warning tone at your duty or speed. PUSHBACK: when and how much the nose lifts (duty, speed, battery voltage). Both are Refloat's own settings and only save while the board is stopped.", "ride"],
@@ -2048,6 +2056,13 @@ function renderLedsSoft() {
   const ov = (!P.ledHead && !P.ledBar) || P.lightsOn === false ? 'ALL LIGHTS OFF' : !P.ledHead ? 'HEAD/TAIL LIGHTS OFF' : !P.ledBar ? 'STATUS LIGHTS OFF' : '';
   $('overrideNote').textContent = ov ? ov + ': overrides the other light settings (riding and idle) until switched back on.' : '';
   $('lightsOverride').innerHTML = ov.replace(' LIGHTS ', '<br>LIGHTS ');
+  // rf235: home light buttons (Settings › PREFERENCES › HOME LIGHT BUTTONS)
+  { const hb = lightsOk ? (P.homeLights === undefined ? 7 : P.homeLights) : 0, lt = P.lightsOn !== false;
+    $('hlAll').style.display = hb & 1 ? '' : 'none'; $('hlHead').style.display = hb & 2 ? '' : 'none'; $('hlStat').style.display = hb & 4 ? '' : 'none';
+    $('hlAll').classList.toggle('on', allOn); $('hlHead').classList.toggle('on', !!P.ledHead && lt); $('hlStat').classList.toggle('on', !!P.ledBar && lt);
+    $('boardName').style.display = hb ? 'none' : ''; $('lightsOverride').style.visibility = hb ? 'hidden' : '';
+    $('nameTop').style.display = hb ? '' : 'none'; $('nameTop').textContent = $('boardName').textContent;
+    if (!!hb !== !!window.hbWas) { window.hbWas = hb; setTimeout(() => { layout(); }, 0); } }
   $('slcmFooter').style.color = slcm ? 'var(--green)' : '#FFB300';
   $('slcmFooter').innerHTML = slcm ? '&#10004; SLCM ' + FW_BUILD + ' detected' : "&#9888; Needs the SLCM light module firmware (brightness also sets controller-driven LEDs)";
   $('ledNote').textContent = !lightsOk ? "controller-driven LEDs aren't set up on this board, so there are no LIGHTS / HEADLIGHTS buttons. Set them up in VESC Tool \u25B8 Refloat Cfg \u25B8 Hardware (LED Mode, type, pin)."
@@ -3606,6 +3621,7 @@ renderDmf();
     lastTrip = S.trip;
   }
   const badge = document.createElement('div');
+  $('hlAll').onclick = () => $('lightsPill').onclick(); $('hlHead').onclick = () => $('headPill2').onclick(); $('hlStat').onclick = () => $('statusPill2').onclick();
   badge.className = 'peak nf'; badge.id = 'pkAir';
   badge.innerHTML = '<div class="v"></div><div class="l">MAX AIR</div>';
   $('speedoWrap').appendChild(badge);
@@ -3621,6 +3637,11 @@ renderDmf();
     const airBot = P.airShow ? $('nameRow').offsetTop + $('nameRow').offsetHeight / 2 + $('pkSpeed').offsetHeight / 2 - $('speedoWrap').offsetTop + 2 : -1e9;
     for (const id of ['msBadge', 'msOffBadge']) { const m = $(id); if (m) m.style.top = Math.round(Math.max(capTop - m.offsetHeight, airBot)) + 'px'; }
     $('boardName').style.maxWidth = P.airShow ? 'calc(50% - ' + (1.0 * u + 0.15 * u + 0.25 * u) + 'px)' : '';
+    { // rf235: HEAD/TAIL left of MAX AIR's spot, STATUS right of it
+      $('nameTop').textContent = $('boardName').textContent;
+      const wrap = $('speedoWrap'), nm = $('nameRow'), ph = $('hlHead').offsetHeight || 22, cy = nm.offsetTop + nm.offsetHeight / 2 - wrap.offsetTop;
+      $('hlHead').style.left = (wrap.offsetWidth / 2 - 1.1 * u - $('hlHead').offsetWidth) + 'px'; $('hlStat').style.left = (wrap.offsetWidth / 2 + 1.1 * u) + 'px';
+      $('hlHead').style.top = $('hlStat').style.top = Math.round(cy - ph / 2) + 'px'; }
     if (!P.airShow) return;
     const ref = $('pkSpeed'), wrap = $('speedoWrap'), name = $('nameRow'), cs = getComputedStyle(ref);
     badge.style.width = cs.width; badge.style.height = cs.height; badge.style.paddingTop = cs.paddingTop;
@@ -3851,12 +3872,15 @@ renderDmf();
     const prefs = () => {
       const recs = [P.air.cur.jumps ? Object.assign({ now: true }, P.air.cur) : null, ...P.air.trips].filter(Boolean).slice(0, 20)
         .map(r => '<div style="display:flex;justify-content:space-between;font-size:11px;border-top:1px solid #3a2266;padding:3px 0"><span>' + (r.now ? 'This trip' : new Date(r.start).toLocaleDateString([], { month: 'short', day: 'numeric' })) + '</span><span>max ' + r.max.toFixed(2) + 's</span><span>total ' + r.total.toFixed(2) + 's</span><span>' + r.jumps + ' jumps</span></div>').join('');
-      card.innerHTML = '<b>MAX AIR</b><div class="row"><div class="l">Show MAX AIR on the home screen</div><div class="sw' + (P.airShow ? ' on' : '') + '" id="airSw"></div></div>'
+      const hl = P.homeLights === undefined ? 7 : P.homeLights;
+      card.innerHTML = '<b>HOME LIGHT BUTTONS</b><div class="pills">' + ['ALL', 'HEAD/TAIL', 'STATUS'].map((t, i) => '<div class="pill' + (hl & (1 << i) ? ' on' : '') + '" data-hl="' + i + '">' + t + '</div>').join('') + '</div><p>Lit = shown on the home screen. They work like LEDS › Lights; SLCM head and tail lights switch together.</p>'
+        + '<b>MAX AIR</b><div class="row"><div class="l">Show MAX AIR on the home screen</div><div class="sw' + (P.airShow ? ' on' : '') + '" id="airSw"></div></div>'
         + '<p>Air time off jumps, counted by the board itself: free fall on its motion sensor while balancing, then a landing. 0.25 s and up, even with the phone away (shown when you reconnect, until the board is turned off). Just for fun.</p>'
         + '<b style="margin-top:6px">AIR RECORDS · BEST ' + (P.air.best || 0).toFixed(2) + 's</b>' + (recs || '<p>No jumps yet.</p>')
         + '<div style="text-align:center;margin-top:6px"><span class="nb" id="airClr">CLEAR RECORDS</span></div>'
         + (P.dmfNoWarn || P.posiNoWarn ? '<div style="text-align:center;margin-top:10px"><span class="nb" id="noWarnReset">SHOW DMF / POSI WARNINGS AGAIN</span></div>' : '');  // rf212
       card2.innerHTML = '<b>UI</b><div class="row"><div class="l">Swipe-up window overlaps the home screen<small>' + (P.sheetOverlap ? 'ON: slides over it, the home screen keeps its size' : 'OFF: the home screen shrinks to make room') + '</small></div><div class="sw' + (P.sheetOverlap ? ' on' : '') + '" id="uiOver"></div></div>';
+      card.querySelectorAll('[data-hl]').forEach(x => x.onclick = () => { P.homeLights = (P.homeLights === undefined ? 7 : P.homeLights) ^ (1 << x.dataset.hl); save(); prefs(); renderLedsSoft(); airDraw(); });
       card.querySelector('#airSw').onclick = () => { P.airShow = !P.airShow; save(); prefs(); layout(); airDraw(); };
       { const r = card.querySelector('#noWarnReset'); if (r) r.onclick = () => { P.dmfNoWarn = P.posiNoWarn = false; save(); prefs(); toast('DMF / POSI warnings will show again'); }; }
       card2.querySelector('#uiOver').onclick = () => { P.sheetOverlap = !P.sheetOverlap; save(); prefs(); applySheet(); };

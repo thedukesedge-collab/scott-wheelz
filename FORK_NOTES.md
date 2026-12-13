@@ -2822,3 +2822,21 @@ UI only (ui.qml.in + simulator); no firmware change.
 - Help / tour texts shortened to stay under the 120 KB QML limit
   (122,812 of 122,880 bytes). Onboarding Tour checked: texts only.
 - NOT VERIFIED in VESC Tool on a phone.
+
+### Home light buttons: ALL, HEAD/TAIL, STATUS (v1.2.3-rf235)
+- User: quick light buttons on the home screen. ALL sits in the board name
+  row's left corner (bigger), HEAD/TAIL just left of MAX AIR, STATUS just
+  right of it (same spots when MAX AIR is hidden); the board name moves to
+  its own line above. They are the LEDS › Lights quick switches (same
+  logic, SLCM or controller-driven LEDs). Head and tail stay tied together
+  on both (an SLCM can't split them; user chose the same for controller
+  LEDs). Lit = on. The orange "... LIGHTS OFF" note hides while the
+  buttons show (they show the state).
+- Settings › PREFERENCES › HOME LIGHT BUTTONS: ALL / HEAD/TAIL / STATUS,
+  lit = shown (all three by default). None shown, or no lights set up:
+  the home screen looks as before.
+- Room: upstream's first-run hint pages (UIHint components, uiHints,
+  the Tips & Tricks overlay; never opened since rf90) removed, about
+  1.8 KB. QML 121,417 of 122,880 bytes.
+- Onboarding Tour HOME SCREEN page mentions the buttons. Simulator the
+  same. 1.2.3 only for now (user). NOT VERIFIED on a phone.

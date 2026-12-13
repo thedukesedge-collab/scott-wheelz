@@ -588,6 +588,8 @@ Item {
         // riding and idle. controller-driven LEDs follow via its lights control,
         // an SLCM via the VP flags.
         readonly property bool quickAvailable: lights.enabled || slcmDetect.present || swSettings.ledConfigured
+        // rf235: the home screen's light buttons (Settings › PREFERENCES)
+        readonly property int homeBtns: quickAvailable ? swSettings.homeLights & 7 : 0
         readonly property bool allOn: swSettings.ledHeadlights && swSettings.ledStatusBar && (!lights.enabled || lights.on)
         readonly property string overrideText: !quickAvailable ? ""
             : (!swSettings.ledHeadlights && !swSettings.ledStatusBar) || (lights.enabled && !lights.on) ? "ALL LIGHTS OFF"
@@ -3093,6 +3095,7 @@ Item {
         property int wdTail: 10           // parked = tilted at least this (deg)
         property string wdData: "{}"      // per board: warning history, daily resting volts, emergency originals
         property bool devUpdates: false   // rf231: UPDATES also offers DEV builds (bench testing)
+        property int homeLights: 7        // rf235: home light buttons shown: 1 ALL, 2 HEAD/TAIL, 4 STATUS
     }
 
     Settings {
@@ -3176,276 +3179,13 @@ Item {
         }
     }
 
-    component UIHint : Item {
-        id: hint
-        // Workaround: Dynamically added SwipeView items are all visible at x=0
-        // until SwipeView preloads them. Only show when properly positioned.
-        visible: SwipeView.view ? (SwipeView.isCurrentItem || SwipeView.isPreviousItem || SwipeView.isNextItem) : false
 
-        property var target
-        property real targetX
-        property real targetY
-        property real targetWidth
-        property real targetHeight
 
-        property Settings settings
-        property string settingName
-        property bool shown
 
-        function updateTarget() {
-            if (target !== null) {
-                var p = mapFromItem(target, 0, 0);
-                targetX = p.x;
-                targetY = p.y;
-            }
-        }
 
-        onTargetChanged: {
-            targetWidth = target.width;
-            targetHeight = target.height;
-            updateTarget();
-        }
+    // rf235: upstream's first-run hint pages (unused since rf90) removed for room
 
-        Connections {
-            target: hint.target
 
-            function onXChanged() {
-                hint.updateTarget();
-            }
-
-            function onYChanged() {
-                hint.updateTarget();
-            }
-
-            function onWidthChanged() {
-                hint.targetWidth = target.width;
-                hint.updateTarget();
-            }
-
-            function onHeightChanged() {
-                hint.targetHeight = target.height;
-                hint.updateTarget();
-            }
-        }
-
-        Component.onCompleted: {
-            shown = settings[settingName];
-        }
-
-        onShownChanged: {
-            settings[settingName] = shown;
-        }
-
-        MouseArea {
-            z: 10
-            anchors.fill: parent
-        }
-    }
-
-    component UIHintText : NText {
-        anchors.margins: 50
-        width: parent.width - 50
-        font.pointSize: 15
-        horizontalAlignment: TextInput.AlignHCenter
-        wrapMode: Text.WordWrap
-    }
-
-    component UIHintFrame : Rectangle {
-        anchors.fill: parent
-        anchors.margins: -5
-        color: "transparent"
-        border.color: Utility.getAppHexColor("lightAccent")
-        border.width: 1
-        radius: 8
-        opacity: 0.7
-    }
-
-    component UIHintUnderline : Rectangle {
-        anchors.left: parent.left
-        anchors.top: parent.top
-        width: unit * 0.8
-        height: 3
-        color: Utility.getAppHexColor("lightAccent")
-        opacity: 0.7
-    }
-
-    // Workaround for `state` getting resolved to all kinds of different things in different contexts
-    property var gState: state
-    Component {
-        id: statusTextComp
-
-        UIHint {
-            target: statusText
-
-            StatusText {
-                id: statusTextSubject
-                x: parent.targetX
-                y: parent.targetY
-                width: parent.targetWidth
-                height: parent.targetHeight
-                globState: gState
-
-                UIHintFrame {}
-            }
-
-            UIHintText {
-                anchors.horizontalCenter: statusTextSubject.horizontalCenter
-                anchors.bottom: statusTextSubject.top
-                text: "Tap the state text to show more board state details like Stop Condition, Last Beep Reason, errors and faults."
-            }
-        }
-    }
-
-    Component {
-        id: plotComp
-
-        UIHint {
-            target: rtPlot
-
-            property int stage: settingName === "plotCursor" ? 0 : settingName === "drGeneral" ? 1 : settingName === "drStartStop" ? 2 : 3
-
-            Plot {
-                id: subject
-                x: parent.targetX
-                y: parent.targetY
-                width: parent.targetWidth
-                height: parent.targetHeight
-
-                showRecordDownload: gState.capDataRecord
-                dotsEnabled: false
-
-                plotData: PlotData {
-                    id: pd
-                    seriesMetaData: plotSeriesMetaData
-                }
-
-                Component.onCompleted: {
-                    pd.init(["motor.current"], 1);
-                    subject.init(1);
-                    pd.addSample([0, 0,0,0,0, 10], 0);
-                    pd.addSample([2,0,0,0,0, 22], 1);
-                    pd.addSample([4,0,0,0,0, 15], 2);
-                    pd.addSample([9,0,0,0,0, 30], 3);
-                    pd.makeReady();
-                    if (stage === 0) {
-                        subject.spawnCursor(4);
-                    }
-                }
-
-                UIHintFrame {}
-
-                UIHintUnderline {
-                    anchors.topMargin: unit
-                    anchors.leftMargin: unit
-                    width: unit * 1.7
-                    visible: stage === 1
-                }
-
-                UIHintUnderline {
-                    anchors.topMargin: unit
-                    anchors.leftMargin: 1.9 * unit
-                    visible: stage === 2
-                }
-
-                UIHintUnderline {
-                    anchors.topMargin: unit
-                    anchors.leftMargin: unit
-                    visible: stage === 3
-                }
-            }
-
-            UIHintText {
-                anchors.horizontalCenter: subject.horizontalCenter
-                anchors.bottom: subject.top
-                text: "View a plot of realtime data (log) from the package on the Data tab.\n\nLong press anywhere in the plot area to spawn a cursor.\n\nYou can dismiss the cursor by a swipe up gesture on it."
-                visible: stage === 0
-            }
-
-            UIHintText {
-                anchors.horizontalCenter: subject.horizontalCenter
-                anchors.bottom: subject.top
-                text: "Congratulations, you have the Data Record firmware installed. You are now part of the secret Data Recording society.\n\nYour board has the ability to store a short detailed data \"log\" by itself, you don't need to be connected.\n\nIt's controlled by these two buttons."
-                visible: stage === 1
-            }
-
-            UIHintText {
-                anchors.horizontalCenter: subject.horizontalCenter
-                anchors.bottom: subject.top
-                text: "This button indicates whether the board is recording. You can use it to start and stop the recording manually.\n\nThe board automatically starts recording when engaged and stops recording on disengage. You can disable the autostart and autostop functionality by long-pressing the button.\n\nIf you nosedive, check the recording before engaging again!"
-                visible: stage == 2
-            }
-
-            UIHintText {
-                anchors.horizontalCenter: subject.horizontalCenter
-                anchors.bottom: subject.top
-                text: "You can download the stored data using this button. It automatically stops recording. Do not start it while you're downloading, or you'll corrupt your data."
-                visible: stage == 3
-            }
-        }
-    }
-
-    QtObject {
-        id: uiHints
-
-        property Settings uiHintsSettings: Settings {
-            id: uiHintsSettings
-            category: "uiHints"
-
-            property bool statusText
-            property bool plotCursor
-
-            property bool drGeneral
-            property bool drStartStop
-            property bool drDownload
-        }
-
-        readonly property var hints: new Map([
-            ["statusText", statusTextComp],
-            ["plotCursor", plotComp],
-        ])
-
-        readonly property var dataRecordHints: new Map([
-            ["drGeneral", plotComp],
-            ["drStartStop", plotComp],
-            ["drDownload", plotComp],
-        ])
-
-        function fill(container) {
-            for (let [key, value] of hints) {
-                if (!uiHintsSettings[key]) {
-                    if (key == "plotCursor") {
-                        bottomStackTabs.currentIndex = 3;
-                        bottomSheet.open();
-                    }
-                    value.createObject(container, {settings: uiHintsSettings, settingName: key});
-                }
-            }
-        }
-
-        function fillDataRecord(container) {
-            if (state.capDataRecord) {
-                for (let [key, value] of dataRecordHints) {
-                    if (!uiHintsSettings[key]) {
-                        bottomStackTabs.currentIndex = 3;
-                        bottomSheet.open();
-                        value.createObject(container, {settings: uiHintsSettings, settingName: key});
-                    }
-                }
-            }
-        }
-
-        function reset(container) {
-            for (let key of hints.keys()) {
-                uiHintsSettings[key] = false;
-            }
-
-            if (state.capDataRecord) {
-                for (let key of dataRecordHints.keys()) {
-                    uiHintsSettings[key] = false;
-                }
-            }
-        }
-    }
 
     Connections {
         id: tuneManager
@@ -8472,6 +8212,26 @@ Item {
                             minWidth: 5 * unit
                             label: "SHOW DMF / POSI WARNINGS AGAIN"
                             onClicked: { swSettings.dmfNoWarn = false; swSettings.posiNoWarn = false; VescIf.emitStatusMessage("DMF / POSI warnings will show again", true); }
+                        }
+
+                        // rf235: which light buttons the home screen shows
+                        SettingsCard {
+                            title: "HOME LIGHT BUTTONS"
+                            Row {
+                                Layout.alignment: Qt.AlignHCenter
+                                spacing: 0.15 * unit
+                                Repeater {
+                                    model: ["ALL", "HEAD/TAIL", "STATUS"]
+                                    SwPill {
+                                        minWidth: 1.5 * unit
+                                        labelSize: 0.2 * unit
+                                        label: modelData
+                                        lit: swSettings.homeLights & (1 << index)
+                                        onClicked: swSettings.homeLights ^= 1 << index
+                                    }
+                                }
+                            }
+                            SetupDescription { text: "Lit = shown on the home screen. They work like LEDS › Lights; SLCM head and tail lights switch together." }
                         }
 
                         // rf182: MAX AIR (ported from FloPilot)
@@ -14642,103 +14402,6 @@ Item {
         }
     }
 
-    Rectangle {
-        id: uiHintsRect
-        anchors.fill: parent
-        z: 90
-        visible: uiHintsSwipe.count > 0
-
-        color: "#CC000000"
-
-        SwipeView {
-            id: uiHintsSwipe
-            anchors.fill: parent
-            clip: true
-
-            property bool seenAll
-
-            onCurrentIndexChanged: {
-                if (currentIndex > 0) {
-                    itemAt(currentIndex - 1).shown = true;
-                }
-
-                if (currentIndex == count - 1) {
-                    seenAll = true;
-                }
-            }
-
-            function clear() {
-                for (let i = count - 1; i >= 0; i--) {
-                    takeItem(i);
-                }
-            }
-
-            function markAllShown() {
-                for (let i = 0; i < count; i++) {
-                    itemAt(i).shown = true;
-                }
-            }
-        }
-
-        NText {
-            anchors.horizontalCenter: parent.horizontalCenter
-            anchors.top: parent.top
-            anchors.margins: 20
-            font.pixelSize: 24
-            text: "Tips & Tricks"
-        }
-
-        PageIndicator {
-            anchors.horizontalCenter: parent.horizontalCenter
-            anchors.bottom: uiHintsClose.top
-            anchors.bottomMargin: 10
-
-            currentIndex: uiHintsSwipe.currentIndex
-            count: uiHintsSwipe.count
-        }
-
-        Button {
-            anchors.bottom: parent.bottom
-            anchors.bottomMargin: 20
-            anchors.horizontalCenter: parent.horizontalCenter
-            anchors.horizontalCenterOffset: -parent.width * 0.25
-            visible: !uiHintsSwipe.seenAll
-            text: "Skip now"
-            onClicked: {
-                uiHintsSwipe.clear();
-            }
-        }
-
-        Button {
-            id: uiHintsClose
-            anchors.bottom: parent.bottom
-            anchors.bottomMargin: 20
-            anchors.horizontalCenter: parent.horizontalCenter
-            anchors.horizontalCenterOffset: uiHintsSwipe.seenAll ? 0 : parent.width * 0.25
-            text: uiHintsSwipe.seenAll ? "Close" : "Don't show again"
-            onClicked: {
-                uiHintsSwipe.markAllShown();
-                uiHintsSwipe.clear();
-            }
-        }
-
-        function fill(doDataRecord=false) {
-            uiHints.fill(uiHintsSwipe);
-            if (doDataRecord) {
-                uiHints.fillDataRecord(uiHintsSwipe);
-            }
-
-            uiHintsSwipe.seenAll = uiHintsSwipe.currentIndex == uiHintsSwipe.count - 1;
-        }
-
-        function fillDataRecord() {
-            uiHints.fillDataRecord(uiHintsSwipe);
-            uiHintsSwipe.seenAll = uiHintsSwipe.currentIndex == uiHintsSwipe.count - 1;
-        }
-
-        // rf90: upstream's hint pages no longer open on start (the
-        // Refloat Glow tour replaces them)
-    }
 
     // rf87: Neon Future tour of the Refloat Glow features (SETTINGS >
     // Show tips & tricks). Swipe or NEXT / BACK; tap outside does nothing.
@@ -14895,7 +14558,7 @@ Item {
         // quiet attribution line); nothing in the tour touches the board
         readonly property var pages: [
             ["✦", "REFLOAT GLOW", "WELCOME", "Built on Refloat 1.2.3 by Lukáš Hrázký (lukash) and the Refloat community, reimagined with a Neon Future style theme and a bunch of extra features. Swipe through what's new; it takes a minute."],
-            ["◔", "HOME SCREEN", "MAIN VIEW", "Speed, duty and current on the neon speedo. The side and front views tilt with your board, the battery bar shows your real charge. TILT slider and TOP SPEED / MAX DUTY right there (plus MAX AIR; turn it off in Settings › PREFERENCES). POSI and DMF under the footpad switch Refloat's Treat Both Sensors as One and Disable Moving Faults."],
+            ["◔", "HOME SCREEN", "MAIN VIEW", "Speed, duty and current on the neon speedo. The side and front views tilt with your board, the battery bar shows your real charge. TILT slider and TOP SPEED / MAX DUTY right there (plus MAX AIR). ALL, HEAD/TAIL and STATUS switch the lights; pick which show (or MAX AIR) in Settings › PREFERENCES. POSI and DMF under the footpad switch Refloat's Treat Both Sensors as One and Disable Moving Faults."],
             ["≡", "PULL-UP SHEET", "SWIPE UP", "Drag the sheet up for TUNES, CONTROL, MIXER, DATA, BOARD STYLE and LEDS. Tap anywhere on the main view (except HORN) to put it away."],
             ["♫", "HORN", "HOME + CONTROL", "Hold HORN to beep through the motor (low, safe current). Sound, volume: CONTROL › HORN SETTINGS. HANDS-FREE: kick the tail down 3 times fast while riding."],
             ["⚙", "RIDE SETTINGS", "SETTINGS › RIDE", "Tap the gear, then RIDE. HAPTIC FEEDBACK: the warning tone at your duty or speed. PUSHBACK: when and how much the nose lifts (duty, speed, battery voltage). Both are Refloat's own settings and only save while the board is stopped.", "ride"],
@@ -15673,6 +15336,19 @@ Item {
                 }
             }
 
+            // rf235: with the light buttons the board name sits on its own line
+            Text {
+                visible: ledSender.homeBtns !== 0
+                Layout.fillWidth: true
+                Layout.leftMargin: 0.25 * unit
+                Layout.topMargin: 0.06 * unit
+                color: boardNameText.color
+                font.family: "Exan"
+                font.pixelSize: 0.4 * unit
+                elide: Text.ElideRight
+                text: boardNameText.text
+            }
+
             RowLayout {
                 id: boardNameRow
                 Layout.fillWidth: true
@@ -15681,8 +15357,21 @@ Item {
                 Layout.topMargin: 0.06 * unit
                 Layout.bottomMargin: 0.06 * unit
 
+                // rf235: ALL lights (home light buttons)
+                SwPill {
+                    visible: ledSender.homeBtns & 1
+                    Layout.alignment: Qt.AlignVCenter
+                    minWidth: 1.35 * unit
+                    implicitHeight: 0.85 * unit
+                    labelSize: 0.3 * unit
+                    label: "ALL"
+                    lit: ledSender.allOn
+                    onClicked: ledSender.setAll(!ledSender.allOn)
+                }
+
                 Text {
                     id: boardNameText
+                    visible: !ledSender.homeBtns
                     Layout.fillWidth: true
                     // rf222: MAX AIR sits in the middle of this row
                     Layout.maximumWidth: swSettings.airShow ? boardNameRow.width / 2 - peakAirStat.width / 2 - 0.15 * unit : -1
@@ -15715,7 +15404,7 @@ Item {
                 Text {
                     Layout.alignment: Qt.AlignVCenter
                     Layout.maximumWidth: 3.2 * unit
-                    visible: ledSender.overrideText !== ""
+                    visible: ledSender.overrideText !== "" && !ledSender.homeBtns
                     horizontalAlignment: Text.AlignRight
                     wrapMode: Text.WordWrap
                     maximumLineCount: 2
@@ -15940,6 +15629,29 @@ Item {
                         onClicked: airDetails.open()
                         onPressAndHold: airTime.resetMax()
                     }
+                }
+
+                // rf235: home light buttons either side of MAX AIR (its spot
+                // even when MAX AIR is hidden): HEAD/TAIL left, STATUS right
+                SwPill {
+                    visible: ledSender.homeBtns & 2
+                    x: parent.width / 2 - 1.1 * unit - width
+                    y: peakAirStat.y + (peakAirStat.height - height) / 2
+                    minWidth: 1.6 * unit
+                    labelSize: 0.17 * unit
+                    label: "HEAD/TAIL"
+                    lit: swSettings.ledHeadlights && (!lights.enabled || lights.on)
+                    onClicked: ledSender.setHead(!lit)
+                }
+                SwPill {
+                    visible: ledSender.homeBtns & 4
+                    x: parent.width / 2 + 1.1 * unit
+                    y: peakAirStat.y + (peakAirStat.height - height) / 2
+                    minWidth: 1.4 * unit
+                    labelSize: 0.17 * unit
+                    label: "STATUS"
+                    lit: swSettings.ledStatusBar && (!lights.enabled || lights.on)
+                    onClicked: ledSender.setStatus(!lit)
                 }
 
                 // rf169: no max speed limit: a small purple note in the same spot
@@ -17719,7 +17431,7 @@ Item {
         property real openMinHeight: handleHeight + bottomStackTabs.implicitHeight + bottomLine.implicitHeight + 2
         // Fixed (unit-based) height of everything on the main view except the
         // speedo, which takes what's left. Never read from layout results.
-        property real hudFixedHeight: (0.8 + 1.1 + 0.12 + 1.1 + 0.85 + 0.1 + 1.75 + 0.5 + 1.0) * unit + Math.max(hudLeft.contentHeight, pitch.height)
+        property real hudFixedHeight: (0.8 + 1.1 + 0.12 + 1.1 + 0.85 + 0.1 + 1.75 + 0.5 + 1.0 + (ledSender.homeBtns ? 0.5 : 0)) * unit + Math.max(hudLeft.contentHeight, pitch.height)
         property real maxHeight: Math.max(openMinHeight, bottomStackTabs.currentIndex === 2 && mixerFull ? root.height
             : root.height * (bottomStackTabs.currentIndex === 2 ? 0.5 : 0.4))  // up to 2/5 of the screen (1/2 on MIXER, all of it in full screen)
         // rf221: MIXER full screen (the button next to the sharp); ends when
