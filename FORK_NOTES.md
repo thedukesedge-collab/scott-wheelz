@@ -2773,3 +2773,22 @@ UI only (ui.qml.in + simulator); no firmware change.
   the screen. Simulator: phones only (orientation + touch).
 - Onboarding Tour MIXER page: "turn the phone sideways for all keys in
   one row". Hardware NOT VERIFIED.
+
+### Package updates install from the app (v1.2.3-rf231)
+- User: Refloat Glow updates should download and install after an OK,
+  like SLCM updates. UPDATES › UPDATE PACKAGE downloads the .vescpkg from
+  GitHub, checks it (size, Qt-compressed zlib header), reads WHAT'S NEW
+  from FORK_NOTES.md at that release / commit (entries newer than this
+  package), then asks: INSTALL runs VESC Tool's own package installer
+  (CodeLoader.installVescPackage, the same call as VESC Packages). Only
+  with the board connected and stopped (re-checked at INSTALL); the
+  package and balancing are off while it installs, as with any package
+  install. VESC Tool reloads the UI afterwards. If it fails part-way, the
+  message says to UPDATE PACKAGE again or use VESC Packages.
+- DEV BUILDS: ON/OFF (default OFF, saved): also offers the dev-build
+  release (bench testing only, shown in amber with a NOT for riding note).
+  Riders still get only tagged releases by default (E1).
+- Onboarding Tour UPDATES page: "install with one OK"; the PACKAGE lane
+  says UPDATE PACKAGE. Simulator: the same flow (pretend).
+- NOT VERIFIED on hardware: the download (GitHub redirect) and the install
+  call from inside the package, in VESC Tool on the phone.
