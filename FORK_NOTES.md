@@ -2605,3 +2605,8 @@ rider releases are tags `v1.3.x-rfN`, never marked "latest".
 ### SLCM update prompt offers the package too (v1.3.1-rf29)
 - Same as 1.2.3-rf233. More help / tour texts shortened to fit
   (122,871 of 122,880 bytes).
+
+### No swiping out of the Refloat Glow tab (v1.3.1-rf30)
+- Same as 1.2.3-rf234. To fit (122,875 of 122,880 bytes): more texts
+  shortened (ours and a few of Refloat's own UI hints) and the SLCM
+  WHAT'S NEW list drops revisions before r32.

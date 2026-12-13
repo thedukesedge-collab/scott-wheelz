@@ -1118,7 +1118,7 @@ Item {
         readonly property var refVer: relTag !== "" && picked.slcm ? parseVer(picked.slcm) : pkgVer
         // rf219: short SLCM change log, shown before an update (keep current:
         // one line per SLCM revision that matters to riders)
-        readonly property var notes: ({43: "Playing sounds (MIXER, melodies, horn) keeps the board awake.", 42: "Fixed: the power button could stop powering off until a restart.", 41: "Status bar: own colors and speed per animation.", 40: "App updates find the bootloader on more LCMs.", 39: "Diagnostic beep when an update hands over.", 38: "Room for every timer.", 37: "Full speed on every chip with the bootloader.", 36: "Power button works like Dado's firmware.", 34: "One firmware for every controller setup.", 32: "Hard power off: hold 3 s.", 31: "Power button works even when the VESC never answers.", 26: "Works properly with stock Refloat.", 22: "POWER OFF BOARD from the app.", 21: "Fixed: power button hold-to-off."})
+        readonly property var notes: ({43: "Playing sounds (MIXER, melodies, horn) keeps the board awake.", 42: "Fixed: the power button could stop powering off until a restart.", 41: "Status bar: own colors and speed per animation.", 40: "App updates find the bootloader on more LCMs.", 39: "Diagnostic beep when an update hands over.", 38: "Room for every timer.", 37: "Full speed on every chip with the bootloader.", 36: "Power button works like Dado's firmware.", 34: "One firmware for every controller setup.", 32: "Hard power off: hold 3 s."})
         function whatsNew(from, to) {
             var out = [];
             if (from > 0 && to > from)
@@ -3288,7 +3288,7 @@ Item {
             UIHintText {
                 anchors.horizontalCenter: statusTextSubject.horizontalCenter
                 anchors.bottom: statusTextSubject.top
-                text: "Tap the state text to show more board state details like Stop Condition, Last Beep Reason, errors and faults."
+                text: "Tap the state text for details: Stop Condition, Last Beep Reason, errors and faults."
             }
         }
     }
@@ -3389,14 +3389,14 @@ Item {
             UIHintText {
                 anchors.horizontalCenter: subject.horizontalCenter
                 anchors.bottom: subject.top
-                text: "The series (hamburger) menu toggles series. Long press a series to scale it: \"A\" = auto scale, the slider zooms."
+                text: "The menu toggles series. Long press a series to scale it: \"A\" = auto, the slider zooms."
                 visible: hintId === "plotScaling"
             }
 
             UIHintText {
                 anchors.horizontalCenter: subject.horizontalCenter
                 anchors.bottom: subject.top
-                text: "Data Record firmware found: the board can store a short detailed log by itself, controlled by these two buttons."
+                text: "Data Record firmware found: the board can store a short detailed log, controlled by these buttons."
                 visible: hintId === "drGeneral"
             }
 
@@ -8356,6 +8356,31 @@ Item {
         }
         return false;
     }
+    // rf234 (user): no swiping out of this tab by accident (normal use, the
+    // MIXER): while it's VESC Tool's selected tab, the host SwipeView
+    // (uiApp.swipeViewItem) doesn't swipe; other tabs are a tap on the tab
+    // bar away. Any other tab swipes as usual. VESC Tool sets it back on
+    // every UI reload; we also do when this UI goes away.
+    QtObject {
+        id: swipeLock
+        readonly property var sv: mainItem.parent && mainItem.parent.swipeViewItem ? mainItem.parent.swipeViewItem : null
+        property int mine: -1
+        function update() {
+            if (!sv) return;
+            if (mine < 0) {
+                var pages = sv.contentChildren || [];
+                for (var i = 0; i < pages.length && mine < 0; i++)
+                    for (var it = mainItem.parent; it; it = it.parent) if (it === pages[i]) { mine = i; break; }
+            }
+            if (mine >= 0) sv.interactive = sv.currentIndex !== mine;
+        }
+        property Connections watch: Connections {
+            target: swipeLock.sv
+            ignoreUnknownSignals: true
+            function onCurrentIndexChanged() { swipeLock.update(); }
+        }
+    }
+    Timer { interval: 1000; running: true; onTriggered: swipeLock.update() }
     function packageOnScreen() {
         if (!mainItem.visible || mainItem.width <= 0 || mainItem.height <= 0) return false;
         var w = mainItem.Window.width, h = mainItem.Window.height;
@@ -8387,6 +8412,7 @@ Item {
     }
 
     Component.onDestruction: {
+        if (swipeLock.sv) swipeLock.sv.interactive = true;  // rf234
         if (typeof confCustomLoader !== typeof undefined) {
             print("{{PACKAGE_NAME}}: Unhooking custom config Write button...");
             if (customConfigWriteButton) {
@@ -9564,7 +9590,7 @@ Item {
                     + "It needs a board that's set up and rides correctly on Refloat (and working LEDs for the light features).\n\n"
                     + "Based on Refloat 1.3.1 (riding code unchanged). It rides differently from 1.2.x: expect a different feel and adjust your tune.\n\n"
                     + "All credit goes to Lukáš Hrázký (lukash), the author of Refloat, and to the original Float package authors (Mitch Lustig, Dado Mista, Nico Aleman). I take zero credit for any of it.\n\n"
-                    + "If something doesn't work, check the board and its Refloat settings in VESC Tool first. Ride at your own risk."
+                    + "If something doesn't work, check the board's Refloat settings in VESC Tool first. Ride at your own risk."
             }
 
             CheckBox {
@@ -10983,7 +11009,7 @@ Item {
                     horizontalAlignment: Text.AlignHCenter
                     wrapMode: Text.WordWrap
                     font.pixelSize: fontSizeSmall
-                    text: "Pushback lifts the nose to slow you down. Refloat's own settings; changes save while the board is stopped."
+                    text: "Pushback lifts the nose to slow you down. Refloat's settings; saved while the board is stopped."
                 }
                 SwLText {
                     visible: mainItem.boardRunning
@@ -12514,7 +12540,7 @@ Item {
                             wrapMode: Text.WordWrap
                             font.pixelSize: fontSizeSmall
                             text: swSettings.slcmAdvanced
-                                ? "COLOR: one-color animations; COLOR 1 to COLOR 2: the color range of the others (rainbows: that part of the rainbow). "
+                                ? "COLOR: one-color animations; COLOR 1 to COLOR 2: the range of the others (rainbows: that part). "
                                     + "SPEED 1.0x = normal. Needs SLCM r41 or newer."
                                 : "OFF = nothing (riding still warns on low battery). STANDARD = battery, footpad sensors when stepped on. "
                                     + "BATTERY LEVEL: the battery gauge (live when riding). COLOR: for CLASSIC, COLOR SCAN, PULSE and WAVE."
@@ -12797,7 +12823,7 @@ Item {
                             font.pixelSize: fontSizeSmall
                             color: updater.phase === 3 ? "#FFB300" : swTheme.neonGreen
                             text: updater.message !== "" ? updater.message
-                                : "Checks GitHub for the latest rider release (DEV builds too if DEV BUILDS is on) and this package's own SLCM. Needs internet."
+                                : "Checks GitHub for the latest release (DEV builds if on) and this package's SLCM. Needs internet."
                         }
 
                         // package
@@ -13030,7 +13056,7 @@ Item {
                             horizontalAlignment: Text.AlignHCenter
                             wrapMode: Text.WordWrap
                             font.pixelSize: fontSizeSmall
-                            text: "Board on and connected. CHECK LCM finds the light module firmware; FLASH LCM appears only with the bootloader."
+                            text: "Board on and connected. CHECK LCM finds the light module firmware; FLASH LCM needs the bootloader."
                         }
 
                         LedHeading { visible: lcmFw.canFlash; text: "Firmware to flash" }
@@ -13377,7 +13403,7 @@ Item {
                             + " \u00F7 " + batteryCurve.parallel + " \u2248 " + (2 * batteryCurve.autoRes) + " m\u03A9"
                             + (batteryCurve.current.irEst ? " (cell resistance estimated)" : "") + ". "
                             + "Adds back the voltage drop under load: raise it if the gauge drops when you accelerate, lower it if it jumps up.\n\n"
-                            + "The curve turns voltage into a % for the SLCM status bar. Series cells come from the motor config (Additional Info)."
+                            + "The curve turns voltage into % for the SLCM status bar. Series cells: motor config (Additional Info)."
                     }
                 }
             }
@@ -13880,7 +13906,7 @@ Item {
                 Layout.fillWidth: true
                 wrapMode: Text.WordWrap
                 font.pixelSize: fontSizeSmall
-                text: "Tap a melody to play it at bootup. \u29C9 copies it as text, \u270E re-records it, \u2715 (tap twice) deletes it."
+                text: "Tap a melody for bootup. \u29C9 copies it as text, \u270E re-records, \u2715 (twice) deletes."
             }
 
             // clipboard helper for \u29C9
@@ -14628,7 +14654,7 @@ Item {
                 }
 
                 ErrDesc {
-                    text: "Package not responding (maybe a spotty connection). Board won't engage? Restart it, else reinstall the package.";
+                    text: "Package not responding (spotty connection?). Board won't engage? Restart it, else reinstall the package.";
                     visible: state.pkgState === state.s_Disconnected
                 }
 
@@ -15462,7 +15488,7 @@ Item {
         readonly property var pages: [
             ["✦", "REFLOAT GLOW", "WELCOME", "Built on Refloat 1.3.1 by Lukáš Hrázký (lukash) and the Refloat community, with a Neon Future theme and extras. Swipe for what's new."],
             ["◔", "HOME SCREEN", "MAIN VIEW", "Speed, duty and current on the speedo; the views tilt with your board. TILT, TOP SPEED, MAX AIR: Settings › PREFERENCES. POSI / DMF: Refloat's Treat Both Sensors as One / Disable Moving Faults."],
-            ["≡", "PULL-UP SHEET", "SWIPE UP", "Drag the sheet up for TUNES, CONTROL, MIXER, DATA, BOARD STYLE and LEDS. Tap the main view (not HORN) to put it away."],
+            ["≡", "PULL-UP SHEET", "SWIPE UP", "Drag up for TUNES, CONTROL, MIXER, DATA, BOARD STYLE and LEDS. Tap the main view (not HORN) to close."],
             ["♫", "HORN", "HOME + CONTROL", "Hold HORN to beep through the motor (low, safe current). Sound, volume: CONTROL › HORN SETTINGS. HANDS-FREE: kick the tail down 3 times fast while riding."],
             ["⚙", "RIDE SETTINGS", "SETTINGS › RIDE", "Gear › RIDE. HAPTIC FEEDBACK: warning tone at your duty or speed. PUSHBACK: when and how far the nose lifts. Saved while stopped.", "ride"],
             ["♪", "THE MIXER", "MIXER TAB", "Ten tiles played through the motor: hold one in LIVE. \u266F adds sharps, LABELS shows notes, the corner button goes full screen; sideways = one row of keys."],
@@ -15471,7 +15497,7 @@ Item {
             ["♥", "MY MELODIES", "CONTROL › MY MELODIES", "Saved tunes: tap one for the boot melody; ✎ edit, ⧉ copy, ✕ delete. DEFAULT MELODY restores the original."],
             ["◢", "BOARD STYLE", "BOARD STYLE TAB", "Pick rails, tire and colors so the board on screen looks like yours."],
             ["◉", "LIGHTS", "LEDS TAB", "HEAD/TAIL LIGHTS: effects, colors, brightness (RGB LEDs like Thor), SNOOZE. STATUS BAR: idle and riding animations. Linked with Refloat's settings."],
-            ["▮", "BATTERY GAUGE", "LEDS › BATTERY GAUGE", "Pick cells and pack, then APPLY, for a battery % you can trust. Saved per board; the P count comes from VESC Tool."],
+            ["▮", "BATTERY GAUGE", "LEDS › BATTERY GAUGE", "Pick cells and pack, then APPLY, for a battery % you can trust. Saved per board."],
             ["♬", "BEEPER", "SETTINGS › RIDE › BEEPER", "Controller beeper, TEST BEEP and PERSISTENT FATAL BEEP: Settings › RIDE. The light module's beeper: LEDS › BEEPER."],
             ["↻", "UPDATES", "LEDS › UPDATES", "Update your light module (SLCM) over Bluetooth, no cables. New Refloat Glow releases install here too, with one OK.", "updates"],
             ["⛨", "GHOSTING PROTECTION", "SETTINGS › WATCHDOG", "Footpad sensors are watched while parked on the tail: one stuck high = warning, both = ghosting alert. Failed pad? WATCHDOG can switch it off until replaced."],
