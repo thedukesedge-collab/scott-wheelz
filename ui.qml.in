@@ -1742,6 +1742,10 @@ Item {
         }
 
         // hand the downloaded image to the normal flash flow
+        // rf233: the release's SLCM is newer than the one this package was
+        // built with, so it can need the newer package (e.g. SLCM r43's
+        // keep-awake needs package rf227): the SLCM prompt offers both
+        readonly property bool slcmNeedsPkg: lcmFit === "newer" && !!lcmFw.pkgVer && relSlcm.rev > lcmFw.pkgVer.rev
         function flash() {
             if (!hex || lcmFw.active) return;
             hex.fromRelease = rel.tag;
@@ -13179,8 +13183,21 @@ Item {
                 font.pixelSize: fontSizeSmall
                 text: (updater.dlMessage + "\n\n")
                     + (lcmFw.hasBootloader ? "Your light module runs SLCM " + lcmFw.verText(lcmFw.lcmVer) + ".\n\n" : "")
-                    + "FLASH UPDATE opens the LCM tools with this file and runs CHECK LCM; then CONTINUE and FLASH LCM.\n\n"
-                    + "Board on and idle, app connected. It won't start while updating (about a minute)."
+                    + (updater.slcmNeedsPkg ? "\u26A0 Newer than this package's SLCM: it can need the newer package. "
+                        + (updater.offer ? "UPDATE PACKAGE FIRST installs " + updater.offer.version + ", then UPDATES offers this SLCM.\n\n" : "No newer package yet.\n\n") : "")
+                    + "Then CHECK LCM, CONTINUE and FLASH LCM. Board on and idle, app connected (about a minute)."
+            }
+
+            SwPill {
+                visible: updater.slcmNeedsPkg && !!updater.offer
+                anchors.horizontalCenter: parent.horizontalCenter
+                minWidth: 4.6 * unit
+                label: "UPDATE PACKAGE FIRST"
+                lit: true
+                onClicked: {
+                    updatePrompt.close();
+                    updater.pkgSt === 2 ? pkgPrompt.open() : updater.fetchPkg();
+                }
             }
 
             Row {
@@ -13193,8 +13210,8 @@ Item {
                 }
                 SwPill {
                     minWidth: 3.2 * unit
-                    label: "FLASH UPDATE"
-                    lit: true
+                    label: updater.slcmNeedsPkg && updater.offer ? "SLCM ONLY" : "FLASH UPDATE"
+                    lit: !(updater.slcmNeedsPkg && updater.offer)
                     onClicked: {
                         updatePrompt.close();
                         updater.flash();

@@ -2797,3 +2797,16 @@ UI only (ui.qml.in + simulator); no firmware change.
 - rf231's package box text had a broken line (QML lint failed; the rf231
   dev build's UI would not load). Fixed; texts of the new install flow
   shortened a little. Same features as rf231.
+
+### SLCM update prompt offers the package too (v1.2.3-rf233)
+- User: when an SLCM update needs a package update, say so and offer it in
+  the same prompt. When the release's SLCM is newer than the SLCM this
+  package was built with (it may rely on newer package code, e.g. SLCM r43
+  keep-awake needs rf227), the "LCM UPDATE DOWNLOADED" prompt warns and
+  shows UPDATE PACKAGE FIRST (the rf231 download / WHAT'S NEW / INSTALL
+  flow); FLASH UPDATE becomes SLCM ONLY. After the package installs,
+  UPDATES offers the SLCM again (now the package's own). No newer package
+  found: the warning says so and only the SLCM can be flashed.
+- QML is 122,796 of 122,880 bytes: close to the limit on this line too.
+- Simulator the same. Onboarding Tour checked: no change needed.
+  NOT VERIFIED on hardware.

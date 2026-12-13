@@ -430,7 +430,7 @@
   <div id="updPrompt" style="position:absolute;left:4%;right:4%;top:28%;z-index:60;display:none;background:#06180b;border:3px solid var(--green);border-radius:16px;padding:14px;color:#c9ffd8;font-size:13px">
     <div class="nf" style="text-align:center;color:var(--green);font-size:16px;margin-bottom:8px">&#10004; LCM UPDATE DOWNLOADED</div>
     <div id="updPromptText" style="white-space:pre-wrap"></div>
-    <div class="pills" style="margin-top:12px"><div class="pill" id="updLater">LATER</div><div class="pill on" id="updGo">FLASH UPDATE</div></div>
+    <div class="pills" style="margin-top:12px"><div class="pill on" id="updPkgFirst" style="display:none">UPDATE PACKAGE FIRST</div></div><div class="pills" style="margin-top:12px"><div class="pill" id="updLater">LATER</div><div class="pill on" id="updGo">FLASH UPDATE</div></div>
   </div>
   <div id="npDim" style="position:absolute;inset:0;background:rgba(0,0,0,.5);z-index:70;display:none"></div>
   <div id="np" style="position:absolute;left:0;right:0;bottom:0;z-index:71;display:none;background:#0b0718;border:2px solid var(--purple);border-radius:14px 14px 0 0;padding:12px">
@@ -2786,7 +2786,7 @@ function updCheck() {
   setTimeout(() => {
     if (k === 'offline') return done(null, 'Couldn’t reach GitHub. Check the phone’s internet connection and try again.');
     if (k === 'none') return done(null, 'No rider release has been published yet.');
-    const v = k === 'newer' ? '1.2.3-rf143' : PKG_VER, sl = k === 'newer' ? 'r25-c1f07d9' : 'r23-4db43fd';
+    const pv = pkgParse(PKG_VER), v = k === 'newer' ? pv[0] + '.' + pv[1] + '.' + pv[2] + '-rf' + (pv[3] + 1) : PKG_VER, sl = k === 'newer' ? 'r25-c1f07d9' : 'r23-4db43fd';
     done({ tag: 'v' + v, version: v, name: 'Refloat Glow ' + v + ' (PRETEND - simulator only, not a real release)', page: 'https://github.com/' + UPD_REPO + '/releases',
       pkgUrl: 'https://github.com/' + UPD_REPO + '/releases/download/v' + v + '/refloatglow.vescpkg', hexUrl: 'sim', slcm: sl,
       notes: 'Refloat Glow rider release (simulated). Tested on the bench checklist in RELEASING.md before it was tagged.' });
@@ -2806,10 +2806,16 @@ function updDownload() {
 function updPrompt(on) {
   $('updPrompt').style.display = $('updPromptDim').style.display = on ? 'block' : 'none';
   if (!on) return;
-  const l = updLcmVer();
+  const l = updLcmVer(), needs = updSlcmNeedsPkg(), of = updOffer();
   $('updPromptText').textContent = UPD.dlMsg + '\n\n' + (l ? 'Your light module runs SLCM ' + verTxt(l) + '.\n\n' : '')
-    + 'FLASH UPDATE opens the LCM tools with this file and runs CHECK LCM; then CONTINUE and FLASH LCM.\n\nBoard powered on and idle, app connected. The board won’t start while it updates (about a minute).';
+    + (needs ? '⚠ This SLCM is newer than this package (made with SLCM ' + verTxt(UPD_PKG_SLCM) + '): some of it can need the newer package. '
+      + (of ? 'UPDATE PACKAGE FIRST installs Refloat Glow ' + of.version + '; then UPDATES offers this SLCM again.\n\n' : 'No newer package found yet.\n\n') : '')
+    + (needs && of ? 'SLCM ONLY' : 'FLASH UPDATE') + ' opens the LCM tools with this file and runs CHECK LCM; then CONTINUE and FLASH LCM.\n\nBoard powered on and idle, app connected. The board won’t start while it updates (about a minute).';
+  $('updPkgFirst').style.display = needs && of ? '' : 'none';
+  $('updGo').textContent = needs && of ? 'SLCM ONLY' : 'FLASH UPDATE'; $('updGo').classList.toggle('on', !(needs && of));
 }
+// rf233: the release's SLCM is newer than this package's: offer the package too
+function updSlcmNeedsPkg() { return updLcmFit() === 'newer' && verRev(UPD.rel.slcm) > verRev(UPD_PKG_SLCM); }
 // rf81: neon number pad with DONE (the real one: numPad in ui.qml.in)
 const NP = { entry: '', fresh: true, mn: 0, mx: 100, unit: '', fn: null };
 function npPaint() {
@@ -2845,6 +2851,7 @@ $('updPkgLcm').onclick = () => {  // rf218: update from this package's own SLCM
   $('fwCheckBtn').onclick();
 };
 $('updLater').onclick = $('updPromptDim').onclick = () => updPrompt(false);
+$('updPkgFirst').onclick = () => { updPrompt(false); $('updPkgDl').onclick(); };
 $('updGo').onclick = () => {
   updPrompt(false); if (!UPD.hex || FW.active) return;
   FW.picked = UPD.hex; FW.usePicked = true; FW.p = 0;
