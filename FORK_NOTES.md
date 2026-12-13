@@ -2601,3 +2601,7 @@ rider releases are tags `v1.3.x-rfN`, never marked "latest".
   fired but downloaded the archive daily); about 20 help / tour texts
   shortened. 1.3 has no room left for new UI without more trimming.
 - Onboarding Tour UPDATES page updated. NOT VERIFIED on hardware.
+
+### SLCM update prompt offers the package too (v1.3.1-rf29)
+- Same as 1.2.3-rf233. More help / tour texts shortened to fit
+  (122,871 of 122,880 bytes).

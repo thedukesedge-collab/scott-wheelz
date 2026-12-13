@@ -1737,6 +1737,10 @@ Item {
         }
 
         // hand the downloaded image to the normal flash flow
+        // rf233: the release's SLCM is newer than the one this package was
+        // built with, so it can need the newer package (e.g. SLCM r43's
+        // keep-awake needs package rf227): the SLCM prompt offers both
+        readonly property bool slcmNeedsPkg: lcmFit === "newer" && !!lcmFw.pkgVer && relSlcm.rev > lcmFw.pkgVer.rev
         function flash() {
             if (!hex || lcmFw.active) return;
             hex.fromRelease = rel.tag;
@@ -3399,7 +3403,7 @@ Item {
             UIHintText {
                 anchors.horizontalCenter: subject.horizontalCenter
                 anchors.bottom: subject.top
-                text: "Recording on/off (tap). It records while engaged; long press for that and the length.\n\nAfter a nosedive, check the recording before engaging again!"
+                text: "Recording on/off (tap); it records while engaged (long press: options).\n\nAfter a nosedive, check the recording before engaging again!"
                 visible: hintId === "drStartStop"
             }
 
@@ -8935,7 +8939,7 @@ Item {
                                 onCheckedChanged: swSettings.airShow = checked
                             }
                             SetupDescription {
-                                text: "Air time off jumps, counted by the board itself (0.25 s and up, even with the phone away, until the board is turned off). Just for fun."
+                                text: "Air time off jumps (0.25 s and up), counted by the board even with the phone away. Just for fun."
                             }
                             Text {
                                 Layout.fillWidth: true
@@ -9994,7 +9998,7 @@ Item {
             lineHeight: 1.15
             text: (vescBattery.ah > 0 ? "Battery Capacity in VESC Tool is " + vescBattery.ah.toFixed(1) + " Ah. Overwrite it with " : "Battery Capacity in VESC Tool isn't set. Set it to ") + batAhConfirm.newAh.toFixed(1)
                 + " Ah (" + batAhConfirm.newP + "P x " + batteryCurve.current.name + " " + (batteryCurve.capOf(batteryCurve.current) / 1000).toFixed(1) + " Ah)?\n\n"
-                + "VESC uses it for Wh and range. Saved to the motor settings while stopped. KEEP leaves VESC Tool as is; the gauge saves either way."
+                + "VESC uses it for Wh and range; saved while stopped. KEEP leaves VESC Tool as is; the gauge saves either way."
         }
     }
 
@@ -11777,7 +11781,7 @@ Item {
                                     wrapMode: Text.WordWrap
                                     font.pixelSize: fontSizeSmall
                                     text: "RIDING: while engaged; IDLE: otherwise. Each effect starts in its own colors. "
-                                        + "IDLE OFF: dark when idle. RESTORE DEFAULTS: white / red riding, off idle. ADVANCED: second color, speed, tail brightness, OFF WHEN LIFTED."
+                                        + "IDLE OFF: dark when idle. RESTORE DEFAULTS: white / red riding, off idle. ADVANCED: 2nd color, speed, tail, OFF WHEN LIFTED."
                                 }
                             }
 
@@ -11964,7 +11968,7 @@ Item {
                             text: (ledSender.rgbUi ? "HEAD/TAIL LIGHTS OFF = always off. " : "RIDING: while engaged. IDLE: otherwise. 0% = off; HEAD/TAIL LIGHTS OFF = always off. "
                                 + "Same as Refloat's Headlight Brightness (riding) and Front Brightness (idle). ")
                                 + "SNOOZE uses VESC's power-off idle clock: riding or rolling the wheel restarts it and wakes the lights. "
-                                + "When: LEDS \u203A SNOOZE. BREATHE: slow breath; DIM: low glow; DARK: off. For controller-driven LEDs (an SLCM has its own timer)."
+                                + "When: LEDS \u203A SNOOZE. BREATHE, DIM (low glow) or DARK. Controller-driven LEDs only (an SLCM has its own timer)."
                         }
                     }
                     Column {
@@ -12396,7 +12400,7 @@ Item {
                             width: parent.width
                             wrapMode: Text.WordWrap
                             font.pixelSize: fontSizeSmall
-                            text: "BATTERY / DUTY: battery, then the duty bar from the set duty (NEVER = battery only); the duty bar takes over any animation. FOOTPAD SENSORS: show a released sensor while riding. "
+                            text: "BATTERY / DUTY: battery, then the duty bar from the set duty (NEVER = battery only); it takes over any animation. FOOTPAD SENSORS: show a released sensor while riding. "
                                 + "Same as Refloat's Status Duty Threshold and Show Sensor Indicators While Running."
                         }
                         }
@@ -13627,8 +13631,21 @@ Item {
                 font.pixelSize: fontSizeSmall
                 text: (updater.dlMessage + "\n\n")
                     + (lcmFw.hasBootloader ? "Your light module runs SLCM " + lcmFw.verText(lcmFw.lcmVer) + ".\n\n" : "")
-                    + "FLASH UPDATE opens the LCM tools with this file and runs CHECK LCM; then CONTINUE and FLASH LCM.\n\n"
-                    + "Board on and idle, app connected. It won't start while updating (about a minute)."
+                    + (updater.slcmNeedsPkg ? "\u26A0 Newer than this package's SLCM: it can need the newer package. "
+                        + (updater.offer ? "UPDATE PACKAGE FIRST installs " + updater.offer.version + ", then UPDATES offers this SLCM.\n\n" : "No newer package yet.\n\n") : "")
+                    + "Then CHECK LCM, CONTINUE and FLASH LCM. Board on and idle, app connected (about a minute)."
+            }
+
+            SwPill {
+                visible: updater.slcmNeedsPkg && !!updater.offer
+                anchors.horizontalCenter: parent.horizontalCenter
+                minWidth: 4.6 * unit
+                label: "UPDATE PACKAGE FIRST"
+                lit: true
+                onClicked: {
+                    updatePrompt.close();
+                    updater.pkgSt === 2 ? pkgPrompt.open() : updater.fetchPkg();
+                }
             }
 
             Row {
@@ -13641,8 +13658,8 @@ Item {
                 }
                 SwPill {
                     minWidth: 3.2 * unit
-                    label: "FLASH UPDATE"
-                    lit: true
+                    label: updater.slcmNeedsPkg && updater.offer ? "SLCM ONLY" : "FLASH UPDATE"
+                    lit: !(updater.slcmNeedsPkg && updater.offer)
                     onClicked: {
                         updatePrompt.close();
                         updater.flash();
@@ -14611,7 +14628,7 @@ Item {
                 }
 
                 ErrDesc {
-                    text: "Package not responding (can be a spotty connection). If the board won't engage, restart it; if that doesn't help, reinstall the package.";
+                    text: "Package not responding (maybe a spotty connection). Board won't engage? Restart it, else reinstall the package.";
                     visible: state.pkgState === state.s_Disconnected
                 }
 
@@ -15444,18 +15461,18 @@ Item {
         // quiet attribution line); nothing in the tour touches the board
         readonly property var pages: [
             ["✦", "REFLOAT GLOW", "WELCOME", "Built on Refloat 1.3.1 by Lukáš Hrázký (lukash) and the Refloat community, with a Neon Future theme and extras. Swipe for what's new."],
-            ["◔", "HOME SCREEN", "MAIN VIEW", "Speed, duty and current on the speedo; the views tilt with your board; the battery bar shows real charge. TILT, TOP SPEED, MAX AIR: Settings › PREFERENCES. POSI / DMF: Refloat's Treat Both Sensors as One / Disable Moving Faults."],
+            ["◔", "HOME SCREEN", "MAIN VIEW", "Speed, duty and current on the speedo; the views tilt with your board. TILT, TOP SPEED, MAX AIR: Settings › PREFERENCES. POSI / DMF: Refloat's Treat Both Sensors as One / Disable Moving Faults."],
             ["≡", "PULL-UP SHEET", "SWIPE UP", "Drag the sheet up for TUNES, CONTROL, MIXER, DATA, BOARD STYLE and LEDS. Tap the main view (not HORN) to put it away."],
-            ["♫", "HORN", "HOME + CONTROL", "Hold HORN to beep through the motor (low, safe current). Sound and volume (10/10 = 4 V): CONTROL › HORN SETTINGS. HANDS-FREE: kick the tail down 3 times fast while riding."],
-            ["⚙", "RIDE SETTINGS", "SETTINGS › RIDE", "Gear › RIDE. HAPTIC FEEDBACK: warning tone at your duty or speed. PUSHBACK: when and how far the nose lifts. Refloat's own settings, saved while stopped.", "ride"],
-            ["♪", "THE MIXER", "MIXER TAB", "Ten neon tiles played through the motor: hold one in LIVE. \u266F adds sharps, LABELS shows notes, the corner button goes full screen; turn the phone sideways for one row of keys."],
+            ["♫", "HORN", "HOME + CONTROL", "Hold HORN to beep through the motor (low, safe current). Sound, volume: CONTROL › HORN SETTINGS. HANDS-FREE: kick the tail down 3 times fast while riding."],
+            ["⚙", "RIDE SETTINGS", "SETTINGS › RIDE", "Gear › RIDE. HAPTIC FEEDBACK: warning tone at your duty or speed. PUSHBACK: when and how far the nose lifts. Saved while stopped.", "ride"],
+            ["♪", "THE MIXER", "MIXER TAB", "Ten tiles played through the motor: hold one in LIVE. \u266F adds sharps, LABELS shows notes, the corner button goes full screen; sideways = one row of keys."],
             ["●", "RECORD A MELODY", "MIXER › REC", "Hit REC and play: recording starts with your first note. \u266A BEEP adds a controller beep; CLEAR starts over."],
             ["▶", "PLAY & SAVE", "MIXER › PLAY / SAVE", "PLAY to hear it back, SAVE to keep it, DONE to make it the melody your board plays when it boots."],
-            ["♥", "MY MELODIES", "CONTROL › MY MELODIES", "Your saved tunes. Tap one for your boot melody; ✎ edit, ⧉ copy, ✕ delete. DEFAULT MELODY brings the original back; MELODY VOLUME sets how loud."],
+            ["♥", "MY MELODIES", "CONTROL › MY MELODIES", "Saved tunes: tap one for the boot melody; ✎ edit, ⧉ copy, ✕ delete. DEFAULT MELODY restores the original."],
             ["◢", "BOARD STYLE", "BOARD STYLE TAB", "Pick rails, tire and colors so the board on screen looks like yours."],
             ["◉", "LIGHTS", "LEDS TAB", "HEAD/TAIL LIGHTS: effects, colors, brightness (RGB LEDs like Thor), SNOOZE. STATUS BAR: idle and riding animations. Linked with Refloat's settings."],
             ["▮", "BATTERY GAUGE", "LEDS › BATTERY GAUGE", "Pick cells and pack, then APPLY, for a battery % you can trust. Saved per board; the P count comes from VESC Tool."],
-            ["♬", "BEEPER", "SETTINGS › RIDE › BEEPER", "Controller beeper on/off with a TEST BEEP and PERSISTENT FATAL BEEP, in Settings (gear) › RIDE. The light module's own beeper stays in LEDS › BEEPER."],
+            ["♬", "BEEPER", "SETTINGS › RIDE › BEEPER", "Controller beeper, TEST BEEP and PERSISTENT FATAL BEEP: Settings › RIDE. The light module's beeper: LEDS › BEEPER."],
             ["↻", "UPDATES", "LEDS › UPDATES", "Update your light module (SLCM) over Bluetooth, no cables. New Refloat Glow releases install here too, with one OK.", "updates"],
             ["⛨", "GHOSTING PROTECTION", "SETTINGS › WATCHDOG", "Footpad sensors are watched while parked on the tail: one stuck high = warning, both = ghosting alert. Failed pad? WATCHDOG can switch it off until replaced."],
             ["★", "CREDIT WHERE IT'S DUE", "THE ORIGINAL", "Refloat Glow builds on Refloat by Lukáš Hrázký (lukash), which itself builds on the Float package by Mitch Lustig, Dado Mista and Nico Aleman. Their work made this project possible. Full credit and appreciation go to the original developers and community.", "credit"],
