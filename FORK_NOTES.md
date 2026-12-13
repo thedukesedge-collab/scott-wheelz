@@ -2792,3 +2792,8 @@ UI only (ui.qml.in + simulator); no firmware change.
   says UPDATE PACKAGE. Simulator: the same flow (pretend).
 - NOT VERIFIED on hardware: the download (GitHub redirect) and the install
   call from inside the package, in VESC Tool on the phone.
+
+### Fix: UPDATES screen syntax error (v1.2.3-rf232)
+- rf231's package box text had a broken line (QML lint failed; the rf231
+  dev build's UI would not load). Fixed; texts of the new install flow
+  shortened a little. Same features as rf231.
