@@ -16932,6 +16932,17 @@ Item {
                             ]
                         }
 
+                        // rf240: PITCH under the side view, like ROLL (when the big
+                        // PITCH / BALANCE extra is off)
+                        SwNText {
+                            visible: !(swSettings.hudStats & 2)
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            y: hudRightTop.height + 0.1 * unit
+                            font.pixelSize: fontSizeSmall
+                            font.family: "Exan"
+                            text: "PITCH %1°".arg(toFixed1Zero(parent.pitchValue))
+                        }
+
                         SwNeonLabel {
                             id: pitchPitchLabel
                             visible: swSettings.hudStats & 2  // rf238: off by default
@@ -17008,8 +17019,8 @@ Item {
                 }
             }
 
-            Item {Layout.fillHeight: true}
-
+            // rf240: READY sits in the gap under the row (it fills like the
+            // gap above), so the footpad / roll / side view row is centered
             Item {
                 id: middleRow
 
@@ -17017,15 +17028,14 @@ Item {
                 property var verticalValueItemHeight: 0.95 * unit
 
                 Layout.fillWidth: true
-                Layout.preferredHeight: 0.8 * unit  // rf237: READY only now (temps moved up)
-                Layout.topMargin: parent.centralMargin
+                Layout.fillHeight: true
 
                 StatusText {
                     id: statusText
                     anchors.verticalCenter: parent.verticalCenter
                     anchors.horizontalCenter: parent.horizontalCenter
                     width: parent.width - 1.0 * unit
-                    height: parent.height * 0.83
+                    height: 0.66 * unit
                     globState: state
                 }
             }

@@ -2882,3 +2882,11 @@ UI only (ui.qml.in + simulator); no firmware change.
   with TILT on). The remote-tilt code itself is unchanged.
 - Onboarding Tour HOME SCREEN page: TILT listed with the extras. Simulator
   the same. NOT VERIFIED on a phone.
+
+### PITCH under the side view, row centered (v1.2.3-rf240)
+- User: "PITCH 14.0°" under the side view, like ROLL under the front view
+  (hidden when the big PITCH / BALANCE extra is on). The footpad / roll /
+  side view row is centered between the dial's power bar and HORN: READY
+  now sits in the gap under the row, which grows like the gap above it,
+  so it stays centered as extras are added or removed.
+- Simulator the same. NOT VERIFIED on a phone.

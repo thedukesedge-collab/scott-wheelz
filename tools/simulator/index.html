@@ -48,7 +48,7 @@
   .neonL { color: var(--lav); font-family: Orbitron, monospace; text-shadow: 0 0 1px #6a22b8, 0 0 1px #6a22b8; white-space: nowrap; }
   .neonV { color: var(--lavv); font-family: Orbitron, monospace; text-shadow: 0 0 1px #6a22b8, 0 0 1px #6a22b8; white-space: nowrap; }
   #hudRow { position: relative; flex: none; }
-  #midRow { position: relative; flex: none; }
+  #midRow { position: relative; flex: 1 1 0; }  /* rf240: READY sits in the gap under the row, so the row is centered */
   #status { position: absolute; left: 0; right: 0; top: 0; bottom: 0; display: flex; align-items: center; justify-content: center; color: #d6ffe4; text-shadow: 0 0 8px var(--green); }
   #tiltRow { display: flex; align-items: center; flex: none; }
   #tiltTrack { position: relative; flex: 1; touch-action: none; }
@@ -303,19 +303,18 @@
       <div class="peak nf" id="pkDuty"><div class="v"></div><div class="l">MAX DUTY</div></div>
       <div class="nf offNote" id="pbOffNote" style="color:#ff2b4f;border-color:#ff2b4f">PUSHBACK OFF</div><div class="nf offNote" id="hapOffNote" style="color:#ff4fd8;border-color:#ff4fd8">HAPTIC OFF</div><!-- rf171 -->
     </div>
-    <div class="spacer"></div>
     <div id="powerRow" style="position:relative;flex:none;text-align:center"><div id="bcNum"><span class="neonV" id="bcV"></span><span class="neonL" id="bcU"> A</span></div><canvas id="bcBar"></canvas><div id="bcL" style="display:none"></div></div><!-- rf238: Tesla-style power bar -->
+    <div class="spacer"></div>
     <div id="hudRow">
       <canvas id="footpad" class="abs"></canvas>
       <div class="abs" id="padPills"><div class="pill padPill" id="posiPill" title="Refloat's Treat Both Sensors as One (Posi)">POSI</div><div class="pill padPill" id="dmfHome" title="Refloat's Disable Moving Faults"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1.5" y="19.5" width="21" height="2.6" rx="1.3" fill="currentColor"/><g class="ml" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M8 18.6v-1.4M12 18.6v-1.4M16 18.6v-1.4"/></g><g class="shoe"><path d="M3 17V7.6c0-1 .7-1.6 1.6-1.6h2.8l2.8 4 5.8 1.3c2.8.6 4.9 2.1 4.9 4v1.7z" fill="currentColor"/><path class="cut" d="M3.3 15.4h17.6M6 9.3h2M6.6 11.2h2.2" stroke-width="1" stroke-linecap="round"/></g></svg>DMF</div></div><!-- rf206 POSI, rf209 DMF -->
       <canvas id="roll" class="abs"></canvas>
       <div class="abs" id="consumption" style="text-align:center"><div class="neonV" id="whmiV"></div><div class="neonL" id="whmiL"></div></div>
-      <canvas id="pitch" class="abs"></canvas>
+      <canvas id="pitch" class="abs"></canvas><div class="abs" id="pitchT" style="text-align:center;color:#c3a6ff;font-family:Orbitron,monospace;white-space:nowrap"></div>
       <div class="abs neonV" id="pitchV" style="text-align:center"></div><div class="abs neonL" id="pitchL" style="text-align:center">PITCH</div>
       <div class="abs neonV" id="balV" style="text-align:center;color:#b14cff"></div><div class="abs neonL" id="balL" style="text-align:center">BALANCE</div>
       <div class="abs" id="spL" style="text-align:center;color:var(--text)">setpoint</div><div class="abs" id="spV" style="text-align:center;color:#ff8a1f"></div>
     </div>
-    <div class="spacer"></div>
     <div id="midRow">
       <div id="status" class="nf"></div>
     </div>
@@ -785,6 +784,7 @@ function layout() {
   const pTop = 0;  // rf238: top-aligned (the row is shorter without PITCH / BALANCE)
   css($('pitch'), { left: px(halfW + (halfW - pitchS) / 2), top: px(pTop - 0.6 * u) });
   const tw = 1.4 * u;
+  css($('pitchT'), { left: px(halfW), width: px(halfW), top: px(footS + 0.1 * u), fontSize: px(footS * 0.13), display: hs & 2 ? 'none' : '' });  // rf240: PITCH under the side view, like ROLL
   css($('pitchL'), { left: px(halfW), width: px(tw), top: px(pTop + pitchS - 0.38 * u) });
   css($('pitchV'), { left: px(halfW), width: px(tw), top: px(pTop + pitchS - 0.9 * u) });
   css($('balL'), { left: px(halfW * 1.5 + 0.05 * u), width: px(tw), top: px(pTop + pitchS - 0.38 * u) });
@@ -793,7 +793,7 @@ function layout() {
   css($('spV'), { left: px(rootW - tw), width: px(tw), top: px(pTop + 0.35 * u), fontSize: px(0.35 * u) });
 
   // middle row
-  css($('midRow'), { height: px(midH), marginTop: px(0.08 * u) });
+  css($('midRow'), { minHeight: 0, marginTop: 0 });
   // rf237: MOTOR under TOP SPEED, ESC under MAX DUTY (gauge on the outside)
   const tTop = 0.95 * u + 0.08 * u;
   for (const id of ['motorStat', 'escStat']) css($(id), { width: px(1.7 * u), top: px(tTop), zIndex: 3 });
@@ -3490,7 +3490,7 @@ function updateDom() {
     const f = clamp(Math.abs(S.battA) / 60, 0, 1);
     if (S.battA >= 0) rr(bw / 2, f * bw / 2, '#ead6ff'); else rr(bw / 2 - f * bw / 2, f * bw / 2, GREEN);
     bc.fillStyle = '#c98bff'; bc.fillRect(bw / 2 - 1, 0, 2, bh); }
-  $('pitchV').textContent = fx1(S.pitch) + '°'; $('balV').textContent = fx1(S.balance) + '°';
+  $('pitchV').textContent = fx1(S.pitch) + '°'; $('pitchT').textContent = 'PITCH  ' + fx1(S.pitch) + '°'; $('balV').textContent = fx1(S.balance) + '°';
   const ro = running() ? 1 : 0;
   $('spL').style.opacity = ro; $('spV').style.opacity = ro; $('spV').textContent = fx1(S.setpoint) + '°';
   const mw = S.motorT > 85, ew = S.escT > 75;
