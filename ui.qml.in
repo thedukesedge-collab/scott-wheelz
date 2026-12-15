@@ -7720,7 +7720,7 @@ Item {
             f.visible = true;
             var bs = [];
             (function w(o) { if ("flat" in o && "checkable" in o) bs.push(o); else for (var i = 0; i < o.children.length; i++) w(o.children[i]); })(f);
-            fsSet(f, "height", 0.78 * unit + (appWin.notchBot || 0));
+            fsSet(f, "height", 0.6 * unit + (appWin.notchBot || 0) * 0.5);  // rf254: smaller (user)
             fsFoot = fsFootC.createObject(f, {bs: bs});
         }
     }
@@ -7738,15 +7738,15 @@ Item {
             model: ff.bs
             Item {
                 readonly property var p: { modelData.x; modelData.width; ff.width; return ff.mapFromItem(modelData, 0, 0); }
-                x: p.x; y: 0; width: modelData.width; height: 0.78 * unit
-                NeonToolButton { visible: index === 0; enabled: false; opacity: 1; anchors.centerIn: parent; width: 0.62 * unit; height: width; iconPath: settingsButton.iconPath }
-                Text { visible: index > 0; anchors.centerIn: parent; text: "CAN"; color: swTheme.neonGreen; font.family: "Exan"; font.pixelSize: 0.3 * unit }
+                x: p.x; y: 0; width: modelData.width; height: 0.6 * unit
+                NeonToolButton { visible: index === 0; enabled: false; opacity: 1; anchors.centerIn: parent; width: 0.5 * unit; height: width; iconPath: settingsButton.iconPath }
+                Text { visible: index > 0; anchors.centerIn: parent; text: "CAN"; color: swTheme.neonGreen; font.family: "Exan"; font.pixelSize: 0.26 * unit }
             }
         }
         Text {
             x: ff.bs.length ? (ff.width, ff.bs[0].width, ff.mapFromItem(ff.bs[0], ff.bs[0].width, 0).x) : 0
             width: (ff.bs.length > 1 ? (ff.bs[ff.bs.length - 1].x, ff.mapFromItem(ff.bs[ff.bs.length - 1], 0, 0).x) : parent.width) - x
-            height: 0.78 * unit
+            height: 0.6 * unit
             horizontalAlignment: Text.AlignHCenter
             verticalAlignment: Text.AlignVCenter
             wrapMode: Text.Wrap
@@ -15231,7 +15231,6 @@ Item {
                     id: boardNameText
                     Layout.fillWidth: true
                     // rf222: MAX AIR sits in the middle of this row
-                    Layout.maximumWidth: swSettings.airShow ? boardNameRow.width / 2 - peakAirStat.width / 2 - 0.15 * unit : -1
                     Layout.alignment: Qt.AlignVCenter
 
                     property string name
@@ -15261,7 +15260,7 @@ Item {
                 Text {
                     Layout.alignment: Qt.AlignVCenter
                     Layout.maximumWidth: 3.2 * unit
-                    visible: ledSender.overrideText !== "" && !ledSender.homeBtns && !swSettings.airShow
+                    visible: ledSender.overrideText !== "" && !ledSender.homeBtns
                     horizontalAlignment: Text.AlignRight
                     wrapMode: Text.WordWrap
                     maximumLineCount: 2
@@ -15620,9 +15619,10 @@ Item {
                     id: peakAirStat
                     visible: swSettings.airShow
                     anchors.horizontalCenter: parent.horizontalCenter
-                    // rf222: in the middle of the board name row (the name stops short
-                    // of it), so the speedo gets that height (FloPilot's size)
-                    y: { neonSpeedo.y; boardNameRow.y; boardNameRow.height; return parent.mapFromItem(boardNameRow, 0, boardNameRow.height / 2).y - height / 2 + 0.15 * unit; }  // rf241: a little lower
+                    // rf254 (user): down between TOP SPEED and MAX DUTY, so the board
+                    // name gets the whole row
+                    anchors.top: parent.top
+                    anchors.topMargin: -0.45 * unit
                     labelText: "MAX AIR"
                     valueText: airTime.cur.max.toFixed(2) + "s"
                     MouseArea {
@@ -19346,31 +19346,34 @@ Item {
                             width: parent.width
                             height: ledCompatText.implicitHeight + 0.2 * unit
                             radius: 0.08 * unit
-                            readonly property color tone: slcmDetect.present ? swTheme.neonGreen : (slcmDetect.known ? "#FFB300" : swTheme.neonPurple)
-                            color: slcmDetect.present ? "#0d2a12" : (slcmDetect.known ? "#2A1F00" : "#140c26")
+                            // rf254: Refloat view: no box, just "REFLOAT LIGHTS" (user)
+                            readonly property bool rf: slcmDetect.known && !slcmDetect.present
+                            readonly property color tone: slcmDetect.present ? swTheme.neonGreen : swTheme.neonPurple
+                            color: rf ? "transparent" : slcmDetect.present ? "#0d2a12" : "#140c26"
                             border.color: tone
-                            border.width: 2
+                            border.width: rf ? 0 : 2
                             Text {
                                 id: ledCompatText
                                 anchors.centerIn: parent
                                 width: parent.width - 0.2 * unit
                                 horizontalAlignment: Text.AlignHCenter
                                 wrapMode: Text.WordWrap
-                                color: parent.tone === swTheme.neonPurple ? "#ead6ff" : parent.tone
-                                font.pixelSize: fontSizeSmall
+                                color: parent.rf ? swTheme.neonPurple : parent.tone === swTheme.neonPurple ? "#ead6ff" : parent.tone
+                                font.pixelSize: parent.rf ? 0.34 * unit : fontSizeSmall
+                                font.family: parent.rf ? "Exan" : Qt.application.font.family
                                 textFormat: Text.StyledText
                                 text: slcmDetect.present
                                     ? "<b>&#10004; SLCM DETECTED</b> &middot; " + slcmDetect.version + "<br>Same light settings as any controller, plus the SLCM EXTRAS below."
                                         + (slcmDetect.snoozing ? "<br><b>LIGHTS SNOOZING</b> (idle 2+ min): press a footpad to see idle changes." : "")
                                     : slcmDetect.known
-                                        ? "<b>REFLOAT LIGHTS</b><br>These are Refloat's own LED settings, the same on any controller (Thor, Floatwheel, ...)."
+                                        ? "REFLOAT LIGHTS"
                                         : "Looking for an SLCM light module..."
                             }
                         }
 
                         // quick switches, every controller: they override the other
                         // light settings (riding and idle) until switched back on
-                        LedHeading { visible: ledSender.quickAvailable; text: "Lights" }
+                        LedHeading { visible: ledSender.quickAvailable && (!slcmDetect.known || slcmDetect.present); text: "Lights" }  // rf254: not under REFLOAT LIGHTS
 
                         // rf132: Refloat view: ALL LIGHTS first, a bit bigger
                         SwPill {

@@ -3083,3 +3083,16 @@ UI only (ui.qml.in + simulator); no firmware change.
   qab, qac... CI now also requires every load-test shot to load with the
   short ids (the rf252 check only compared error names, and a screen that
   doesn't load has none).
+
+### REFLOAT LIGHTS title, MAX AIR moved down, smaller bottom bar (v1.2.3-rf254)
+- LEDS, Refloat view (user): the orange "REFLOAT LIGHTS" box with its
+  explanation is gone; just "REFLOAT LIGHTS" in the neon title style. The
+  "Lights" heading under it is hidden there (it said the same twice).
+  The SLCM view is unchanged.
+- MAX AIR (user): moved from the board name row down between TOP SPEED and
+  MAX DUTY, so a long board name gets the whole row. The light-override
+  note in the name row shows again when MAX AIR is on.
+- Full-screen bottom bar (user): 0.6 unit tall (was 0.78) and only half
+  of the phone's home-bar space under it, so the home screen and the
+  Swipe-Up Window reach further down. Smaller gear / CAN / text to match.
+- UI only. No board code changed.

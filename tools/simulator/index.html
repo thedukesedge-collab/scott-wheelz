@@ -277,6 +277,7 @@
   #tourDots { display: flex; gap: 5px; margin: 10px 0; }
   #tourDots i { width: 6px; height: 6px; border-radius: 3px; background: #4a2a73; transition: width .15s; }
   #tourDots i.on { width: 16px; background: var(--green); }
+  .fwFit.rfPlain { background: none; border: none; font-family: Orbitron, monospace; font-size: 15px; letter-spacing: 2px; color: var(--purple); }
 </style>
 </head>
 <body>
@@ -408,7 +409,7 @@
           <div class="fwFit" id="slcmSnooze" style="margin:4px 6px;display:none"><b>LIGHTS SNOOZING</b> (idle 2+ min): press a footpad to see idle changes.</div>
           <p class="ledHint" style="text-align:center;opacity:.7;margin:2px 0">Simulator only - pretend the board is:</p>
           <div class="pills" id="simSetup"><div class="pill" data-k="slcm">XRV + SLCM</div><div class="pill" data-k="refloat">THOR (REFLOAT LEDS)</div><div class="pill" data-k="none">NO LEDS SET UP</div></div>
-          <div id="lightsBox"><div class="secTitle" style="text-align:center;margin-top:6px">Lights</div>
+          <div id="lightsBox"><div class="secTitle" id="lightsTitle" style="text-align:center;margin-top:6px">Lights</div>
           <div class="pills" id="lightsTopBox"></div>
           <div class="pills"><div class="pill" id="headPill2">HEAD/TAIL OFF</div><div class="pill" id="statusPill2">STATUS OFF</div></div>
           <div class="pills" id="lightsBotBox"><div class="pill" id="lightsPill" style="min-width:250px;text-align:center">ALL LIGHTS OFF</div></div>
@@ -2073,7 +2074,9 @@ function renderLedsSoft() {
   document.querySelectorAll('#simSetup .pill').forEach(x => x.classList.toggle('on', x.dataset.k === setup));
   $('slcmBanner').className = 'fwFit' + (slcm ? ' ok' : '');
   $('slcmBanner').innerHTML = slcm ? '<b>&#10004; SLCM DETECTED</b> · ' + FW_BUILD + '<br>Same light settings as any controller, plus the SLCM EXTRAS below.'
-    : "<b>REFLOAT LIGHTS</b><br>These are Refloat's own LED settings, the same on any controller (Thor, Floatwheel, ...).";
+    : 'REFLOAT LIGHTS';
+  $('slcmBanner').classList.toggle('rfPlain', !slcm);  // rf254: no box, just the title
+  $('lightsTitle').style.display = slcm ? '' : 'none';  // rf254: not twice
   $('slcmExtras').style.display = slcm ? '' : 'none';
   // rf116: an SLCM board: HEAD/TAIL as with the SLCM (rf82); the new snooze rows only for controller-driven LEDs
   const slcmUi = setup === 'slcm';
@@ -2098,7 +2101,7 @@ function renderLedsSoft() {
     $('hlAll').style.display = hb & 1 ? '' : 'none'; $('hlHead').style.display = hb & 2 ? '' : 'none'; $('hlStat').style.display = hb & 4 ? '' : 'none';
     $('hlAll').classList.toggle('on', allOn); $('hlHead').classList.toggle('on', !!P.ledHead && lt); $('hlStat').classList.toggle('on', !!P.ledBar && lt);
     const lpo = lightsOk && P.lightPanel; $('lightPanel').style.display = lpo ? '' : 'none'; $('lpRow').style.display = hb ? '' : 'none';
-    const hv = P.ledHeadPct === undefined ? 80 : P.ledHeadPct; $('hbL').textContent = 'HEAD/TAIL ' + hv + '%'; if (document.activeElement !== $('hbSl')) $('hbSl').value = hv;  /* rf251 */ $('lightsOverride').style.visibility = hb || P.airShow ? 'hidden' : '';
+    const hv = P.ledHeadPct === undefined ? 80 : P.ledHeadPct; $('hbL').textContent = 'HEAD/TAIL ' + hv + '%'; if (document.activeElement !== $('hbSl')) $('hbSl').value = hv;  /* rf251 */ $('lightsOverride').style.visibility = hb ? 'hidden' : '';
     $('btnBulb').style.display = lightsOk ? '' : 'none'; $('btnBulb').style.opacity = P.ledHead && lt ? 1 : 0.55;  // rf246: lit = head / tail on
     if (!!hb !== !!window.hbWas) { window.hbWas = hb; setTimeout(() => { layout(); }, 0); } }
   $('slcmFooter').style.color = slcm ? 'var(--green)' : '#FFB300';
@@ -3692,16 +3695,16 @@ renderDmf();
     const cap = [$('msBadge'), $('msOffBadge')].find(m => m && m.style.display !== 'none');
     const capH = cap ? cap.offsetHeight + 2 : 0;
     // rf222: the SPEED CAP note always sits just above the dial; MAX AIR in the middle of the name row
-    const airBot = P.airShow ? $('nameRow').offsetTop + $('nameRow').offsetHeight / 2 + $('pkSpeed').offsetHeight / 2 - $('speedoWrap').offsetTop + 2 : -1e9;
+    const airBot = P.airShow ? $('pkSpeed').offsetTop + $('pkSpeed').offsetHeight + 2 : -1e9;  // rf254: MAX AIR in the TOP SPEED row
     for (const id of ['msBadge', 'msOffBadge']) { const m = $(id); if (m) m.style.top = Math.round(Math.max(capTop - m.offsetHeight, airBot)) + 'px'; }
-    $('boardName').style.maxWidth = P.airShow ? 'calc(50% - ' + (1.0 * u + 0.15 * u + 0.25 * u) + 'px)' : '';
+    $('boardName').style.maxWidth = '';  // rf254: the whole row for the name
     if (!P.airShow) return;
     const ref = $('pkSpeed'), wrap = $('speedoWrap'), name = $('nameRow'), cs = getComputedStyle(ref);
     badge.style.width = cs.width; badge.style.height = cs.height; badge.style.paddingTop = cs.paddingTop;
     for (const k of ['.v', '.l']) { const s = getComputedStyle(ref.querySelector(k)); badge.querySelector(k).style.fontSize = s.fontSize; badge.querySelector(k).style.lineHeight = s.lineHeight; }
     const h = ref.offsetHeight, wt = wrap.offsetTop, nb = name.offsetTop + name.offsetHeight;
     badge.style.left = '50%'; badge.style.transform = 'translateX(-50%)';
-    badge.style.top = Math.round(name.offsetTop + name.offsetHeight / 2 - h / 2 - wt + 0.15 * u) + 'px';  // rf241: a little lower
+    badge.style.top = ref.offsetTop + 'px';  // rf254 (user): between TOP SPEED and MAX DUTY
     badge.querySelector('.v').textContent = P.air.cur.max.toFixed(2) + 's';
   }
   window.airDraw = airDraw;
