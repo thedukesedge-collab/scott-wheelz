@@ -2226,6 +2226,8 @@ Item {
         property int batteryCells: mcConfig.getParamInt("si_battery_cells")
         property real tempMotorStart: mcConfig.getParamDouble("l_temp_motor_start")
         property real tempFetStart: mcConfig.getParamDouble("l_temp_fet_start")
+        property real tempMotorEnd: mcConfig.getParamDouble("l_temp_motor_end")  // rf236: temp gauges
+        property real tempFetEnd: mcConfig.getParamDouble("l_temp_fet_end")
         property real currentMin: mcConfig.getParamDouble("l_current_min")
         property real currentMax: mcConfig.getParamDouble("l_current_max")
         property real inCurrentMin: mcConfig.getParamDouble("l_in_current_min")
@@ -2236,6 +2238,10 @@ Item {
                 tempMotorStart = newParam;
             } else if (name === "l_temp_fet_start") {
                 tempFetStart = newParam;
+            } else if (name === "l_temp_motor_end") {
+                tempMotorEnd = newParam;
+            } else if (name === "l_temp_fet_end") {
+                tempFetEnd = newParam;
             } else if (name === "l_current_min") {
                 currentMin = newParam;
             } else if (name === "l_current_max") {
@@ -4297,6 +4303,56 @@ Item {
         }
         Text { text: "Don't show me again"; color: "#ead6ff"; font.pixelSize: 0.28 * unit; anchors.verticalCenter: parent.verticalCenter }
         TapHandler { onTapped: parent.checked = !parent.checked }
+    }
+
+    // rf236: car-style temp gauge (H / C, cool-to-hot bar, needle). C = 20 C,
+    // yellow (3/4 up) = where VESC starts cutting power (l_temp_*_start),
+    // H = full cut (l_temp_*_end); the needle takes the bar's color there
+    component TempGauge : Item {
+        id: tg
+        property real temp: 0
+        property real start: 80
+        property real end: 100
+        property bool mirror: false
+        readonly property real frac: Math.max(0, Math.min(1, temp <= start
+            ? 0.75 * (temp - 20) / Math.max(1, start - 20)
+            : 0.75 + 0.25 * (temp - start) / Math.max(1, end - start)))
+        function mix(f) {
+            var st = [[0, 0.23, 0.63, 1], [0.5, 0.22, 1, 0.48], [0.75, 1, 0.78, 0.16], [1, 1, 0.17, 0.31]], k = 0;
+            while (k < 2 && f > st[k + 1][0]) k++;
+            var a = st[k], b = st[k + 1], t = (f - a[0]) / (b[0] - a[0]);
+            return Qt.rgba(a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t, a[3] + (b[3] - a[3]) * t, 1);
+        }
+        width: 0.72 * unit
+        height: 1.28 * unit
+        Text { x: tg.mirror ? tg.width - width : 0; text: "H"; color: "white"; font.family: "Exan"; font.pixelSize: 0.18 * unit }
+        Text { x: tg.mirror ? tg.width - width : 0; anchors.bottom: parent.bottom; text: "C"; color: "white"; font.family: "Exan"; font.pixelSize: 0.18 * unit }
+        Rectangle {
+            id: tgBar
+            x: tg.mirror ? tg.width - 0.24 * unit - width : 0.24 * unit
+            y: 0.23 * unit
+            width: 0.08 * unit
+            height: tg.height - 0.46 * unit
+            radius: width / 2
+            opacity: 0.85
+            gradient: Gradient {
+                GradientStop { position: 0; color: "#ff2b4f" }
+                GradientStop { position: 0.25; color: "#ffc828" }
+                GradientStop { position: 0.5; color: "#39ff7a" }
+                GradientStop { position: 1; color: "#3aa0ff" }
+            }
+        }
+        Rectangle {
+            id: tgNeedle
+            width: 0.28 * unit
+            height: 0.08 * unit
+            radius: height / 2
+            x: tg.mirror ? tgBar.x - 0.08 * unit - width : tgBar.x + tgBar.width + 0.08 * unit
+            y: tgBar.y + (1 - tg.frac) * tgBar.height - height / 2
+            color: tg.mix(tg.frac)
+            layer.enabled: true
+            layer.effect: Glow { radius: 5; samples: 11; color: tgNeedle.color; spread: 0.2 }
+        }
     }
 
     component SwPill : Rectangle {
@@ -14558,7 +14614,7 @@ Item {
         // quiet attribution line); nothing in the tour touches the board
         readonly property var pages: [
             ["✦", "REFLOAT GLOW", "WELCOME", "Built on Refloat 1.2.3 by Lukáš Hrázký (lukash) and the Refloat community, reimagined with a Neon Future style theme and a bunch of extra features. Swipe through what's new; it takes a minute."],
-            ["◔", "HOME SCREEN", "MAIN VIEW", "Speed, duty and current on the neon speedo. The side and front views tilt with your board, the battery bar shows your real charge. TILT slider and TOP SPEED / MAX DUTY right there (plus MAX AIR). ALL, HEAD/TAIL and STATUS switch the lights; pick which show (or MAX AIR) in Settings › PREFERENCES. POSI and DMF under the footpad switch Refloat's Treat Both Sensors as One and Disable Moving Faults."],
+            ["◔", "HOME SCREEN", "MAIN VIEW", "Speed, duty and current on the neon speedo. The side and front views tilt with your board, the battery bar shows your real charge. TILT slider and TOP SPEED / MAX DUTY right there (plus MAX AIR). The H/C gauges show how close the motor and ESC are to their heat limits. ALL, HEAD/TAIL and STATUS switch the lights; pick which show (or MAX AIR) in Settings › PREFERENCES. POSI and DMF under the footpad switch Refloat's Treat Both Sensors as One and Disable Moving Faults."],
             ["≡", "PULL-UP SHEET", "SWIPE UP", "Drag the sheet up for TUNES, CONTROL, MIXER, DATA, BOARD STYLE and LEDS. Tap anywhere on the main view (except HORN) to put it away."],
             ["♫", "HORN", "HOME + CONTROL", "Hold HORN to beep through the motor (low, safe current). Sound, volume: CONTROL › HORN SETTINGS. HANDS-FREE: kick the tail down 3 times fast while riding."],
             ["⚙", "RIDE SETTINGS", "SETTINGS › RIDE", "Tap the gear, then RIDE. HAPTIC FEEDBACK: the warning tone at your duty or speed. PUSHBACK: when and how much the nose lifts (duty, speed, battery voltage). Both are Refloat's own settings and only save while the board is stopped.", "ride"],
@@ -16964,11 +17020,32 @@ Item {
                     value: state.rtData["motor.mosfet_temp"]
                 }
 
+                // rf236: temp gauges on the inner side of each reading
+                TempGauge {
+                    anchors.left: motorTemp.right
+                    anchors.leftMargin: 0.05 * unit
+                    anchors.verticalCenter: parent.verticalCenter
+                    anchors.verticalCenterOffset: 0.15 * unit
+                    temp: state.rtData["motor.motor_temp"] || 0
+                    start: motorConfig.tempMotorStart
+                    end: motorConfig.tempMotorEnd
+                }
+                TempGauge {
+                    anchors.right: escTemp.left
+                    anchors.rightMargin: 0.05 * unit
+                    anchors.verticalCenter: parent.verticalCenter
+                    anchors.verticalCenterOffset: 0.15 * unit
+                    mirror: true
+                    temp: state.rtData["motor.mosfet_temp"] || 0
+                    start: motorConfig.tempFetStart
+                    end: motorConfig.tempFetEnd
+                }
+
                 StatusText {
                     id: statusText
                     anchors.verticalCenter: parent.verticalCenter
                     anchors.horizontalCenter: parent.horizontalCenter
-                    width: parent.width - 2 * motorTemp.width - 0.4 * unit
+                    width: parent.width - 2 * motorTemp.width - 1.9 * unit
                     height: parent.height * 0.83
                     globState: state
                 }

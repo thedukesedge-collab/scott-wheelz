@@ -2840,3 +2840,14 @@ UI only (ui.qml.in + simulator); no firmware change.
   1.8 KB. QML 121,417 of 122,880 bytes.
 - Onboarding Tour HOME SCREEN page mentions the buttons. Simulator the
   same. 1.2.3 only for now (user). NOT VERIFIED on a phone.
+
+### Temp gauges next to MOTOR and ESC (v1.2.3-rf236)
+- User (car dash style): a small H / C gauge on the inner side of each
+  temp reading, with a cool-to-hot color bar (blue, green, yellow, red)
+  and a needle in the bar's color. Scale from the board's own VESC motor
+  config: C = 20 C, yellow (3/4 up) = where VESC starts cutting power
+  (l_temp_motor_start / l_temp_fet_start), H = full cut (l_temp_*_end).
+  The numbers still turn red at the existing warning point. Read-only
+  display (no config writes).
+- Onboarding Tour HOME SCREEN page mentions the gauges. Simulator the same.
+  1.2.3 only for now. NOT VERIFIED on a phone.

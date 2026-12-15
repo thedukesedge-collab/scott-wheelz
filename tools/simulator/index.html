@@ -316,6 +316,7 @@
     <div id="midRow">
       <div class="abs" id="motorStat" style="text-align:center"><div class="neonV" id="motorV"></div><svg id="engine" viewBox="0 0 48 48"><path d="M14 8 L14 12 L20 12 L20 16 L14 16 L10 20 L10 26 L6 26 L6 20 L2 20 L2 36 L6 36 L6 30 L10 30 L10 36 L16 36 L20 40 L36 40 L36 32 L40 32 L40 38 L46 38 L46 18 L40 18 L40 24 L36 24 L36 16 L24 16 L24 12 L30 12 L30 8 Z" fill="none" stroke="#c98bff" stroke-width="3" stroke-linejoin="round"/></svg></div>
       <div id="status" class="nf"></div>
+      <div class="abs tGauge" id="tgM"></div><div class="abs tGauge" id="tgE"></div>
       <div class="abs" id="escStat" style="text-align:center"><div class="neonV" id="escV"></div><div class="neonL">ESC</div></div>
     </div>
     <div id="tiltRow">
@@ -792,7 +793,10 @@ function layout() {
   css($('motorV'), { fontSize: px(0.4 * u) }); css($('escV'), { fontSize: px(0.4 * u) });
   css($('escStat').lastChild, { fontSize: px(0.3 * u) });
   css($('engine'), { width: px(0.75 * u), height: px(0.55 * u), filter: 'drop-shadow(0 0 3px #b14cff)' });
-  css($('status'), { fontSize: px(0.42 * u), left: px(1.9 * u), right: px(1.9 * u) });
+  css($('status'), { fontSize: px(0.42 * u), left: px(2.6 * u), right: px(2.6 * u) });
+  // rf236: temp gauges inside of each reading
+  css($('tgM'), { left: px(1.75 * u), top: px(midH / 2 - 0.64 * u + 0.15 * u), width: px(0.72 * u), height: px(1.28 * u) });
+  css($('tgE'), { right: px(1.75 * u), top: px(midH / 2 - 0.64 * u + 0.15 * u), width: px(0.72 * u), height: px(1.28 * u) });
 
   // tilt
   css($('tiltRow'), { height: px(tiltH), marginTop: px(0.1 * u), padding: '0 ' + px(0.2 * u), gap: px(0.2 * u) });
@@ -891,7 +895,7 @@ $('btnEdit').onclick = () => {
 // rf87: Neon Future tour (SETTINGS > PREFERENCES > SHOW TIPS & TRICKS), same pages as rinkTour in ui.qml.in
 const TOUR = [
   ["✦", "REFLOAT GLOW", "WELCOME", "Built on Refloat 1.2.3 by Lukáš Hrázký (lukash) and the Refloat community, reimagined with a Neon Future style theme and a bunch of extra features. Swipe through what's new; it takes a minute."],
-  ["◔", "HOME SCREEN", "MAIN VIEW", "Speed, duty and current on the neon speedo. The side and front views tilt with your board, the battery bar shows your real charge. TILT slider and TOP SPEED / MAX DUTY right there (plus MAX AIR). ALL, HEAD/TAIL and STATUS switch the lights; pick which show (or MAX AIR) in Settings › PREFERENCES. POSI and DMF under the footpad switch Refloat's Treat Both Sensors as One and Disable Moving Faults."],
+  ["◔", "HOME SCREEN", "MAIN VIEW", "Speed, duty and current on the neon speedo. The side and front views tilt with your board, the battery bar shows your real charge. TILT slider and TOP SPEED / MAX DUTY right there (plus MAX AIR). The H/C gauges show how close the motor and ESC are to their heat limits. ALL, HEAD/TAIL and STATUS switch the lights; pick which show (or MAX AIR) in Settings › PREFERENCES. POSI and DMF under the footpad switch Refloat's Treat Both Sensors as One and Disable Moving Faults."],
   ["≡", "PULL-UP SHEET", "SWIPE UP", "Drag the sheet up for TUNES, CONTROL, MIXER, DATA, BOARD STYLE and LEDS. Tap anywhere on the main view (except HORN) to put it away."],
   ["♫", "HORN", "HOME + CONTROL", "Hold HORN to beep through the motor (low, safe current). Sound, volume: CONTROL › HORN SETTINGS. HANDS-FREE: kick the tail down 3 times fast while riding."],
   ["⚙", "RIDE SETTINGS", "SETTINGS › RIDE", "Tap the gear, then RIDE. HAPTIC FEEDBACK: the warning tone at your duty or speed. PUSHBACK: when and how much the nose lifts (duty, speed, battery voltage). Both are Refloat's own settings and only save while the board is stopped.", "ride"],
@@ -2016,6 +2020,22 @@ setInterval(() => {
     for (let i = 0; i < n; i++) { const c = off && anim >= 20 ? 'rgba(92,84,112,1)' : (anim === 15 || anim === 17) && bat ? batCol(n > 1 ? i / (n - 1) : 0.5, t) : animCol(anim, i, n, t, P.ledColor || 0, off); sp[i].style.color = c; sp[i].style.textShadow = '0 0 4px ' + c + ', 0 0 10px ' + c; }
   });
 }, 50);
+// rf236: car-style temp gauge (the real one: TempGauge). C = 20 C, yellow
+// (3/4 up) = VESC's cut-back start, H = its full cut; the needle takes the
+// bar's color where it sits
+function tGauge(el, t, start, end, mirror) {
+  const f = Math.max(0, Math.min(1, t <= start ? 0.75 * (t - 20) / Math.max(1, start - 20) : 0.75 + 0.25 * (t - start) / Math.max(1, end - start)));
+  const st = [[0, [58, 160, 255]], [0.5, [57, 255, 122]], [0.75, [255, 200, 40]], [1, [255, 43, 79]]]; let k = 0; while (k < 2 && f > st[k + 1][0]) k++;
+  const [a, ca] = st[k], [b, cb] = st[k + 1], q = (f - a) / (b - a), nc = 'rgb(' + ca.map((c, n) => Math.round(c + (cb[n] - c) * q)).join(',') + ')';
+  const W = el.offsetWidth || 28, H = el.offsetHeight || 50, top = H * 0.18, bot = H * 0.82, bw = W * 0.11, bx = mirror ? W * 0.67 - bw : W * 0.33, nw = W * 0.39, y = bot - f * (bot - top);
+  const fs = Math.max(7, H * 0.14), lx = mirror ? W : 0, an = mirror ? 'end' : 'start', gid = el.id + 'G';
+  el.innerHTML = '<svg width="' + W + '" height="' + H + '" style="overflow:visible;font-family:Orbitron,monospace;font-weight:700">'
+    + '<defs><linearGradient id="' + gid + '" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#3aa0ff"/><stop offset="0.5" stop-color="#39ff7a"/><stop offset="0.75" stop-color="#ffc828"/><stop offset="1" stop-color="#ff2b4f"/></linearGradient></defs>'
+    + '<text x="' + lx + '" y="' + fs + '" font-size="' + fs + '" fill="#fff" text-anchor="' + an + '">H</text><text x="' + lx + '" y="' + H + '" font-size="' + fs + '" fill="#fff" text-anchor="' + an + '">C</text>'
+    + '<rect x="' + bx + '" y="' + top + '" width="' + bw + '" height="' + (bot - top) + '" rx="' + bw / 2 + '" fill="url(#' + gid + ')" opacity="0.85"/>'
+    + '<rect x="' + (mirror ? bx - bw - nw : bx + bw * 2) + '" y="' + (y - bw / 2) + '" width="' + nw + '" height="' + bw + '" rx="' + bw / 2 + '" fill="' + nc + '" style="filter:drop-shadow(0 0 3px ' + nc + ')"/></svg>';
+}
+
 function renderLedsSoft() {
   const setup = P.simSetup || 'slcm', slcm = setup === 'slcm', lightsOk = setup !== 'none';
   $('rgbTileBox').style.display = 'none';  // rf128: merged into HEAD/TAIL LIGHTS
@@ -3468,6 +3488,7 @@ function updateDom() {
   $('motorV').textContent = fx1(tC(S.motorT)) + tU; $('motorV').style.color = mw ? RED : '#ead6ff';
   $('engine').firstChild.setAttribute('stroke', mw ? RED : '#c98bff');
   $('escV').textContent = fx1(tC(S.escT)) + tU; $('escV').style.color = ew ? RED : '#ead6ff';
+  tGauge($('tgM'), S.motorT, 95, 110, false); tGauge($('tgE'), S.escT, 85, 100, true);
   let st = S.mode === 'flywheel' ? 'FLYWHEEL' : running() ? (S.nose ? 'PUSHBACK: DUTY' : 'RUNNING') : 'READY';
   $('status').textContent = st; $('status').style.color = S.nose ? ORANGE : '#d6ffe4';
   // tilt
