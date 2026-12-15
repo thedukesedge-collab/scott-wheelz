@@ -3037,3 +3037,11 @@ UI only (ui.qml.in + simulator); no firmware change.
   whether the board counter answers. The board's jump detection itself is
   unchanged.
 - UI only. No board code changed.
+
+### Install progress bar fills on VESC Tool 6.06 (v1.2.3-rf250)
+- User: no progress while installing an update. The bar listened only for
+  a newer VESC Tool's overall install signal, which 6.06 doesn't have, so
+  it stayed empty. Now it also follows 6.06's own steps: the screen
+  upload (QML write acknowledgements, first ~60 %) and the board code
+  upload (Lisp upload progress, the rest). Install path unchanged.
+- UI only. No board code changed.

@@ -1664,6 +1664,13 @@ Item {
             target: packageLoader
             ignoreUnknownSignals: true
             function onPkgInstallProgress(bytes, total) { if (total > 0) updater.pkgProg = bytes / total; }
+            // rf250: VESC Tool 6.06 has no overall signal: screen part (QML
+            // writes, ~60 %), then the board code (Lisp upload)
+            function onLispUploadProgress(bytes, total) { if (updater.pkgSt === 3 && total > 0) updater.pkgProg = Math.max(updater.pkgProg, 0.6 + 0.4 * bytes / total); }
+        }
+        property Connections pkgQmlConns: Connections {
+            target: vescCommands
+            function onWriteQmluiResReceived(ok, offset) { if (updater.pkgSt === 3) updater.pkgProg = Math.max(updater.pkgProg, Math.min(0.6, 0.6 * offset / 124000)); }
         }
 
         property Timer pkgGo: Timer {
