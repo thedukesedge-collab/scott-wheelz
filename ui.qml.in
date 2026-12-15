@@ -3102,7 +3102,7 @@ Item {
         property string wdData: "{}"      // per board: warning history, daily resting volts, emergency originals
         property bool devUpdates: false   // rf231: UPDATES also offers DEV builds (bench testing)
         property int homeLights: 7        // rf235: home light buttons shown: 1 ALL, 2 HEAD/TAIL, 4 STATUS
-        property int hudStats: 0          // rf238: home extras added back: 1 BATTERY AMPS, 2 PITCH / BALANCE, 4 WH/MI
+        property int hudStats: 0          // rf238: home extras added back: 1 BATTERY AMPS, 2 PITCH / BALANCE, 4 WH/MI, 8 TILT
     }
 
     Settings {
@@ -8299,10 +8299,10 @@ Item {
                                 Layout.alignment: Qt.AlignHCenter
                                 spacing: 0.15 * unit
                                 Repeater {
-                                    model: ["BATTERY AMPS", "PITCH / BAL", "WH/MI"]
+                                    model: ["BATTERY AMPS", "PITCH / BAL", "WH/MI", "TILT"]
                                     SwPill {
-                                        minWidth: 1.5 * unit
-                                        labelSize: 0.2 * unit
+                                        minWidth: 1.2 * unit
+                                        labelSize: 0.17 * unit
                                         label: modelData
                                         lit: swSettings.hudStats & (1 << index)
                                         onClicked: swSettings.hudStats ^= 1 << index
@@ -14636,7 +14636,7 @@ Item {
         // quiet attribution line); nothing in the tour touches the board
         readonly property var pages: [
             ["✦", "REFLOAT GLOW", "WELCOME", "Built on Refloat 1.2.3 by Lukáš Hrázký (lukash) and the Refloat community, reimagined with a Neon Future style theme and a bunch of extra features. Swipe through what's new; it takes a minute."],
-            ["◔", "HOME SCREEN", "MAIN VIEW", "Speed, duty and current on the neon speedo. The side and front views tilt with your board, the battery bar shows your real charge. TILT slider and TOP SPEED / MAX DUTY right there (plus MAX AIR). The H/C gauges show how close the motor and ESC are to their heat limits. ALL, HEAD/TAIL and STATUS switch the lights; pick which show (and add back MAX AIR, battery amps, pitch / balance or WH/MI) in Settings › PREFERENCES. POSI and DMF under the footpad switch Refloat's Treat Both Sensors as One and Disable Moving Faults."],
+            ["◔", "HOME SCREEN", "MAIN VIEW", "Speed, duty and current on the neon speedo. The side and front views tilt with your board, the battery bar shows your real charge. TOP SPEED / MAX DUTY right there (plus MAX AIR). The H/C gauges show how close the motor and ESC are to their heat limits. ALL, HEAD/TAIL and STATUS switch the lights; pick which show (and add back MAX AIR, battery amps, pitch / balance, WH/MI or TILT) in Settings › PREFERENCES. POSI and DMF under the footpad switch Refloat's Treat Both Sensors as One and Disable Moving Faults."],
             ["≡", "PULL-UP SHEET", "SWIPE UP", "Drag the sheet up for TUNES, CONTROL, MIXER, DATA, BOARD STYLE and LEDS. Tap anywhere on the main view (except HORN) to put it away."],
             ["♫", "HORN", "HOME + CONTROL", "Hold HORN to beep through the motor (low, safe current). Sound, volume: CONTROL › HORN SETTINGS. HANDS-FREE: kick the tail down 3 times fast while riding."],
             ["⚙", "RIDE SETTINGS", "SETTINGS › RIDE", "Tap the gear, then RIDE. HAPTIC FEEDBACK: the warning tone at your duty or speed. PUSHBACK: when and how much the nose lifts (duty, speed, battery voltage). Both are Refloat's own settings and only save while the board is stopped.", "ride"],
@@ -17035,6 +17035,7 @@ Item {
             // can't tilt the nose far enough to drag or dive.
             RowLayout {
                 id: swTiltRow
+                visible: swSettings.hudStats & 8  // rf239: off by default (the horn takes its room)
                 Layout.fillWidth: true
                 Layout.preferredHeight: 0.85 * unit
                 Layout.leftMargin: 0.2 * unit
@@ -17139,7 +17140,7 @@ Item {
             Rectangle {
                 id: hornFrame
                 Layout.fillWidth: true
-                Layout.preferredHeight: 1.75 * unit  // bigger now the sheet folds away
+                Layout.preferredHeight: (swSettings.hudStats & 8 ? 1.75 : 2.6) * unit  // rf239: taller without TILT
                 Layout.leftMargin: 0.15 * unit
                 Layout.rightMargin: 0.15 * unit
                 Layout.topMargin: 0.15 * unit

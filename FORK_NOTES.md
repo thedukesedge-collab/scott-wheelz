@@ -2874,3 +2874,11 @@ UI only (ui.qml.in + simulator); no firmware change.
   and place (top-aligned now). Setpoint (while riding) unchanged.
 - Onboarding Tour HOME SCREEN page mentions the extras. Simulator the same.
   NOT VERIFIED on a phone.
+
+### TILT slider off by default, taller HORN (v1.2.3-rf239)
+- User: remove the TILT slider (can be added back) and make HORN taller to
+  fill the gap. TILT is a fourth HOME SCREEN EXTRAS choice (off by
+  default); without it HORN is 2.6 unit tall (was 1.75, still the same
+  with TILT on). The remote-tilt code itself is unchanged.
+- Onboarding Tour HOME SCREEN page: TILT listed with the extras. Simulator
+  the same. NOT VERIFIED on a phone.
