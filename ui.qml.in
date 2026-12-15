@@ -5645,8 +5645,9 @@ Item {
 
         property int segments: 40
         property real sweepDeg: 240
-        property real radius: Math.max(unit, Math.min(width * 0.46, (height - 0.4 * unit) / 1.58))
-        property real centerY: radius * 1.08 + 0.05 * unit
+        property real topBand: 0  // rf237: room at the top (temps under the peak boxes)
+        property real radius: Math.max(unit, Math.min(width * 0.46, (height - 0.4 * unit - topBand) / 1.58))
+        property real centerY: radius * 1.08 + 0.05 * unit + topBand
 
         Behavior on value {
             NumberAnimation {easing.type: Easing.OutCirc; duration: 100}
@@ -15513,6 +15514,7 @@ Item {
             NeonSpeedo {
                 id: neonSpeedo
                 Layout.fillWidth: true
+                topBand: 1.05 * unit  // rf237: the temps under the peak boxes
                 // rf184: MAX AIR on: room for its box above the speedo
                 Layout.topMargin: 0.45 * unit  // rf210: room for SPEED CAP above the ticks (rf222: MAX AIR sits in the board name row)
                 // rf210: + 0.75 unit: the fixed-height estimate left ~0.85 unit unused (spacers)
@@ -15649,11 +15651,63 @@ Item {
                     valueText: toFixed1Zero(swSettings.peakDuty * 100) + "%"
                 }
 
+                // rf237 (user): MOTOR temp (number, engine, gauge) under TOP SPEED,
+                // ESC under MAX DUTY; the dial sits topBand lower to make room
+                TempGauge {
+                    anchors.left: peakSpeedStat.left
+                    anchors.verticalCenter: motorTemp.verticalCenter
+                    width: 0.5 * unit
+                    height: 1.0 * unit
+                    temp: state.rtData["motor.motor_temp"] || 0
+                    start: motorConfig.tempMotorStart
+                    end: motorConfig.tempMotorEnd
+                }
+                SwStat {
+                    id: motorTemp
+                    anchors.top: peakSpeedStat.bottom
+                    anchors.topMargin: 0.08 * unit
+                    anchors.left: peakSpeedStat.left
+                    anchors.leftMargin: 0.45 * unit
+                    engineIcon: true
+                    fahrenheit: swSettings.tempF
+                    unitText: swSettings.tempF ? "°F" : "°C"
+
+                    // Refloat Glow: tap the engine to switch °C / °F
+                    MouseArea {
+                        anchors.fill: parent
+                        onClicked: swSettings.tempF = !swSettings.tempF
+                    }
+                    warningThreshold: motorConfig.tempMotorStart - preferences.tempWarningOffset
+                    value: state.rtData["motor.motor_temp"]
+                }
+                TempGauge {
+                    anchors.right: peakDutyStat.right
+                    anchors.verticalCenter: escTemp.verticalCenter
+                    width: 0.5 * unit
+                    height: 1.0 * unit
+                    mirror: true
+                    temp: state.rtData["motor.mosfet_temp"] || 0
+                    start: motorConfig.tempFetStart
+                    end: motorConfig.tempFetEnd
+                }
+                SwStat {
+                    id: escTemp
+                    anchors.top: peakDutyStat.bottom
+                    anchors.topMargin: 0.08 * unit
+                    anchors.right: peakDutyStat.right
+                    anchors.rightMargin: 0.45 * unit
+                    labelText: "ESC"
+                    fahrenheit: swSettings.tempF
+                    unitText: swSettings.tempF ? "°F" : "°C"
+                    warningThreshold: motorConfig.tempFetStart - preferences.tempWarningOffset
+                    value: state.rtData["motor.mosfet_temp"]
+                }
+
                 // rf171: PUSHBACK OFF (red, under TOP SPEED) / HAPTIC OFF (pink,
                 // under MAX DUTY), from the board's Refloat settings
                 OffNote {
                     visible: rideState.known && !rideState.pushbackOn
-                    anchors.top: peakSpeedStat.bottom
+                    anchors.top: motorTemp.bottom
                     anchors.topMargin: 0.08 * unit
                     anchors.left: peakSpeedStat.left  // rf171: never past the screen edge
                     tone: "#ff2b4f"
@@ -16132,7 +16186,7 @@ Item {
                         Item {
                             id: roll
                             anchors.right: parent.right
-                            anchors.rightMargin: parent.sidePadding
+                            anchors.rightMargin: parent.sidePadding - 0.3 * unit  // rf237: more centered
                             width: parent.height
                             height: width
 
@@ -16989,63 +17043,14 @@ Item {
                 property var verticalValueItemHeight: 0.95 * unit
 
                 Layout.fillWidth: true
-                Layout.preferredHeight: 1.1 * unit
+                Layout.preferredHeight: 0.8 * unit  // rf237: READY only now (temps moved up)
                 Layout.topMargin: parent.centralMargin
-
-                SwStat {
-                    id: motorTemp
-                    anchors.left: parent.left
-                    anchors.verticalCenter: parent.verticalCenter
-                    engineIcon: true
-                    fahrenheit: swSettings.tempF
-                    unitText: swSettings.tempF ? "°F" : "°C"
-
-                    // Refloat Glow: tap the engine to switch °C / °F
-                    MouseArea {
-                        anchors.fill: parent
-                        onClicked: swSettings.tempF = !swSettings.tempF
-                    }
-                    warningThreshold: motorConfig.tempMotorStart - preferences.tempWarningOffset
-                    value: state.rtData["motor.motor_temp"]
-                }
-
-                SwStat {
-                    id: escTemp
-                    anchors.right: parent.right
-                    anchors.verticalCenter: parent.verticalCenter
-                    labelText: "ESC"
-                    fahrenheit: swSettings.tempF
-                    unitText: swSettings.tempF ? "°F" : "°C"
-                    warningThreshold: motorConfig.tempFetStart - preferences.tempWarningOffset
-                    value: state.rtData["motor.mosfet_temp"]
-                }
-
-                // rf236: temp gauges on the inner side of each reading
-                TempGauge {
-                    anchors.left: motorTemp.right
-                    anchors.leftMargin: 0.05 * unit
-                    anchors.verticalCenter: parent.verticalCenter
-                    anchors.verticalCenterOffset: 0.15 * unit
-                    temp: state.rtData["motor.motor_temp"] || 0
-                    start: motorConfig.tempMotorStart
-                    end: motorConfig.tempMotorEnd
-                }
-                TempGauge {
-                    anchors.right: escTemp.left
-                    anchors.rightMargin: 0.05 * unit
-                    anchors.verticalCenter: parent.verticalCenter
-                    anchors.verticalCenterOffset: 0.15 * unit
-                    mirror: true
-                    temp: state.rtData["motor.mosfet_temp"] || 0
-                    start: motorConfig.tempFetStart
-                    end: motorConfig.tempFetEnd
-                }
 
                 StatusText {
                     id: statusText
                     anchors.verticalCenter: parent.verticalCenter
                     anchors.horizontalCenter: parent.horizontalCenter
-                    width: parent.width - 2 * motorTemp.width - 1.9 * unit
+                    width: parent.width - 1.0 * unit
                     height: parent.height * 0.83
                     globState: state
                 }
@@ -17508,7 +17513,7 @@ Item {
         property real openMinHeight: handleHeight + bottomStackTabs.implicitHeight + bottomLine.implicitHeight + 2
         // Fixed (unit-based) height of everything on the main view except the
         // speedo, which takes what's left. Never read from layout results.
-        property real hudFixedHeight: (0.8 + 1.1 + 0.12 + 1.1 + 0.85 + 0.1 + 1.75 + 0.5 + 1.0 + (ledSender.homeBtns ? 0.5 : 0)) * unit + Math.max(hudLeft.contentHeight, pitch.height)
+        property real hudFixedHeight: (0.8 + 1.1 + 0.12 + 0.8 + 0.85 + 0.1 + 1.75 + 0.5 + 1.0 + (ledSender.homeBtns ? 0.5 : 0)) * unit + Math.max(hudLeft.contentHeight, pitch.height)
         property real maxHeight: Math.max(openMinHeight, bottomStackTabs.currentIndex === 2 && mixerFull ? root.height
             : root.height * (bottomStackTabs.currentIndex === 2 ? 0.5 : 0.4))  // up to 2/5 of the screen (1/2 on MIXER, all of it in full screen)
         // rf221: MIXER full screen (the button next to the sharp); ends when

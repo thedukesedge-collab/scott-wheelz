@@ -297,6 +297,9 @@
       <div class="pill hlBtn hlSide" id="hlHead" style="display:none">HEAD/TAIL</div><div class="pill hlBtn hlSide" id="hlStat" style="display:none">STATUS</div>
       <div class="peak nf" id="pkSpeed"><div class="v"></div><div class="l">TOP SPEED</div></div>
       <div class="nf" id="msOffBadge" style="display:none;position:absolute;left:50%;transform:translateX(-50%);top:-6px;z-index:3;background:#0b0718;font-size:10px;color:var(--purple);border:1px solid var(--purple);border-radius:999px;padding:2px 9px;white-space:nowrap">SPEED CAP: OFF</div><!-- rf169 --><div class="nf" id="msBadge" style="display:none;position:absolute;left:50%;transform:translateX(-50%);top:-6px;z-index:3;background:#2a1d00;font-size:17px;font-weight:700;color:#FFB300;border:3px solid #FFB300;border-radius:999px;padding:4px 14px;white-space:nowrap;max-width:44%;box-shadow:0 0 10px rgba(255,179,0,.45)"></div><!-- rf161: bigger -->
+      <div class="abs" id="motorStat" style="text-align:center"><div class="neonV" id="motorV"></div><svg id="engine" viewBox="0 0 48 48"><path d="M14 8 L14 12 L20 12 L20 16 L14 16 L10 20 L10 26 L6 26 L6 20 L2 20 L2 36 L6 36 L6 30 L10 30 L10 36 L16 36 L20 40 L36 40 L36 32 L40 32 L40 38 L46 38 L46 18 L40 18 L40 24 L36 24 L36 16 L24 16 L24 12 L30 12 L30 8 Z" fill="none" stroke="#c98bff" stroke-width="3" stroke-linejoin="round"/></svg></div>
+      <div class="abs" id="escStat" style="text-align:center"><div class="neonV" id="escV"></div><div class="neonL">ESC</div></div>
+      <div class="abs tGauge" id="tgM"></div><div class="abs tGauge" id="tgE"></div>
       <div class="peak nf" id="pkDuty"><div class="v"></div><div class="l">MAX DUTY</div></div>
       <div class="nf offNote" id="pbOffNote" style="color:#ff2b4f;border-color:#ff2b4f">PUSHBACK OFF</div><div class="nf offNote" id="hapOffNote" style="color:#ff4fd8;border-color:#ff4fd8">HAPTIC OFF</div><!-- rf171 -->
     </div>
@@ -314,10 +317,7 @@
     </div>
     <div class="spacer"></div>
     <div id="midRow">
-      <div class="abs" id="motorStat" style="text-align:center"><div class="neonV" id="motorV"></div><svg id="engine" viewBox="0 0 48 48"><path d="M14 8 L14 12 L20 12 L20 16 L14 16 L10 20 L10 26 L6 26 L6 20 L2 20 L2 36 L6 36 L6 30 L10 30 L10 36 L16 36 L20 40 L36 40 L36 32 L40 32 L40 38 L46 38 L46 18 L40 18 L40 24 L36 24 L36 16 L24 16 L24 12 L30 12 L30 8 Z" fill="none" stroke="#c98bff" stroke-width="3" stroke-linejoin="round"/></svg></div>
       <div id="status" class="nf"></div>
-      <div class="abs tGauge" id="tgM"></div><div class="abs tGauge" id="tgE"></div>
-      <div class="abs" id="escStat" style="text-align:center"><div class="neonV" id="escV"></div><div class="neonL">ESC</div></div>
     </div>
     <div id="tiltRow">
       <div class="neonL" id="tiltL">TILT</div>
@@ -707,6 +707,7 @@ const dpr = Math.min(3, window.devicePixelRatio || 1);
 function sizeCanvas(c, w, h) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); c.style.width = w + 'px'; c.style.height = h + 'px'; const x = c.getContext('2d'); x.setTransform(dpr, 0, 0, dpr, 0, 0); return x; }
 const css = (el, o) => Object.assign(el.style, o);
 const px = v => v + 'px';
+const TBAND = 1.05;  // rf237: dial moved down this many units (temps under the peak boxes)
 let ctxSpeedo, ctxFoot, ctxRoll, ctxPitch, ctxBc, speedoW, speedoH, footS, pitchS, halfW, hudRowH;
 
 function layout() {
@@ -742,9 +743,9 @@ function layout() {
   footS = halfW * 0.46;
   pitchS = halfW * 0.85;
   hudRowH = Math.max(footS + 1.5 * u, pitchS);
-  const midH = 1.1 * u, tiltH = 0.85 * u, hornH = 1.75 * u;
+  const midH = 0.8 * u, tiltH = 0.85 * u, hornH = 1.75 * u;
   // same budget as the package: (0.8 + 1.1 + 0.12 + 1.1 + 0.85 + 0.1 + 1.75 + 0.5 + 1.0) units + the stats row
-  const fixed = 7.32 * u + Math.max(footS + 1.5 * u, pitchS);
+  const fixed = 7.02 * u + Math.max(footS + 1.5 * u, pitchS);
   const airRes = 0.45 * u;  // rf210: room above the ticks for the SPEED CAP note (rf222: MAX AIR sits in the name row)
   speedoH = clamp(hudH - fixed - airRes + 0.75 * u, 1.8 * u, 7 * u);  // rf210: + 0.75 unit (the budget left that unused)
   speedoW = rootW;
@@ -767,7 +768,7 @@ function layout() {
   for (const id of ['posiPill', 'dmfHome']) css($(id), { fontSize: px(0.19 * u), padding: px(0.03 * u) + ' ' + px(0.16 * u), lineHeight: px(0.3 * u), whiteSpace: 'nowrap', display: 'inline-flex', alignItems: 'center', gap: px(0.06 * u) });
   css($('dmfHome').querySelector('svg'), { width: px(0.34 * u), height: px(0.34 * u) });
   ctxRoll = sizeCanvas($('roll'), footS, footS);
-  css($('roll'), { left: px(halfW - sidePad - footS), top: px(0) });
+  css($('roll'), { left: px(halfW - sidePad - footS + 0.3 * u), top: px(0) });  // rf237: more centered
   css($('consumption'), { left: 0, bottom: px(0.1 * u), width: px(1.3 * u) });
   const bcW = halfW - 1.3 * u;
   css($('battCur'), { left: px(1.3 * u), bottom: 0, width: px(bcW) });
@@ -788,15 +789,16 @@ function layout() {
 
   // middle row
   css($('midRow'), { height: px(midH), marginTop: px(0.08 * u) });
-  for (const id of ['motorStat', 'escStat']) css($(id), { width: px(1.7 * u), top: px((midH - 0.95 * u) / 2) });
-  css($('motorStat'), { left: 0 }); css($('escStat'), { right: 0 });
+  // rf237: MOTOR under TOP SPEED, ESC under MAX DUTY (gauge on the outside)
+  const tTop = 0.95 * u + 0.08 * u;
+  for (const id of ['motorStat', 'escStat']) css($(id), { width: px(1.7 * u), top: px(tTop), zIndex: 3 });
+  css($('motorStat'), { left: px(0.1 * u + 0.45 * u) }); css($('escStat'), { right: px(0.1 * u + 0.45 * u) });
   css($('motorV'), { fontSize: px(0.4 * u) }); css($('escV'), { fontSize: px(0.4 * u) });
   css($('escStat').lastChild, { fontSize: px(0.3 * u) });
   css($('engine'), { width: px(0.75 * u), height: px(0.55 * u), filter: 'drop-shadow(0 0 3px #b14cff)' });
-  css($('status'), { fontSize: px(0.42 * u), left: px(2.6 * u), right: px(2.6 * u) });
-  // rf236: temp gauges inside of each reading
-  css($('tgM'), { left: px(1.75 * u), top: px(midH / 2 - 0.64 * u + 0.15 * u), width: px(0.72 * u), height: px(1.28 * u) });
-  css($('tgE'), { right: px(1.75 * u), top: px(midH / 2 - 0.64 * u + 0.15 * u), width: px(0.72 * u), height: px(1.28 * u) });
+  css($('status'), { fontSize: px(0.42 * u), left: px(0.5 * u), right: px(0.5 * u) });
+  css($('tgM'), { left: px(0.1 * u), top: px(tTop + 0.475 * u - 0.5 * u), width: px(0.5 * u), height: px(1.0 * u), zIndex: 3 });
+  css($('tgE'), { right: px(0.1 * u), top: px(tTop + 0.475 * u - 0.5 * u), width: px(0.5 * u), height: px(1.0 * u), zIndex: 3 });
 
   // tilt
   css($('tiltRow'), { height: px(tiltH), marginTop: px(0.1 * u), padding: '0 ' + px(0.2 * u), gap: px(0.2 * u) });
@@ -1256,7 +1258,7 @@ function rideNotes() {
     if (right) { note.style.left = ''; note.style.right = (b.offsetParent.clientWidth - b.offsetLeft - b.offsetWidth) + 'px'; }
     else { note.style.right = ''; note.style.left = b.offsetLeft + 'px'; }
   };
-  place($('pbOffNote'), 'pkSpeed', P.pb && !(P.pb.dutyAng > 0));
+  place($('pbOffNote'), 'motorStat', P.pb && !(P.pb.dutyAng > 0));  // rf237: under the motor temp
   // rf182: HAPTIC OFF top left, just under the board name
   const hn = $('hapOffNote'), hon = P.hap && !(P.hap.str > 0);
   hn.style.display = hon ? 'block' : 'none';
@@ -3108,8 +3110,9 @@ function glowStroke(ctx, color, w) {
 function drawSpeedo() {
   const ctx = ctxSpeedo, w = speedoW, h = speedoH;
   ctx.clearRect(0, 0, w, h);
-  const R = Math.max(u, Math.min(w * 0.46, (h - 0.4 * u) / 1.58));
-  const cx = w / 2, cy = R * 1.08 + 0.05 * u;
+  const tb = TBAND * u;  // rf237: room at the top for the temps
+  const R = Math.max(u, Math.min(w * 0.46, (h - 0.4 * u - tb) / 1.58));
+  const cx = w / 2, cy = R * 1.08 + 0.05 * u + tb;
   const start = Math.PI * 150 / 180, sweep = Math.PI * 240 / 180, n = 40;
   const t = R * 0.17, rSeg = R - t / 2, rDuty = R - t - R * 0.07, rLabel = rDuty - R * 0.14;
   const frac = clamp(S.speed / P.dialMax, 0, 1), dim = '#1e1433';
@@ -3651,7 +3654,7 @@ renderDmf();
   function airDraw() {
     badge.style.display = P.airShow ? '' : 'none';
     // rf210: the SPEED CAP note sits a small gap above the dial's ticks, MAX AIR right above it
-    const R = Math.max(u, Math.min(speedoW * 0.46, (speedoH - 0.4 * u) / 1.58)), capTop = R * 1.08 + 0.05 * u - R * 1.13 - 0.1 * u;
+    const R = Math.max(u, Math.min(speedoW * 0.46, (speedoH - 0.4 * u - TBAND * u) / 1.58)), capTop = R * 1.08 + 0.05 * u + TBAND * u - R * 1.13 - 0.1 * u;
     const cap = [$('msBadge'), $('msOffBadge')].find(m => m && m.style.display !== 'none');
     const capH = cap ? cap.offsetHeight + 2 : 0;
     // rf222: the SPEED CAP note always sits just above the dial; MAX AIR in the middle of the name row

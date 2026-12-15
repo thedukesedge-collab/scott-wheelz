@@ -2851,3 +2851,14 @@ UI only (ui.qml.in + simulator); no firmware change.
   display (no config writes).
 - Onboarding Tour HOME SCREEN page mentions the gauges. Simulator the same.
   1.2.3 only for now. NOT VERIFIED on a phone.
+
+### Temps under the peak boxes, roll centered (v1.2.3-rf237)
+- User: MOTOR temp (number, engine, H/C gauge) right under TOP SPEED,
+  ESC under MAX DUTY, everything else moved down and evenly spaced. The
+  dial now starts 1.05 unit lower (NeonSpeedo topBand) so the temps sit
+  clear of the ring; gauges on the outer edge, numbers inside. PUSHBACK
+  OFF moved under the motor temp. The READY row is 0.8 unit tall now (was
+  1.1, it only holds the status text).
+- ROLL view 0.3 unit toward the middle (user: more centered).
+- Simulator the same. Onboarding Tour checked: no change needed. NOT
+  VERIFIED on a phone.
