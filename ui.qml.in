@@ -8056,7 +8056,8 @@ Item {
             spacing: 0.15 * unit
 
             // Refloat Glow: neon tab pills instead of the stock TabBar
-            Row {
+            // rf247: UPDATES on a second line
+            Column {
                 id: settingsTabBar
                 Layout.alignment: Qt.AlignHCenter
                 spacing: 0.12 * unit
@@ -8064,13 +8065,20 @@ Item {
                 onCurrentIndexChanged: settingsStackLayout.currentIndex = currentIndex
 
                 Repeater {
-                    model: ["SETUP", "PREFERENCES", "RIDE", "WATCHDOG"]  // rf167: RIDE = haptic feedback + pushback; rf182: WATCHDOG
-                    SwPill {
-                        minWidth: 1.6 * unit
-                        labelSize: 0.2 * unit
-                        label: modelData
-                        lit: settingsTabBar.currentIndex === index
-                        onClicked: settingsTabBar.currentIndex = index
+                    model: [[0, 1, 2, 3], [4]]
+                    Row {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        spacing: 0.12 * unit
+                        Repeater {
+                            model: modelData
+                            SwPill {
+                                minWidth: 1.6 * unit
+                                labelSize: 0.2 * unit
+                                label: ["SETUP", "PREFERENCES", "RIDE", "WATCHDOG", "UPDATES"][modelData]  // rf167: RIDE; rf182: WATCHDOG
+                                lit: settingsTabBar.currentIndex === modelData
+                                onClicked: settingsTabBar.currentIndex = modelData
+                            }
+                        }
                     }
                 }
             }
@@ -8789,6 +8797,253 @@ Item {
 
                         Item { Layout.fillWidth: true; height: 0.2 * unit }
                     }
+                }
+                // rf247: UPDATES moved here from LEDS (all boards, not just SLCM)
+                ScrollView {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    contentWidth: availableWidth
+                    clip: true
+
+                        // Refloat Glow: UPDATES (CHECK FOR UPDATES on GitHub)
+                        Column {
+                            width: parent.width
+                            spacing: 0.16 * unit
+
+                            // what's installed
+                            Rectangle {
+                                width: parent.width
+                                height: installedText.implicitHeight + 0.24 * unit
+                                radius: 0.08 * unit
+                                color: "#140c26"
+                                border.color: swTheme.neonPurple
+                                border.width: 2
+                                Text {
+                                    id: installedText
+                                    anchors.centerIn: parent
+                                    width: parent.width - 0.24 * unit
+                                    horizontalAlignment: Text.AlignHCenter
+                                    wrapMode: Text.WordWrap
+                                    color: "#ead6ff"
+                                    font.pixelSize: fontSizeSmall
+                                    text: "This package: Refloat Glow " + lcmFw.pkgVersion + "\n"
+                                        + "Light module: " + (lcmFw.hasBootloader ? "SLCM " + lcmFw.verText(lcmFw.lcmVer)
+                                            : (lcmFw.nameKnown ? (lcmFw.lcmName !== "" ? "“" + lcmFw.lcmName + "” (not updatable from the app)" : "no SLCM detected")
+                                            : "not asked yet"))
+                                }
+                            }
+
+                            Rectangle {
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                width: Math.min(parent.width, 5.2 * unit)
+                                height: 1.4 * unit
+                                radius: height / 2
+                                opacity: updater.phase === 1 || updater.dlState === 1 ? 0.5 : 1
+                                color: updCheckArea.pressed ? swTheme.neonGreen : "transparent"
+                                border.color: swTheme.neonGreen
+                                border.width: 3
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: updater.phase === 1 ? "CHECKING..." : "↻  CHECK FOR UPDATES"
+                                    color: updCheckArea.pressed ? swTheme.background : swTheme.neonGreen
+                                    font.family: "Exan"
+                                    font.pixelSize: 0.32 * unit
+                                }
+                                MouseArea {
+                                    id: updCheckArea
+                                    anchors.fill: parent
+                                    enabled: updater.phase !== 1 && updater.dlState !== 1
+                                    onClicked: updater.check()
+                                }
+                            }
+
+                            // rf231: DEV builds too (bench testing)
+                            SwPill {
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                minWidth: 3.2 * unit
+                                label: "DEV BUILDS: " + (swSettings.devUpdates ? "ON" : "OFF")
+                                lit: swSettings.devUpdates
+                                onClicked: { swSettings.devUpdates = !swSettings.devUpdates; updater.dev = null; }
+                            }
+
+                            SwLText {
+                                width: parent.width
+                                horizontalAlignment: Text.AlignHCenter
+                                wrapMode: Text.WordWrap
+                                font.pixelSize: fontSizeSmall
+                                color: updater.phase === 3 ? "#FFB300" : swTheme.neonGreen
+                                text: updater.message !== "" ? updater.message
+                                    : "Checks GitHub for the latest release (DEV builds if on) and this package's SLCM. Needs internet."
+                            }
+
+                            // package
+                            Rectangle {
+                                visible: !!updater.rel || !!updater.offer
+                                width: parent.width
+                                height: pkgCol.implicitHeight + 0.3 * unit
+                                radius: 0.08 * unit
+                                readonly property color tone: updater.offer ? "#FFB300" : swTheme.neonGreen
+                                color: updater.offer ? "#2A1F00" : "#0d2a12"
+                                border.color: tone
+                                border.width: 2
+                                Column {
+                                    id: pkgCol
+                                    anchors.centerIn: parent
+                                    width: parent.width - 0.3 * unit
+                                    spacing: 0.12 * unit
+                                    Text {
+                                        width: parent.width
+                                        horizontalAlignment: Text.AlignHCenter
+                                        wrapMode: Text.WordWrap
+                                        color: parent.parent.tone
+                                        font.family: "Exan"
+                                        font.pixelSize: 0.26 * unit
+                                        text: updater.offer ? "PACKAGE UPDATE AVAILABLE"
+                                            : updater.pkgFit === "same" ? "PACKAGE UP TO DATE"
+                                            : updater.pkgFit === "older" ? "PACKAGE NEWER THAN THE RELEASE" : "PACKAGE"
+                                    }
+                                    Text {
+                                        width: parent.width
+                                        horizontalAlignment: Text.AlignHCenter
+                                        wrapMode: Text.WordWrap
+                                        color: "#ead6ff"
+                                        font.pixelSize: fontSizeSmall
+                                        text: updater.pkgSt > 0 ? updater.pkgMsg
+                                            : updater.offer ? updater.offer.version + (updater.offer.dev ? " (DEV build: bench testing only, not for riding)" : "") + " is out (you have " + lcmFw.pkgVersion + ")."
+                                            : !updater.rel ? ""
+                                            : updater.pkgFit === "same" ? "You have the latest release, " + lcmFw.pkgVersion + "."
+                                            : updater.pkgFit === "older" ? "You have " + lcmFw.pkgVersion + ", newer than the latest release (" + updater.rel.version + "): a development build."
+                                            : "Latest release: " + updater.rel.version + "."
+                                    }
+                                    // rf242: install progress
+                                    Rectangle {
+                                        visible: updater.pkgSt === 3
+                                        width: parent.width
+                                        height: 0.14 * unit
+                                        radius: height / 2
+                                        color: "#241640"
+                                        Rectangle { width: parent.width * updater.pkgProg; height: parent.height; radius: parent.radius; color: swTheme.neonGreen }
+                                    }
+                                    SwPill {
+                                        visible: !!updater.offer && updater.pkgSt !== 1 && updater.pkgSt !== 3 && updater.pkgSt !== 4
+                                        anchors.horizontalCenter: parent.horizontalCenter
+                                        minWidth: 3.6 * unit
+                                        label: "UPDATE PACKAGE"
+                                        lit: true
+                                        onClicked: updater.pkgSt === 2 ? pkgPrompt.open() : updater.fetchPkg()
+                                    }
+                                }
+                            }
+
+                            // light module (SLCM)
+                            Rectangle {
+                                visible: !!updater.rel && (slcmDetect.present || lcmFw.hasBootloader)  // rf247: SLCM boards only
+                                width: parent.width
+                                height: slcmCol.implicitHeight + 0.3 * unit
+                                radius: 0.08 * unit
+                                readonly property bool attention: updater.lcmNew || updater.lcmFit === "other" || updater.lcmFit === "unknown"
+                                readonly property color tone: attention ? "#FFB300" : (updater.lcmFit === "same" ? swTheme.neonGreen : swTheme.neonPurple)
+                                color: attention ? "#2A1F00" : (updater.lcmFit === "same" ? "#0d2a12" : "#140c26")
+                                border.color: tone
+                                border.width: 2
+                                Column {
+                                    id: slcmCol
+                                    anchors.centerIn: parent
+                                    width: parent.width - 0.3 * unit
+                                    spacing: 0.12 * unit
+                                    Text {
+                                        width: parent.width
+                                        horizontalAlignment: Text.AlignHCenter
+                                        wrapMode: Text.WordWrap
+                                        color: parent.parent.tone === swTheme.neonPurple ? "#c98bff" : parent.parent.tone
+                                        font.family: "Exan"
+                                        font.pixelSize: 0.26 * unit
+                                        text: updater.lcmNew ? "LCM UPDATE AVAILABLE"
+                                            : updater.lcmFit === "same" ? "LCM UP TO DATE"
+                                            : updater.lcmFit === "older" ? "LCM NEWER THAN THE RELEASE"
+                                            : updater.lcmFit === "other" ? "DIFFERENT LCM BUILD"
+                                            : "LIGHT MODULE (SLCM)"
+                                    }
+                                    Text {
+                                        width: parent.width
+                                        horizontalAlignment: Text.AlignHCenter
+                                        wrapMode: Text.WordWrap
+                                        color: "#ead6ff"
+                                        font.pixelSize: fontSizeSmall
+                                        readonly property string relText: updater.relSlcm ? "SLCM " + lcmFw.verText(updater.relSlcm) : ""
+                                        readonly property string lcmText: "SLCM " + lcmFw.verText(lcmFw.lcmVer)
+                                        readonly property string news: updater.lcmFit === "newer" ? lcmFw.whatsNew(lcmFw.lcmVer.rev, updater.relSlcm.rev)
+                                            : updater.lcmFit === "package" ? lcmFw.whatsNew(lcmFw.lcmVer.rev, lcmFw.pkgVer.rev) : ""
+                                        text: updater.lcmFit === "newer" ? "The release has " + relText + ", your light module runs " + lcmText + "." + (news ? "\n\n" + news : "")
+                                            : updater.lcmFit === "package" ? "This package has SLCM " + lcmFw.verText(lcmFw.pkgVer) + ", your light module runs " + lcmText + "." + (news ? "\n\n" + news : "")
+                                            : updater.lcmFit === "same" ? "Your light module runs " + lcmText + ", the release's build. You can still reflash it."
+                                            : updater.lcmFit === "older" ? "Your light module runs " + lcmText + ", newer than the release's " + relText + ". Flashing would downgrade it."
+                                            : updater.lcmFit === "other" ? "Your light module runs " + lcmText + ", a different build from the release's " + relText + " (e.g. a custom build)."
+                                            : updater.lcmFit === "unknown" ? "This release doesn't list its SLCM version: download it to see which build it is."
+                                            : updater.lcmFit === "missing" ? "This release has no SLCM.hex."
+                                            : updater.lcmFit === "nolcm" ? (relText ? "The release has " + relText + ". " : "")
+                                                + "No SLCM with the bootloader answered" + (lcmFw.nameKnown ? "" : " (board connected and powered on?)")
+                                                + ". A light module needs SLCM.hex flashed once with an ST-Link before it can update from the app."
+                                            : ""
+                                    }
+                                    SwPill {
+                                        visible: !!updater.rel && updater.rel.hexUrl !== "" && updater.lcmFit !== "nolcm" && updater.lcmFit !== "package" && updater.dlState !== 2
+                                        anchors.horizontalCenter: parent.horizontalCenter
+                                        minWidth: 3.6 * unit
+                                        label: updater.dlState === 1 ? "DOWNLOADING..."
+                                            : updater.lcmFit === "same" ? "DOWNLOAD TO REFLASH"
+                                            : updater.lcmFit === "older" ? "DOWNLOAD (DOWNGRADE)" : "DOWNLOAD UPDATE"
+                                        lit: updater.lcmFit === "newer"
+                                        enabledLook: updater.dlState !== 1 && !lcmFw.active
+                                        onClicked: updater.download()
+                                    }
+                                    SwPill {
+                                        visible: updater.lcmFit === "package"
+                                        anchors.horizontalCenter: parent.horizontalCenter
+                                        minWidth: 3.6 * unit
+                                        label: "UPDATE LCM"
+                                        lit: true
+                                        enabledLook: !lcmFw.active
+                                        onClicked: updater.flashBuiltin()
+                                    }
+                                    SwPill {
+                                        visible: updater.dlState === 2
+                                        anchors.horizontalCenter: parent.horizontalCenter
+                                        minWidth: 3.6 * unit
+                                        label: "FLASH UPDATE"
+                                        lit: true
+                                        enabledLook: !lcmFw.active
+                                        onClicked: updatePrompt.open()
+                                    }
+                                    Text {
+                                        visible: updater.dlMessage !== ""
+                                        width: parent.width
+                                        horizontalAlignment: Text.AlignHCenter
+                                        wrapMode: Text.WordWrap
+                                        color: updater.dlState === 3 ? "#FFB300" : swTheme.neonGreen
+                                        font.pixelSize: fontSizeSmall
+                                        text: updater.dlMessage
+                                    }
+                                }
+                            }
+
+                            // release notes
+                            SwLText {
+                                visible: !!updater.rel && updater.rel.notes !== ""
+                                width: parent.width
+                                wrapMode: Text.WordWrap
+                                font.pixelSize: fontSizeSmall
+                                textFormat: Text.PlainText
+                                text: updater.rel ? "Release notes (" + updater.rel.tag + "):\n" + updater.rel.notes.substr(0, 1200) : ""
+                            }
+
+                            SwPill {
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                minWidth: 3.6 * unit
+                                label: "OPEN RELEASE PAGE"
+                                onClicked: Qt.openUrlExternally(updater.rel ? updater.rel.page : updater.releasesPage)
+                            }
+                        }
                 }
             }
         }
@@ -11002,7 +11257,7 @@ Item {
         QtObject { id: tryClose; readonly property bool dirty: ledWindow.section === "battery" && batteryCurve.dirty }
 
         property string section: "head"
-        readonly property var titles: ({"head": "HEAD/TAIL LIGHTS", "bar": "STATUS BAR", "anim": "STATUS BAR ANIMATIONS", "sound": "BEEPER", "battery": "BATTERY GAUGE", "fw": "LCM FIRMWARE", "updates": "UPDATES", "rgb": "HEAD/TAIL LIGHTS"})
+        readonly property var titles: ({"head": "HEAD/TAIL LIGHTS", "bar": "STATUS BAR", "anim": "STATUS BAR ANIMATIONS", "sound": "BEEPER", "battery": "BATTERY GAUGE", "fw": "LCM FIRMWARE", "rgb": "HEAD/TAIL LIGHTS"})
 
         function show(which) {
             section = which;
@@ -12235,246 +12490,6 @@ Item {
                         }
                     }
 
-                    // Refloat Glow: UPDATES (CHECK FOR UPDATES on GitHub)
-                    Column {
-                        width: parent.width
-                        spacing: 0.16 * unit
-                        visible: ledWindow.section === "updates"
-
-                        // what's installed
-                        Rectangle {
-                            width: parent.width
-                            height: installedText.implicitHeight + 0.24 * unit
-                            radius: 0.08 * unit
-                            color: "#140c26"
-                            border.color: swTheme.neonPurple
-                            border.width: 2
-                            Text {
-                                id: installedText
-                                anchors.centerIn: parent
-                                width: parent.width - 0.24 * unit
-                                horizontalAlignment: Text.AlignHCenter
-                                wrapMode: Text.WordWrap
-                                color: "#ead6ff"
-                                font.pixelSize: fontSizeSmall
-                                text: "This package: Refloat Glow " + lcmFw.pkgVersion + "\n"
-                                    + "Light module: " + (lcmFw.hasBootloader ? "SLCM " + lcmFw.verText(lcmFw.lcmVer)
-                                        : (lcmFw.nameKnown ? (lcmFw.lcmName !== "" ? "“" + lcmFw.lcmName + "” (not updatable from the app)" : "no SLCM detected")
-                                        : "not asked yet"))
-                            }
-                        }
-
-                        Rectangle {
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            width: Math.min(parent.width, 5.2 * unit)
-                            height: 1.4 * unit
-                            radius: height / 2
-                            opacity: updater.phase === 1 || updater.dlState === 1 ? 0.5 : 1
-                            color: updCheckArea.pressed ? swTheme.neonGreen : "transparent"
-                            border.color: swTheme.neonGreen
-                            border.width: 3
-                            Text {
-                                anchors.centerIn: parent
-                                text: updater.phase === 1 ? "CHECKING..." : "↻  CHECK FOR UPDATES"
-                                color: updCheckArea.pressed ? swTheme.background : swTheme.neonGreen
-                                font.family: "Exan"
-                                font.pixelSize: 0.32 * unit
-                            }
-                            MouseArea {
-                                id: updCheckArea
-                                anchors.fill: parent
-                                enabled: updater.phase !== 1 && updater.dlState !== 1
-                                onClicked: updater.check()
-                            }
-                        }
-
-                        // rf231: DEV builds too (bench testing)
-                        SwPill {
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            minWidth: 3.2 * unit
-                            label: "DEV BUILDS: " + (swSettings.devUpdates ? "ON" : "OFF")
-                            lit: swSettings.devUpdates
-                            onClicked: { swSettings.devUpdates = !swSettings.devUpdates; updater.dev = null; }
-                        }
-
-                        SwLText {
-                            width: parent.width
-                            horizontalAlignment: Text.AlignHCenter
-                            wrapMode: Text.WordWrap
-                            font.pixelSize: fontSizeSmall
-                            color: updater.phase === 3 ? "#FFB300" : swTheme.neonGreen
-                            text: updater.message !== "" ? updater.message
-                                : "Checks GitHub for the latest release (DEV builds if on) and this package's SLCM. Needs internet."
-                        }
-
-                        // package
-                        Rectangle {
-                            visible: !!updater.rel || !!updater.offer
-                            width: parent.width
-                            height: pkgCol.implicitHeight + 0.3 * unit
-                            radius: 0.08 * unit
-                            readonly property color tone: updater.offer ? "#FFB300" : swTheme.neonGreen
-                            color: updater.offer ? "#2A1F00" : "#0d2a12"
-                            border.color: tone
-                            border.width: 2
-                            Column {
-                                id: pkgCol
-                                anchors.centerIn: parent
-                                width: parent.width - 0.3 * unit
-                                spacing: 0.12 * unit
-                                Text {
-                                    width: parent.width
-                                    horizontalAlignment: Text.AlignHCenter
-                                    wrapMode: Text.WordWrap
-                                    color: parent.parent.tone
-                                    font.family: "Exan"
-                                    font.pixelSize: 0.26 * unit
-                                    text: updater.offer ? "PACKAGE UPDATE AVAILABLE"
-                                        : updater.pkgFit === "same" ? "PACKAGE UP TO DATE"
-                                        : updater.pkgFit === "older" ? "PACKAGE NEWER THAN THE RELEASE" : "PACKAGE"
-                                }
-                                Text {
-                                    width: parent.width
-                                    horizontalAlignment: Text.AlignHCenter
-                                    wrapMode: Text.WordWrap
-                                    color: "#ead6ff"
-                                    font.pixelSize: fontSizeSmall
-                                    text: updater.pkgSt > 0 ? updater.pkgMsg
-                                        : updater.offer ? updater.offer.version + (updater.offer.dev ? " (DEV build: bench testing only, not for riding)" : "") + " is out (you have " + lcmFw.pkgVersion + ")."
-                                        : !updater.rel ? ""
-                                        : updater.pkgFit === "same" ? "You have the latest release, " + lcmFw.pkgVersion + "."
-                                        : updater.pkgFit === "older" ? "You have " + lcmFw.pkgVersion + ", newer than the latest release (" + updater.rel.version + "): a development build."
-                                        : "Latest release: " + updater.rel.version + "."
-                                }
-                                // rf242: install progress
-                                Rectangle {
-                                    visible: updater.pkgSt === 3
-                                    width: parent.width
-                                    height: 0.14 * unit
-                                    radius: height / 2
-                                    color: "#241640"
-                                    Rectangle { width: parent.width * updater.pkgProg; height: parent.height; radius: parent.radius; color: swTheme.neonGreen }
-                                }
-                                SwPill {
-                                    visible: !!updater.offer && updater.pkgSt !== 1 && updater.pkgSt !== 3 && updater.pkgSt !== 4
-                                    anchors.horizontalCenter: parent.horizontalCenter
-                                    minWidth: 3.6 * unit
-                                    label: "UPDATE PACKAGE"
-                                    lit: true
-                                    onClicked: updater.pkgSt === 2 ? pkgPrompt.open() : updater.fetchPkg()
-                                }
-                            }
-                        }
-
-                        // light module (SLCM)
-                        Rectangle {
-                            visible: !!updater.rel
-                            width: parent.width
-                            height: slcmCol.implicitHeight + 0.3 * unit
-                            radius: 0.08 * unit
-                            readonly property bool attention: updater.lcmNew || updater.lcmFit === "other" || updater.lcmFit === "unknown"
-                            readonly property color tone: attention ? "#FFB300" : (updater.lcmFit === "same" ? swTheme.neonGreen : swTheme.neonPurple)
-                            color: attention ? "#2A1F00" : (updater.lcmFit === "same" ? "#0d2a12" : "#140c26")
-                            border.color: tone
-                            border.width: 2
-                            Column {
-                                id: slcmCol
-                                anchors.centerIn: parent
-                                width: parent.width - 0.3 * unit
-                                spacing: 0.12 * unit
-                                Text {
-                                    width: parent.width
-                                    horizontalAlignment: Text.AlignHCenter
-                                    wrapMode: Text.WordWrap
-                                    color: parent.parent.tone === swTheme.neonPurple ? "#c98bff" : parent.parent.tone
-                                    font.family: "Exan"
-                                    font.pixelSize: 0.26 * unit
-                                    text: updater.lcmNew ? "LCM UPDATE AVAILABLE"
-                                        : updater.lcmFit === "same" ? "LCM UP TO DATE"
-                                        : updater.lcmFit === "older" ? "LCM NEWER THAN THE RELEASE"
-                                        : updater.lcmFit === "other" ? "DIFFERENT LCM BUILD"
-                                        : "LIGHT MODULE (SLCM)"
-                                }
-                                Text {
-                                    width: parent.width
-                                    horizontalAlignment: Text.AlignHCenter
-                                    wrapMode: Text.WordWrap
-                                    color: "#ead6ff"
-                                    font.pixelSize: fontSizeSmall
-                                    readonly property string relText: updater.relSlcm ? "SLCM " + lcmFw.verText(updater.relSlcm) : ""
-                                    readonly property string lcmText: "SLCM " + lcmFw.verText(lcmFw.lcmVer)
-                                    readonly property string news: updater.lcmFit === "newer" ? lcmFw.whatsNew(lcmFw.lcmVer.rev, updater.relSlcm.rev)
-                                        : updater.lcmFit === "package" ? lcmFw.whatsNew(lcmFw.lcmVer.rev, lcmFw.pkgVer.rev) : ""
-                                    text: updater.lcmFit === "newer" ? "The release has " + relText + ", your light module runs " + lcmText + "." + (news ? "\n\n" + news : "")
-                                        : updater.lcmFit === "package" ? "This package has SLCM " + lcmFw.verText(lcmFw.pkgVer) + ", your light module runs " + lcmText + "." + (news ? "\n\n" + news : "")
-                                        : updater.lcmFit === "same" ? "Your light module runs " + lcmText + ", the release's build. You can still reflash it."
-                                        : updater.lcmFit === "older" ? "Your light module runs " + lcmText + ", newer than the release's " + relText + ". Flashing would downgrade it."
-                                        : updater.lcmFit === "other" ? "Your light module runs " + lcmText + ", a different build from the release's " + relText + " (e.g. a custom build)."
-                                        : updater.lcmFit === "unknown" ? "This release doesn't list its SLCM version: download it to see which build it is."
-                                        : updater.lcmFit === "missing" ? "This release has no SLCM.hex."
-                                        : updater.lcmFit === "nolcm" ? (relText ? "The release has " + relText + ". " : "")
-                                            + "No SLCM with the bootloader answered" + (lcmFw.nameKnown ? "" : " (board connected and powered on?)")
-                                            + ". A light module needs SLCM.hex flashed once with an ST-Link before it can update from the app."
-                                        : ""
-                                }
-                                SwPill {
-                                    visible: !!updater.rel && updater.rel.hexUrl !== "" && updater.lcmFit !== "nolcm" && updater.lcmFit !== "package" && updater.dlState !== 2
-                                    anchors.horizontalCenter: parent.horizontalCenter
-                                    minWidth: 3.6 * unit
-                                    label: updater.dlState === 1 ? "DOWNLOADING..."
-                                        : updater.lcmFit === "same" ? "DOWNLOAD TO REFLASH"
-                                        : updater.lcmFit === "older" ? "DOWNLOAD (DOWNGRADE)" : "DOWNLOAD UPDATE"
-                                    lit: updater.lcmFit === "newer"
-                                    enabledLook: updater.dlState !== 1 && !lcmFw.active
-                                    onClicked: updater.download()
-                                }
-                                SwPill {
-                                    visible: updater.lcmFit === "package"
-                                    anchors.horizontalCenter: parent.horizontalCenter
-                                    minWidth: 3.6 * unit
-                                    label: "UPDATE LCM"
-                                    lit: true
-                                    enabledLook: !lcmFw.active
-                                    onClicked: updater.flashBuiltin()
-                                }
-                                SwPill {
-                                    visible: updater.dlState === 2
-                                    anchors.horizontalCenter: parent.horizontalCenter
-                                    minWidth: 3.6 * unit
-                                    label: "FLASH UPDATE"
-                                    lit: true
-                                    enabledLook: !lcmFw.active
-                                    onClicked: updatePrompt.open()
-                                }
-                                Text {
-                                    visible: updater.dlMessage !== ""
-                                    width: parent.width
-                                    horizontalAlignment: Text.AlignHCenter
-                                    wrapMode: Text.WordWrap
-                                    color: updater.dlState === 3 ? "#FFB300" : swTheme.neonGreen
-                                    font.pixelSize: fontSizeSmall
-                                    text: updater.dlMessage
-                                }
-                            }
-                        }
-
-                        // release notes
-                        SwLText {
-                            visible: !!updater.rel && updater.rel.notes !== ""
-                            width: parent.width
-                            wrapMode: Text.WordWrap
-                            font.pixelSize: fontSizeSmall
-                            textFormat: Text.PlainText
-                            text: updater.rel ? "Release notes (" + updater.rel.tag + "):\n" + updater.rel.notes.substr(0, 1200) : ""
-                        }
-
-                        SwPill {
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            minWidth: 3.6 * unit
-                            label: "OPEN RELEASE PAGE"
-                            onClicked: Qt.openUrlExternally(updater.rel ? updater.rel.page : updater.releasesPage)
-                        }
-                    }
 
                     Column {
                         width: parent.width
@@ -12595,7 +12610,7 @@ Item {
                                 : updater.pkgDl === 1 || updater.pkgDl === 3 ? updater.pkgDlMsg
                                 : (lcmFw.builtinImage
                                     ? "Built into this package: SLCM build " + lcmFw.builtin.version + " (" + lcmFw.builtin.size + " bytes)."
-                                    : "Get the latest SLCM in UPDATES, or download SLCM.hex (github.com/thedukesedge-collab/scott-wheelz: release lcm-dev with a DEV package, lcm-latest otherwise) and PICK .HEX FILE."
+                                    : "Get the latest SLCM in Settings › UPDATES, or download SLCM.hex (github.com/thedukesedge-collab/scott-wheelz: release lcm-dev with a DEV package, lcm-latest otherwise) and PICK .HEX FILE."
                                         + (lcmFw.pkgVer ? " This package goes with SLCM " + lcmFw.verText(lcmFw.pkgVer) + "." : ""))
                         }
 
@@ -12678,7 +12693,7 @@ Item {
             SwLText {
                 // head / bar are Refloat's own settings (any controller)
                 // rf92: also not in RGB LIGHTS / BEEPER / UPDATES (not SLCM things)
-                visible: slcmDetect.present || ["head", "bar", "rgb", "sound", "updates"].indexOf(ledWindow.section) < 0
+                visible: slcmDetect.present || ["head", "bar", "rgb", "sound"].indexOf(ledWindow.section) < 0
                 Layout.fillWidth: true
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.WordWrap
@@ -14567,7 +14582,7 @@ Item {
             case "BATTERY GAUGE": return [5, [slcmBattTile]];
             case "BEEPER": return [-1, [settingsButton]];  // rf173: moved to Settings
             case "GHOSTING PROTECTION": return [-1, [settingsButton]];  // rf182
-            case "UPDATES": return [5, [slcmUpdTile]];
+            case "UPDATES": return [-1, [settingsButton]];  // rf247: moved to Settings
             default: return [-1, []];
             }
         }
@@ -14685,7 +14700,7 @@ Item {
             ["◉", "LIGHTS", "LEDS TAB", "HEAD/TAIL LIGHTS: effects, colors, brightness (RGB LEDs like Thor), SNOOZE. STATUS BAR: idle and riding animations. Linked with Refloat's settings."],
             ["▮", "BATTERY GAUGE", "LEDS › BATTERY GAUGE", "Pick cells and pack, then APPLY, for a battery % you can trust. Saved per board."],
             ["♬", "BEEPER", "SETTINGS › RIDE › BEEPER", "Controller beeper, TEST BEEP and PERSISTENT FATAL BEEP: Settings › RIDE. The light module's beeper: LEDS › BEEPER."],
-            ["↻", "UPDATES", "LEDS › UPDATES", "NEW: update your light module (LCM) right from Refloat Glow over Bluetooth. No laptop, no cables, just a few taps. New Refloat Glow releases show up here too and install with one OK. (Your LCM needs the SLCM base firmware for Bluetooth updates.)", "updates"],
+            ["↻", "UPDATES", "SETTINGS › UPDATES", "New Refloat Glow releases show up here and install with one OK. SLCM light modules update here too, over Bluetooth (needs the SLCM base firmware)."],
             ["⛨", "GHOSTING PROTECTION", "SETTINGS › WATCHDOG", "Refloat Glow watches both footpad sensors while your board is parked on its tail. A pad that keeps reading high with nobody on it gets a warning; both pads stuck = ghosting alert. One failed pad? WATCHDOG's emergency setting can switch it off until you replace the sensor."],
             ["★", "CREDIT WHERE IT'S DUE", "THE ORIGINAL", "Refloat Glow builds on Refloat by Lukáš Hrázký (lukash), which itself builds on the Float package by Mitch Lustig, Dado Mista and Nico Aleman. Their work made this project possible. Full credit and appreciation go to the original developers and community.", "credit"],
             ["⚠", "SAME RIDE", "RIDE WITH CONFIDENCE", "Underneath the new interface, Refloat Glow retains Refloat 1.2.3's core riding behavior, including balance, pushback, footpad handling and alerts. Most additions focus on customization, lighting and sounds. Optional settings such as SPEED CAP can change how your board behaves, so review them carefully."]
@@ -14827,7 +14842,7 @@ Item {
 
                             Item {
                                 anchors.horizontalCenter: parent.horizontalCenter
-                                width: rinkTour.hasSpot ? 1.1 * unit : tourPage.demo === "updates" ? 1.5 * unit : 2.2 * unit
+                                width: rinkTour.hasSpot ? 1.1 * unit : 2.2 * unit
                                 height: width
                                 Rectangle {
                                     id: tourRing
@@ -14850,7 +14865,7 @@ Item {
                                     anchors.centerIn: parent
                                     text: modelData[0]
                                     color: "#d6ffe4"
-                                    font.pixelSize: (rinkTour.hasSpot ? 0.48 : tourPage.demo === "updates" ? 0.65 : 0.95) * unit
+                                    font.pixelSize: (rinkTour.hasSpot ? 0.48 : 0.95) * unit
                                 }
                                 Glow {
                                     anchors.fill: tourGlyph
@@ -19675,31 +19690,6 @@ Item {
                                         + " \u00B7 " + batteryCurve.parallel + "P \u00B7 " + batteryCurve.styleNames[swSettings.batStyle + 1]
                                     : "VESC BATTERY %"
                                 onClicked: ledWindow.show("battery")
-                            }
-                        }
-
-                        // Refloat Glow: CHECK FOR UPDATES (package + SLCM on GitHub)
-                        // rf130: SLCM boards only (not in the Refloat view)
-                        GridLayout {
-                            visible: slcmDetect.present
-                            width: parent.width
-                            columns: 2
-                            rowSpacing: 0.18 * unit
-                            columnSpacing: 0.18 * unit
-
-                            LedTile {
-                                id: slcmUpdTile  // rf166: Onboarding Tour target
-                                Layout.columnSpan: 2
-                                title: "UPDATES"
-                                glyph: "\u21BB"
-                                lit: updater.pkgFit === "newer" || updater.lcmNew
-                                summary: updater.phase === 1 ? "CHECKING..."
-                                    : updater.phase !== 2 ? "CHECK FOR UPDATES"
-                                    : updater.pkgFit === "newer" && updater.lcmNew ? "PACKAGE + LCM UPDATE AVAILABLE"
-                                    : updater.pkgFit === "newer" ? "PACKAGE UPDATE AVAILABLE"
-                                    : updater.lcmNew ? "LCM UPDATE AVAILABLE"
-                                    : "UP TO DATE \u00B7 CHECK AGAIN"
-                                onClicked: ledWindow.show("updates")
                             }
                         }
 

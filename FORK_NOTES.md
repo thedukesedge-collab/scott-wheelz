@@ -2989,3 +2989,14 @@ UI only (ui.qml.in + simulator); no firmware change.
   it looks (hardware NOT VERIFIED).
 - Onboarding Tour HOME SCREEN text updated (bulb tap / hold, full screen).
 - UI only. No board code changed.
+
+### UPDATES moved to Settings (v1.2.3-rf247)
+- UPDATES left SUW › LEDS (where only SLCM boards had it) and is now the
+  fifth Settings (gear) tab, on its own line under SETUP / PREFERENCES /
+  RIDE / WATCHDOG. Every board can check for and install package updates.
+  The light module (SLCM) box shows only when an SLCM is found. Same updater,
+  same prompts, same install paths.
+- Onboarding Tour UPDATES page: now SETTINGS › UPDATES, spotlights the
+  gear, shorter text; its unused picture code removed. LCM tools hint says
+  "Settings › UPDATES".
+- UI only. No board code changed. Screen code: 122,830 of 122,880 bytes.

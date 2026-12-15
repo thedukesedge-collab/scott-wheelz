@@ -429,7 +429,7 @@
             <div class="ledTile" data-w="sound"><span class="g">&#9834;</span><b>BEEPER</b><small id="ltSound"></small><i>&#8250;</i></div>
             <div class="ledTile" data-w="battery"><span class="g">&#9646;</span><b>BATTERY GAUGE</b><small id="ltBat"></small><i>&#8250;</i></div>
           </div></div>
-          <div class="ledTiles" id="updTileBox"><div class="ledTile wide" data-w="updates"><span class="g">&#8635;</span><b>UPDATES</b><small id="ltUpd">CHECK FOR UPDATES</small><i>&#8250;</i></div></div>
+          <div class="ledTiles" id="updTileBox" style="display:none!important"><small id="ltUpd"></small></div><!-- rf247: UPDATES moved to Settings -->
           <div id="nonRgbBox" style="display:none"><div class="pills"><div class="pill" id="nonRgbP"></div></div><p class="ledHint" style="text-align:center">For plain (single-color) lights: HEAD/TAIL LIGHTS shows only on / off and brightness. Board settings don't change.</p></div><!-- rf175 -->
           <div style="height:22px"></div>
           <div id="lcmTools"><span id="lcmToolsText">LCM firmware tools</span><i id="lcmToolsFill"></i></div>
@@ -925,7 +925,7 @@ const TOUR = [
   ["◉", "LIGHTS", "LEDS TAB", "HEAD/TAIL LIGHTS: effects, colors, brightness (RGB LEDs like Thor), SNOOZE. STATUS BAR: idle and riding animations. Linked with Refloat's settings."],
   ["▮", "BATTERY GAUGE", "LEDS › BATTERY GAUGE", "Pick cells and pack, then APPLY, for a battery % you can trust. Saved per board."],
   ["♬", "BEEPER", "SETTINGS › RIDE › BEEPER", "Controller beeper, TEST BEEP and PERSISTENT FATAL BEEP: Settings › RIDE. The light module's beeper: LEDS › BEEPER."],
-  ["↻", "UPDATES", "LEDS › UPDATES", "NEW: update your light module (LCM) right from Refloat Glow over Bluetooth. No laptop, no cables, just a few taps. New Refloat Glow releases show up here too and install with one OK. (Your LCM needs the SLCM base firmware for Bluetooth updates.)", "updates"],
+  ["↻", "UPDATES", "SETTINGS › UPDATES", "New Refloat Glow releases show up here and install with one OK. SLCM light modules update here too, over Bluetooth (needs the SLCM base firmware)."],
   ["⛨", "GHOSTING PROTECTION", "SETTINGS › WATCHDOG", "Refloat Glow watches both footpad sensors while your board is parked on its tail. A pad that keeps reading high with nobody on it gets a warning; both pads stuck = ghosting alert. One failed pad? WATCHDOG's emergency setting can switch it off until you replace the sensor."],
   ["★", "CREDIT WHERE IT'S DUE", "THE ORIGINAL", "Refloat Glow builds on Refloat by Lukáš Hrázký (lukash), which itself builds on the Float package by Mitch Lustig, Dado Mista and Nico Aleman. Their work made this project possible. Full credit and appreciation go to the original developers and community.", "credit"],
   ["⚠", "SAME RIDE", "RIDE WITH CONFIDENCE", "Underneath the new interface, Refloat Glow retains Refloat 1.2.3's core riding behavior, including balance, pushback, footpad handling and alerts. Most additions focus on customization, lighting and sounds. Optional settings such as SPEED CAP can change how your board behaves, so review them carefully."]
@@ -953,7 +953,7 @@ function tourShow() {
 function tourShowDemo() {
   const demo = TOUR[tourI][4];
   $('tourDemo').innerHTML = demo === 'updates' && !tourReal
-    ? '<div class="path">SWIPE UP › LEDS › UPDATES</div><div class="chk">↻ CHECK FOR UPDATES</div>'
+    ? '<div class="path">SETTINGS › UPDATES</div><div class="chk">↻ CHECK FOR UPDATES</div>'
       + '<div class="lanes"><div class="lane" style="border-color:var(--green)"><b style="color:var(--green)">PACKAGE</b><i>UPDATE PACKAGE</i>downloads and installs it after you OK it, board at rest</div>'
       + '<div class="lane"><b>LIGHT MODULE</b><i>FLASH UPDATE</i>SLCM over Bluetooth, board at rest</div></div>'
       + '<div class="note">Shown when an SLCM light module is connected. Tagged releases (DEV builds too with DEV BUILDS on); the tour never downloads or installs anything.</div>'
@@ -965,7 +965,7 @@ function tourShowDemo() {
 const TOUR_STEPS = [null, [-1, ['speedoWrap']], [0, ['tabs']], [-1, ['horn']], [-1, ['btnSettings']], [2, ['padTiles']], [2, [() => $('mxRec').parentElement]],
   [2, [() => $('padPlay').parentElement, () => $('mxRec').parentElement]], [1, [() => $('myMelOpen').parentElement]], [4, ['pgStyle']],
   [5, [() => $('ltHead').closest('.ledTiles')]], [5, [() => $('ltBat').closest('.ledTile')]], [-1, ['btnSettings']],
-  [5, [() => $('ltUpd').closest('.ledTile')]], [-1, ['btnSettings']], null, null];
+  [-1, ['btnSettings']], [-1, ['btnSettings']], null, null];
 let tourSaved = null, tourTarget = null, tourReal = false, tourRaf = 0, tourSettle = 0;
 const tourVis = el => !!el && el.offsetParent !== null && el.getBoundingClientRect().height > 0;
 // rf168: the target is picked right away and the spotlight / card stay up while
@@ -3909,6 +3909,7 @@ renderDmf();
   function openWd() { $('btnSettings').click(); setTimeout(() => { const t = document.querySelector('#modalBox [data-tab="3"]'); if (t) t.click(); }, 30); }
   window.openWatchdog = openWd;
   window.__simP = () => P;  // for automated checks
+  const updSec = document.querySelector('.ledSec[data-s="updates"]');  // rf247
 
   // ---------- Settings: WATCHDOG tab, PREFERENCES › MAX AIR / UI ----------
   $('btnSettings').addEventListener('click', () => setTimeout(() => {
@@ -3916,6 +3917,10 @@ renderDmf();
     if (!tabs || !p2 || box.querySelector('[data-tab="3"]')) return;
     const t = document.createElement('div'); t.className = 'pill'; t.dataset.tab = '3'; t.textContent = 'WATCHDOG'; tabs.appendChild(t);
     const pg = document.createElement('div'); pg.dataset.pg = '3'; pg.style.cssText = 'display:none;max-height:52vh;overflow:auto'; p2.after(pg);
+    // rf247: UPDATES moved here from LEDS (all boards)
+    const t4 = document.createElement('div'); t4.className = 'pill'; t4.dataset.tab = '4'; t4.textContent = 'UPDATES'; tabs.appendChild(t4);
+    const pg4 = document.createElement('div'); pg4.dataset.pg = '4'; pg4.style.cssText = 'display:none;max-height:52vh;overflow:auto'; pg.after(pg4);
+    updSec.style.display = 'block'; pg4.appendChild(updSec); if (typeof updPaint === 'function') updPaint();
     box.querySelectorAll('[data-tab]').forEach(x => x.onclick = () => {
       box.querySelectorAll('[data-tab]').forEach(y => y.classList.toggle('on', y === x));
       box.querySelectorAll('[data-pg]').forEach(g => g.style.display = g.dataset.pg === x.dataset.tab ? '' : 'none');
