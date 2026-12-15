@@ -1539,8 +1539,6 @@ Item {
                 var assets = j.assets || [];
                 for (var i = 0; i < assets.length; i++) {
                     var n = assets[i].name || "";
-                    var ui = /^ui-([0-9a-f]{12})\.bin$/.exec(n);  // rf242: screen-only image, named by its board code
-                    if (ui) { r.uiUrl = assets[i].browser_download_url; r.uiNative = ui[1]; }
                     if (n === "refloatglow.vescpkg") r.pkgUrl = assets[i].browser_download_url;
                     else if (n === "SLCM.hex") r.hexUrl = assets[i].browser_download_url;
                     else {
@@ -1563,10 +1561,6 @@ Item {
         readonly property string devTag: "dev-build"  // 1.3 line: dev-build-1.3
         property var dev: null  // {version, sha, pkgUrl, name} of the DEV build
         property int pkgSt: 0  // 0 -, 1 downloading, 2 ready, 3 installing, 4 done, 5 failed
-        // rf242: this package's board code (C + Lisp) fingerprint; an update with
-        // the same one only rewrites the screen (QML), the board code keeps running
-        readonly property string nativeId: "{{NATIVE_ID}}"
-        property bool pkgUi: false   // the download is a screen-only image
         property real pkgProg: 0     // install progress 0..1
         property string pkgMsg: ""
         property var pkgData: null
@@ -1578,8 +1572,8 @@ Item {
         // what UPDATE PACKAGE installs: the rider release, or (DEV BUILDS on)
         // a newer DEV build
         readonly property var offer: {
-            var r = rel && rel.pkgUrl && pkgFit === "newer" ? {version: rel.version, url: rel.pkgUrl, ref: rel.tag, dev: false, ui: rel.uiNative === nativeId ? rel.uiUrl : ""} : null;
-            var d = swSettings.devUpdates && dev && dev.pkgUrl && newer(dev.version) ? {version: dev.version, url: dev.pkgUrl, ref: dev.sha, dev: true, ui: dev.uiNative === nativeId ? dev.uiUrl : ""} : null;
+            var r = rel && rel.pkgUrl && pkgFit === "newer" ? {version: rel.version, url: rel.pkgUrl, ref: rel.tag, dev: false} : null;
+            var d = swSettings.devUpdates && dev && dev.pkgUrl && newer(dev.version) ? {version: dev.version, url: dev.pkgUrl, ref: dev.sha, dev: true} : null;
             if (d && r) {
                 var a = parsePkg(d.version), b = parsePkg(r.version);
                 return (cmpBase(a.base, b.base) || (a.rf - b.rf)) > 0 ? d : r;
@@ -1596,8 +1590,6 @@ Item {
                 if (!m) return;
                 var d = {version: m[1], sha: j.target_commitish || "", pkgUrl: "", name: j.name};
                 (j.assets || []).forEach(function(a) {
-                    var ui = /^ui-([0-9a-f]{12})\.bin$/.exec(a.name || "");
-                    if (ui) { d.uiUrl = a.browser_download_url; d.uiNative = ui[1]; }
                     if (/\.vescpkg$/.test(a.name || "")) d.pkgUrl = a.browser_download_url;
                 });
                 dev = d;
@@ -1613,10 +1605,9 @@ Item {
             pkgSt = 1;
             pkgData = null;
             pkgNews = "";
-            pkgUi = o.ui !== "";
-            pkgMsg = "Downloading Refloat Glow " + o.version + (pkgUi ? " (screen only)..." : "...");
+            pkgMsg = "Downloading Refloat Glow " + o.version + "...";
             var r = new XMLHttpRequest();
-            r.open("GET", pkgUi ? o.ui : o.url, true);
+            r.open("GET", o.url, true);
             r.responseType = "arraybuffer";
             r.onreadystatechange = function() {
                 if (r.readyState !== XMLHttpRequest.DONE || pkgSt !== 1) return;
@@ -1624,9 +1615,7 @@ Item {
                 var b = r.status === 200 && r.response ? new Uint8Array(r.response) : null;
                 // a .vescpkg is Qt-compressed: 4-byte size, then a zlib stream
                 var size = b && b.length > 8 ? ((b[0] << 24) | (b[1] << 16) | (b[2] << 8) | b[3]) >>> 0 : 0;
-                // screen-only image: size, CRC, flags 1, then the Qt-compressed QML
-                var okUi = !!b && b.length > 20000 && b.length < 122900 && size === b.length - 8 && b[6] === 0 && b[7] === 1 && b[12] === 0x78;
-                if (pkgUi ? !okUi : (!b || b.length < 20000 || b.length > 4000000 || b[4] !== 0x78 || size < b.length || size > 32000000)) {
+                if (!b || b.length < 20000 || b.length > 4000000 || b[4] !== 0x78 || size < b.length || size > 32000000) {
                     pkgSt = 5;
                     pkgMsg = "Download failed (" + (b ? "not a valid package" : r.status === 0 ? "no connection" : "HTTP " + r.status) + "). Nothing was changed.";
                     return;
@@ -1667,48 +1656,8 @@ Item {
             pkgSt = 3;
             pkgProg = 0;
             swSettings.justUpdated = pkgPrompt.ver;  // rf243: the new screen says so
-            pkgMsg = (pkgUi ? "Updating the screen (the board code keeps running)" : "Installing") + "... keep the phone next to the board and VESC Tool open.";
+            pkgMsg = "Installing... keep the phone next to the board and VESC Tool open.";
             pkgGo.start();  // lets the screen show the message first
-        }
-        // rf242: screen-only install = VESC Tool's own QML upload steps (erase,
-        // then 384-byte writes, each acknowledged; 5 tries each)
-        property int uiOff: -1
-        property int uiTry: 0
-        function uiNext() {
-            var n = Math.min(384, pkgData.byteLength - uiOff);
-            pkgProg = uiOff / pkgData.byteLength;
-            vescCommands.qmlUiWrite(pkgData.slice(uiOff, uiOff + n), uiOff);
-            uiTimer.interval = 1500;
-            uiTimer.restart();
-        }
-        function uiDone(ok) {
-            uiTimer.stop();
-            pkgData = null;
-            pkgSt = ok ? 4 : 5;
-            pkgProg = ok ? 1 : pkgProg;
-            if (!ok) swSettings.justUpdated = "";
-            pkgMsg = ok ? "Screen updated. VESC Tool reloads it in a moment (reconnect if it doesn't)."
-                : "The screen update didn't finish (the board code is untouched). UPDATE PACKAGE again, or use VESC Packages.";
-            if (ok) uiReload.start();
-        }
-        property Timer uiTimer: Timer { onTriggered: updater.uiOff < 0 || ++updater.uiTry >= 5 ? updater.uiDone(false) : updater.uiNext() }
-        property Timer uiReload: Timer { interval: 1200; onTriggered: VescIf.reloadFirmware() }
-        property Connections uiConns: Connections {
-            target: vescCommands
-            function onEraseQmluiResReceived(ok) {
-                if (updater.pkgSt !== 3 || !updater.pkgUi || updater.uiOff !== -1) return;
-                if (!ok) return updater.uiDone(false);
-                updater.uiOff = 0;
-                updater.uiNext();
-            }
-            function onWriteQmluiResReceived(ok, offset) {
-                if (updater.pkgSt !== 3 || !updater.pkgUi || offset !== updater.uiOff) return;
-                if (!ok) return updater.uiDone(false);
-                updater.uiTry = 0;
-                updater.uiOff += Math.min(384, updater.pkgData.byteLength - updater.uiOff);
-                if (updater.uiOff >= updater.pkgData.byteLength) updater.uiDone(true);
-                else updater.uiNext();
-            }
         }
         // full install: VESC Tool's progress (signals missing in older versions)
         property Connections pkgProgConns: Connections {
@@ -1720,7 +1669,6 @@ Item {
         property Timer pkgGo: Timer {
             interval: 300
             onTriggered: {
-                if (updater.pkgUi) { updater.uiOff = -1; updater.uiTry = 0; vescCommands.qmlUiErase(updater.pkgData.byteLength - 8 + 100); uiTimer.interval = 8000; uiTimer.restart(); return; }
                 var ok = packageLoader.installVescPackage(updater.pkgData);
                 updater.pkgData = null;
                 updater.pkgSt = ok ? 4 : 5;
@@ -3039,7 +2987,6 @@ Item {
             }
 
             packageConnectionWatchdog.restart();
-            bootT.mark("data");  // rf243
         }
     }
 
@@ -7610,7 +7557,7 @@ Item {
 
     Timer {
         id: onStartupTimer
-        interval: 20000  // rf243: was 10 ms; not in the way of startup
+        interval: 10  // rf248: back to upstream's 10 ms (user)
 
         onTriggered: {
             updateChecker.check();
@@ -7651,7 +7598,6 @@ Item {
             }
             swSettings.justUpdated = "";
         }
-        Qt.callLater(function() { bootT.mark("built"); });
         // rf150: the notice waits until this package's tab is on screen
         // (startNoticeTimer), then the tour as before
         if (swSettings.hideDisclaimerVer !== "{{VERSION}}") startNoticeTimer.start();  // rf104: again after every update
@@ -7745,17 +7691,6 @@ Item {
     // Tool does for full-screen packages; the corner button (X) gives them
     // back, the same button brings full screen back (saved)
     property bool selectMe: false  // rf243: select this tab once found
-    // rf243: startup timing (from this screen's creation), PREFERENCES
-    QtObject {
-        id: bootT
-        readonly property real t0: Date.now()
-        property real built: 0
-        property real data: 0
-        property real cfg: 0
-        function mark(k) { if (!bootT[k]) bootT[k] = Date.now() - t0; }
-        function f(v) { return v ? (v / 1000).toFixed(1) + " s" : "-"; }
-        readonly property string text: "STARTUP: screen %1 · first data %2 · Refloat settings %3".arg(f(built)).arg(f(data)).arg(f(cfg))
-    }
     readonly property var appWin: ApplicationWindow.window
     readonly property bool fsOn: swSettings.fullScreen && !!appWin && !!swipeLock.sv && swipeLock.mine >= 0 && swipeLock.sv.currentIndex === swipeLock.mine
     // rf246: full screen keeps VESC Tool's tab bar and bottom bar, smaller and
@@ -8396,7 +8331,6 @@ Item {
                                 }
                             }
                             SetupDescription { text: "Lit = shown. Off, the home screen is simpler and the dial gets the room." }
-                            SetupDescription { text: bootT.text }  // rf243
                         }
 
                         // rf182: MAX AIR (ported from FloPilot)
@@ -9580,7 +9514,7 @@ Item {
         function refresh() {
             var c = packageConfig.pkgConfig;
             known = !!c && VescIf.isPortConnected() && state.pkgState !== state.s_Connecting;
-            if (known) { bootT.mark("cfg"); if (!pushbackCfg.loaded) pushbackCfg.load(); }  // rf243, rf244
+            if (known && (swSettings.hudStats & 16) && !pushbackCfg.loaded) pushbackCfg.load();  // rf248: only for the PUSHBACK chip
             if (!c) return;
             // duty / speed pushback (the nose lift): Refloat lifts to
             // tiltback_duty_angle at either threshold; 0 = no lift (Refloat
@@ -13238,7 +13172,6 @@ Item {
                 font.pixelSize: fontSizeSmall
                 text: (pkgPrompt.dev ? "DEV build: bench testing only, NOT for riding.\n\n" : "")
                     + (updater.pkgNews ? updater.pkgNews + "\n\n" : "")
-                    + (updater.pkgUi ? "SCREEN ONLY: the board code is the same, so only the screen is rewritten (faster; the board code keeps running).\n\n" : "")
                     + "You have " + lcmFw.pkgVersion + ". INSTALL puts " + pkgPrompt.ver + " on the board with VESC Tool's package installer (same as VESC Packages). "
                     + "Board on and stopped, phone next to it: the board won't balance while it installs (under a minute). Refloat settings are kept; a Backup Configs first is still a good idea. "
                     + "VESC Tool reloads this screen when it's done."

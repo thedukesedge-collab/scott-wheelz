@@ -2927,21 +2927,20 @@ function pkgPrompt(of) {
   modal('<h3 style="color:' + (of.dev ? '#FFB300' : 'var(--green)') + '">&#10004; PACKAGE ' + of.version + ' DOWNLOADED</h3><p style="white-space:pre-line">'
     + (of.dev ? 'DEV build: bench testing only, NOT for riding.\n\n' : '')
     + 'WHAT’S NEW (pretend)\n• rf' + pkgParse(of.version)[3] + ': the changes since your version, from the changelog\n\n'
-    + 'SCREEN ONLY (pretend): the board code is the same, so only the screen is rewritten (faster; the board code keeps running).\n\n'
     + 'You have ' + PKG_VER + '. INSTALL puts ' + of.version + ' on the board with VESC Tool’s package installer (same as VESC Packages). Board on and stopped, phone next to it: the board won’t balance while it installs (under a minute). Refloat settings are kept; a Backup Configs first is still a good idea. VESC Tool reloads this screen when it’s done.</p>'
     + '<div class="btns"><button data-close>LATER</button><button class="pri" data-ok>INSTALL</button></div>', () => {
       if (S.mode === 'running' || Math.abs(S.erpm || 0) > 300) { UPD.pkMsg = 'Connect the board and keep it stopped (not balancing or rolling), then UPDATE PACKAGE again.'; toast('Only with the board stopped'); return updPaint(); }
-      UPD.pk = 3; UPD.pkMsg = 'Updating the screen (the board code keeps running)... keep the phone next to the board and VESC Tool open.'; updPaint();
+      UPD.pk = 3; UPD.pkMsg = 'Installing... keep the phone next to the board and VESC Tool open.'; updPaint();
       // rf242: progress bar (the real one follows VESC Tool's upload)
       $('updProg').style.display = ''; let pr = 0;
       const tk = setInterval(() => { pr = Math.min(1, pr + 0.04); $('updProgF').style.width = (pr * 100) + '%';
-        if (pr >= 1) { clearInterval(tk); $('updProg').style.display = 'none'; UPD.pk = 4; UPD.pkMsg = 'Screen updated (pretend). VESC Tool reloads it in a moment.'; updPaint(); toast('\u2714 UPDATE SUCCESSFUL (the new screen opens on this tab, no start notice / tour)'); } }, 120);
+        if (pr >= 1) { clearInterval(tk); $('updProg').style.display = 'none'; UPD.pk = 4; UPD.pkMsg = 'Installed (pretend). VESC Tool reloads the package in a moment.'; updPaint(); toast('\u2714 UPDATE SUCCESSFUL (the new screen opens on this tab, no start notice / tour)'); } }, 120);
     });
 }
 function fsDraw() { const on = P.fullScreen !== false;
   $('fsBtn').style.backgroundImage = 'url("data:image/svg+xml,' + encodeURIComponent(on ? '<svg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 10 10\'><path d=\'M2 2 8 8M8 2 2 8\' stroke=\'%23ead6ff\' stroke-width=\'1.2\' stroke-linecap=\'round\'/></svg>' : '<svg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 10 10\'><path d=\'M1 3V1h2M7 1h2v2M1 7v2h2M7 9h2V7\' stroke=\'%23ead6ff\' stroke-width=\'1.2\' fill=\'none\' stroke-linecap=\'round\'/></svg>').replace(/%2523/g, '%23') + '")'; }
 $('pbHome').onclick = () => numPad('PUSHBACK AT (0 = OFF)', Math.round(((P.hap && P.hap.spd) || 0) * 0.621371), 0, 62, 'mph', v => { P.hap = P.hap || {}; P.hap.spd = Math.round(v / 0.621371); save(); layout(); toast('Saved while stopped (pretend)'); });
-$('fsBtn').onclick = e => { e.stopPropagation(); P.fullScreen = P.fullScreen === false; save(); fsDraw(); toast(P.fullScreen ? 'Full screen: VESC Tool\u2019s tab and connection bars hidden' : 'VESC Tool\u2019s tab and connection bars back'); };
+$('fsBtn').onclick = e => { e.stopPropagation(); P.fullScreen = P.fullScreen === false; save(); fsDraw(); toast(P.fullScreen ? 'Full screen: VESC Tool\u2019s bars small and neon (on the phone)' : 'VESC Tool\u2019s bars as normal'); };
 fsDraw();
 $('updPage').onclick = () => window.open(UPD.rel && UPD.rel.page || 'https://github.com/' + UPD_REPO + '/releases/latest', '_blank');
 document.querySelectorAll('#updSim .pill').forEach(x => x.onclick = () => { P.updSim = x.dataset.k; save(); UPD.rel = null; UPD.phase = 0; UPD.msg = ''; UPD.dl = 0; UPD.dlMsg = ''; updPaint(); });

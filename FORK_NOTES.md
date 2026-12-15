@@ -3000,3 +3000,18 @@ UI only (ui.qml.in + simulator); no firmware change.
   gear, shorter text; its unused picture code removed. LCM tools hint says
   "Settings › UPDATES".
 - UI only. No board code changed. Screen code: 122,830 of 122,880 bytes.
+
+### Startup / update speed-ups taken back out (v1.2.3-rf248)
+- User: the speed-up attempts did more harm than good (failed screen reads,
+  dropped out of VESC Tool); back to the original way.
+- UPDATES always installs the full package with VESC Tool's own installer
+  again (as before rf242). The screen-only write (rf242: QML erase / write
+  and VESC Tool reload) is gone, and CI no longer publishes ui-*.bin.
+  The progress bar during the full install stays (VESC Tool's own signal).
+- Upstream's Package Store check runs 10 ms after start again (rf243 had
+  moved it to 20 s). The STARTUP timing line in PREFERENCES is gone.
+- Refloat's pushback settings are read at connect only when the PUSHBACK
+  home chip is on (rf244 read them on every connect).
+- Kept: UPDATE SUCCESSFUL banner, TILT timer only while TILT is shown.
+- Simulator: pretend install wording the same as the real one.
+- UI and CI only. No board code changed.
