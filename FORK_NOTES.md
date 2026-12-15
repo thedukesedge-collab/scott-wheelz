@@ -2610,3 +2610,26 @@ rider releases are tags `v1.3.x-rfN`, never marked "latest".
 - Same as 1.2.3-rf234. To fit (122,875 of 122,880 bytes): more texts
   shortened (ours and a few of Refloat's own UI hints) and the SLCM
   WHAT'S NEW list drops revisions before r32.
+
+### Caught up with 1.2.3-rf258 (v1.3.1-rf31)
+- User: bring 1.3 up to date with 1.2.3 and save room the same way. The
+  screen code from 1.2.3-rf235 to rf258 was merged in (3-way, from the
+  rf234 state both lines shared), keeping 1.3's own realtime data names
+  (speed, current, motor_temp, mosfet_temp, batt_current) and its own
+  shorter texts. Now in 1.3 too: car-style H/C temp gauges by the dial,
+  Tesla-style power bar, HOME SCREEN EXTRAS (BATTERY AMPS, PITCH / BAL,
+  WH/MI, TILT, PUSHBACK chip; all off by default), bulb (tap = head / tail,
+  hold = LIGHT CONTROL with ALL / HEAD/TAIL / STATUS and a brightness
+  slider), full screen on by default with VESC Tool's tab bar and bottom
+  bar small and neon, UPDATES in Settings (all boards) with an install
+  progress bar and UPDATE SUCCESSFUL banner, REFLOAT LIGHTS title, MAX AIR
+  between TOP SPEED and MAX DUTY, the steep-pitch side view, READY's
+  smaller tap area (POSI fix), the settings-save retry, shorter HORN.
+- Fix (same as 1.2.3-rf256): commands 131 (MAX AIR) and 132 (hands-free
+  horn) now reach the package's handler (src/main.c: range 120-132).
+- Room: tools/qml_short_ids.py build step, dead code out (as 1.2.3-rf252
+  / rf253, with the same CI check that the screen loads); upstream's
+  unused "New Package Version" window removed. 120,804 of 122,880 bytes.
+- Also fixed: UPDATE PACKAGE's "board stopped" check read a 1.2.3 data
+  name (motor.speed) that 1.3 doesn't send; now speed.
+- Simulator: the same merge. Hardware NOT VERIFIED.

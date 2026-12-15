@@ -27,8 +27,10 @@ PACKAGE_NAME=`cat package_name | cut -c-20`
 
 ifeq ($(strip $(MINIFY_QML)),1)
     MINIFY_CMD="./rjsmin.py"
+    SHORT_IDS_CMD=python3 tools/qml_short_ids.py
 else
     MINIFY_CMD="cat"
+    SHORT_IDS_CMD=cat
 endif
 
 package_README-gen.md: package_README.md version
@@ -57,7 +59,7 @@ ui.qml: ui.qml.in package_name version $(LCM_FW_DEP)
 	python3 lcm/tools/embed_lcm_fw.py $< "$(LCM_FW_DEP)" `sh lcm/tools/lcm_version.sh` | \
 	sed "s/{{PACKAGE_NAME}}/${PACKAGE_NAME}/g" | \
 	sed "s/{{VERSION}}/${VERSION}/g" | \
-	${MINIFY_CMD} > $@
+	${MINIFY_CMD} | ${SHORT_IDS_CMD} > $@
 
 clean:
 	rm -f refloatglow.vescpkg package_README-gen.md ui.qml

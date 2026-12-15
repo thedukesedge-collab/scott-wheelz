@@ -443,18 +443,6 @@ Item {
             changed();
         }
         // field helpers: engine, colors, pattern
-        function customField(f) {
-            var c0 = custom()[0];
-            return f === 0 ? (c0 & 1) : f === 1 ? ((c0 >> 1) & 7) : ((c0 >> 4) & 7);
-        }
-        function setCustomField(f, v) {
-            var c0 = custom()[0];
-            if (f === 0) c0 = (c0 & ~1) | (v & 1);
-            else if (f === 1) c0 = (c0 & ~0x0E) | ((v & 7) << 1);
-            else c0 = (c0 & ~0x70) | ((v & 7) << 4);
-            if (f === 0) c0 &= ~0x70;  // pattern lists differ: start at the first
-            setCustom(0, c0);
-        }
         // what 0 does depends on where it's used: idle / boot / shutdown show the
         // standard battery + footpad display, riding and snooze show nothing
         // (riding still shows a low battery)
@@ -569,6 +557,9 @@ Item {
         // riding and idle. controller-driven LEDs follow via its lights control,
         // an SLCM via the VP flags.
         readonly property bool quickAvailable: lights.enabled || slcmDetect.present || swSettings.ledConfigured
+        // rf235: the home screen's light buttons (Settings › PREFERENCES)
+        // rf244: shown in the LIGHT CONTROL panel (bulb button) when it's open
+        readonly property int homeBtns: quickAvailable && swSettings.lightPanel ? swSettings.homeLights & 7 : 0
         readonly property bool allOn: swSettings.ledHeadlights && swSettings.ledStatusBar && (!lights.enabled || lights.on)
         readonly property string overrideText: !quickAvailable ? ""
             : (!swSettings.ledHeadlights && !swSettings.ledStatusBar) || (lights.enabled && !lights.on) ? "ALL LIGHTS OFF"
@@ -722,7 +713,6 @@ Item {
         // swaps front and rear when riding backwards. Only shown when Refloat's
         // LEDs drive strips (hardware.leds.mode INTERNAL or BOTH, a front or rear strip).
         readonly property var rgbBars: ["headlights", "taillights", "front", "rear"]
-        readonly property var rgbBarNames: ["HEAD", "TAIL", "FRONT", "REAR"]
         property var rgb: [{}, {}, {}, {}]  // {mode, c1, c2, speed, bri}
         property var rgbSnap: [{}, {}, {}, {}]
         property bool rgbLifted: false  // leds.lights_off_when_lifted
@@ -1554,6 +1544,7 @@ Item {
         readonly property string devTag: "dev-build-1.3"
         property var dev: null  // {version, sha, pkgUrl, name} of the DEV build
         property int pkgSt: 0  // 0 -, 1 downloading, 2 ready, 3 installing, 4 done, 5 failed
+        property real pkgProg: 0     // install progress 0..1
         property string pkgMsg: ""
         property var pkgData: null
         property string pkgNews: ""
@@ -1581,12 +1572,14 @@ Item {
                 var m = j && /(\d+\.\d+\.\d+-rf\d+)/.exec(j.name || "");
                 if (!m) return;
                 var d = {version: m[1], sha: j.target_commitish || "", pkgUrl: "", name: j.name};
-                (j.assets || []).forEach(function(a) { if (/\.vescpkg$/.test(a.name || "")) d.pkgUrl = a.browser_download_url; });
+                (j.assets || []).forEach(function(a) {
+                    if (/\.vescpkg$/.test(a.name || "")) d.pkgUrl = a.browser_download_url;
+                });
                 dev = d;
             });
         }
         function stoppedNow() {
-            return VescIf.isPortConnected() && !mainItem.boardRunning && Math.abs(state.rtData["motor.speed"] || 0) < 0.8;
+            return VescIf.isPortConnected() && !mainItem.boardRunning && Math.abs(state.rtData["speed"] || 0) < 0.8;
         }
         function fetchPkg() {
             var o = offer;
@@ -1643,15 +1636,32 @@ Item {
                 return;
             }
             pkgSt = 3;
+            pkgProg = 0;
+            swSettings.justUpdated = pkgPrompt.ver;  // rf243: the new screen says so
             pkgMsg = "Installing... keep VESC Tool open.";
             pkgGo.start();  // lets the screen show the message first
         }
+        // full install: VESC Tool's progress (signals missing in older versions)
+        property Connections pkgProgConns: Connections {
+            target: packageLoader
+            ignoreUnknownSignals: true
+            function onPkgInstallProgress(bytes, total) { if (total > 0) updater.pkgProg = bytes / total; }
+            // rf250: VESC Tool 6.06 has no overall signal: screen part (QML
+            // writes, ~60 %), then the board code (Lisp upload)
+            function onLispUploadProgress(bytes, total) { if (updater.pkgSt === 3 && total > 0) updater.pkgProg = Math.max(updater.pkgProg, 0.6 + 0.4 * bytes / total); }
+        }
+        property Connections pkgQmlConns: Connections {
+            target: vescCommands
+            function onWriteQmluiResReceived(ok, offset) { if (updater.pkgSt === 3) updater.pkgProg = Math.max(updater.pkgProg, Math.min(0.6, 0.6 * offset / 124000)); }
+        }
+
         property Timer pkgGo: Timer {
             interval: 300
             onTriggered: {
                 var ok = packageLoader.installVescPackage(updater.pkgData);
                 updater.pkgData = null;
                 updater.pkgSt = ok ? 4 : 5;
+                if (!ok) swSettings.justUpdated = "";
                 updater.pkgMsg = ok ? "Installed. VESC Tool reloads the package (reconnect if not)."
                     : "The install didn't finish: UPDATE PACKAGE again, or use VESC Packages.";
             }
@@ -2105,9 +2115,9 @@ Item {
         }
     }
 
-    // 100hz for for UI updates
+    // 100hz for for UI updates (rf243: only while the TILT slider is shown)
     Timer {
-        running: true
+        running: swTiltRow.visible
         repeat: true
         interval: 10
         onTriggered: {
@@ -2233,6 +2243,8 @@ Item {
         property real fluxLinkage: mcConfig.getParamDouble("foc_motor_flux_linkage")
         property real tempMotorStart: mcConfig.getParamDouble("l_temp_motor_start")
         property real tempFetStart: mcConfig.getParamDouble("l_temp_fet_start")
+        property real tempMotorEnd: mcConfig.getParamDouble("l_temp_motor_end")  // rf236: temp gauges
+        property real tempFetEnd: mcConfig.getParamDouble("l_temp_fet_end")
         property real currentMin: mcConfig.getParamDouble("l_current_min")
         property real currentMax: mcConfig.getParamDouble("l_current_max")
         property real inCurrentMin: mcConfig.getParamDouble("l_in_current_min")
@@ -2245,6 +2257,10 @@ Item {
                 tempMotorStart = newParam;
             } else if (name === "l_temp_fet_start") {
                 tempFetStart = newParam;
+            } else if (name === "l_temp_motor_end") {
+                tempMotorEnd = newParam;
+            } else if (name === "l_temp_fet_end") {
+                tempFetEnd = newParam;
             } else if (name === "l_current_min") {
                 currentMin = newParam;
             } else if (name === "l_current_max") {
@@ -2618,7 +2634,6 @@ Item {
         readonly property int c_DATA_RECORD_HEADER: 42
         readonly property int c_DATA_RECORD_DATA: 43
         readonly property int c_SW_HORN: 120  // Refloat Glow
-        readonly property int c_FREESPIN_LIMIT: 121  // Refloat Glow
         readonly property int c_HORN_SETTINGS: 122  // Refloat Glow
         readonly property int c_PLAY_MELODY: 123  // Refloat Glow
         readonly property int c_MELODY_SET: 124  // Refloat Glow
@@ -2950,9 +2965,7 @@ Item {
                     if (pkSpeed === pkSpeed && pkSpeed > swSettings.peakSpeed) swSettings.peakSpeed = pkSpeed;
                     if (pkDuty === pkDuty && pkDuty > swSettings.peakDuty) swSettings.peakDuty = Math.min(1, pkDuty);
                 }
-                // rf182: WATCHDOG data age, MAX AIR jump detector
-                watchdog.lastRt = pkNow;
-                airTime.feed(pkNow, state.pkgState === state.s_Running, state.fpState !== state.fs_None, !!state.wheelslip, state.rtData["current"]);
+                watchdog.lastRt = pkNow;  // rf182: WATCHDOG data age
 
                 if (hasCharging) {
                     chargingInfo.current = getFloat16(dv, ind); ind += 2;
@@ -3005,7 +3018,6 @@ Item {
         property alias tuneSlotCount: prefTuneSlotCount.value
         property alias showTuneDiffCount: prefShowTuneDiffCount.checked
         property int plotMaxWindowMinutes: 30
-        property alias showWelcomeDialog: prefShowWelcomeDialog.checked
         property alias checkForNewVersions: prefCheckForNewVersions.checked
     }
 
@@ -3021,7 +3033,6 @@ Item {
         property string tuneColors: "{}"    // tune slot -> neon palette index (JSON)
         property int activeTuneSlot: 0      // last tune applied from this app (0 = none yet)
         // free-spin limiter (sent to the board, which doesn't save it)
-        property bool freespinOn: false
         property bool tempF: false  // show temperatures in °F (tap the engine icon)
         property bool sheetHintSeen: false  // rf211: "TAP OR SWIPE UP HERE" shown once, ever
         property bool dmfNoWarn: false  // rf212: "Don't show me again" on the DMF / POSI warnings
@@ -3065,7 +3076,6 @@ Item {
         property int slcmDutyFrom: 0  // rf203: SLCM riding duty bar start, 15-85 %, 0 = not set (70 %)
         property string boardProfiles: ""  // rf204: {board address: {setting: value}}, see boardProfile
         property bool ledDozeBreath: true  // headlights breathe in snooze (SLCM; off = dark)
-        property bool hideDisclaimer: false  // rf93 (unused since rf104)
         property string hideDisclaimerVer: ""  // rf104: "don't show again" for this package version only
         property bool tourSeen: false  // rf90: the tips & tricks tour opens once on first start
         property string tourSeenVer: ""  // rf170: the tour opens on the first open of each new version (SKIP to leave)
@@ -3091,7 +3101,6 @@ Item {
         property int ledStatusSnooze: 0  // rf109: status bar while snoozing: 0 breathe, 1 dim, 2 dark, 3 normal; rf111: 4-12 Refloat animation + 4
         property real hapticLast: 3  // rf108: strength brought back by HAPTIC FEEDBACK ON
         property real pbLastAngle: 5  // rf171: pushback angle brought back by PUSHBACK ON
-        property bool nonRgbHeadTail: false  // rf175: plain (single-color) head/tail lights: simple view
         property int rfBgLast: 1  // rf101: background color brought back by BACKGROUND ON (WHITE)  // rf86: controller-driven LEDs snooze after this many idle minutes (0 = never)
         property string ledCustom: ""  // CUSTOM animation, 8 numbers (JSON), see ledSender.custom()
         property int ledAnimBoot: 11
@@ -3101,7 +3110,6 @@ Item {
         property int hornSimpleVolume: 5      // 1-10 -> beep 0.4-4 V (rf81)
         property int bootMelodyVolume: 6      // 1-10 -> 0.25-2.5 V (capped low on purpose)
         property int hornSimplePitch: 3       // 1-10 -> beep 300-1000 Hz
-        property real freespinLimitKmh: 72.4  // 45 mph
         property bool speedo40Migrated: false  // one-time bump of a saved 30 mph dial to 40
         // ride peaks, kept until the board's trip counter resets (power cycle)
         // or you press and hold either readout
@@ -3118,6 +3126,11 @@ Item {
         property int wdTail: 10           // parked = tilted at least this (deg)
         property string wdData: "{}"      // per board: warning history, daily resting volts, emergency originals
         property bool devUpdates: false   // rf231: UPDATES also offers DEV builds (bench testing)
+        property bool fsNeon: true    // rf249: full screen = neon VESC Tool bars, on by default (new key: on for everyone once)
+        property string justUpdated: ""  // rf243: version being installed from UPDATES
+        property int homeLights: 7        // rf235: home light buttons shown: 1 ALL, 2 HEAD/TAIL, 4 STATUS
+        property bool lightPanel: false   // rf244: LIGHT CONTROL panel open
+        property int hudStats: 0          // rf238: home extras added back: 1 BATTERY AMPS, 2 PITCH / BALANCE, 4 WH/MI, 8 TILT, 16 PUSHBACK
     }
 
 
@@ -3135,345 +3148,13 @@ Item {
 
     }
 
-    component UIHint : Item {
-        id: hint
-        // Workaround: Dynamically added SwipeView items may be visible at x=0
-        // until SwipeView preloads them. Only show when properly positioned.
-        visible: SwipeView.view ? (SwipeView.isCurrentItem || SwipeView.isPreviousItem || SwipeView.isNextItem) : false
-        // Workaround 2: SwipeView may fail to position items added during
-        // Component.onCompleted. Use a binding to set x as a fallback.
-        x: SwipeView.view ? SwipeView.index * SwipeView.view.width : 0
 
-        property var target
-        property real targetX
-        property real targetY
-        property real targetWidth
-        property real targetHeight
 
-        property Settings settings
-        property string hintId
-        property bool shown
 
-        function updateTarget() {
-            if (target !== null) {
-                // Map relative to the SwipeView rather than this item, so that
-                // the result doesn't depend on our x offset within the content
-                // area. Falls back to mapping relative to ourselves when the
-                // SwipeView isn't available yet (x is 0 then, so equivalent).
-                var ref = SwipeView.view || hint;
-                var p = ref.mapFromItem(target, 0, 0);
-                targetX = p.x;
-                targetY = p.y;
-            }
-        }
 
-        onTargetChanged: {
-            targetWidth = target.width;
-            targetHeight = target.height;
-            updateTarget();
-        }
+    // rf235: upstream's first-run hint pages (unused since rf90) removed for room
 
-        Connections {
-            target: hint.target
 
-            function onXChanged() {
-                hint.updateTarget();
-            }
-
-            function onYChanged() {
-                hint.updateTarget();
-            }
-
-            function onWidthChanged() {
-                hint.targetWidth = target.width;
-                hint.updateTarget();
-            }
-
-            function onHeightChanged() {
-                hint.targetHeight = target.height;
-                hint.updateTarget();
-            }
-        }
-
-        Component.onCompleted: {
-            shown = settings[hintId];
-        }
-
-        onShownChanged: {
-            settings[hintId] = shown;
-        }
-
-        MouseArea {
-            z: 10
-            anchors.fill: parent
-        }
-    }
-
-    component UIHintText : NText {
-        anchors.margins: 50
-        width: parent.width - 50
-        font.pointSize: 15
-        horizontalAlignment: TextInput.AlignHCenter
-        wrapMode: Text.WordWrap
-    }
-
-    component UIHintFrame : Item {
-        anchors.fill: parent
-        anchors.margins: -3
-
-        Rectangle {
-            id: uiHintRect
-            anchors.fill: parent
-            color: "transparent"
-            border.color: Utility.getAppHexColor("lightAccent")
-            border.width: 2
-            radius: 8
-            opacity: 0.7
-        }
-
-        Glow {
-            anchors.fill: uiHintRect
-            radius: 4
-            samples: radius * 8 + 1
-            opacity: 0.4
-            color: Utility.getAppHexColor("lightAccent")
-            source: uiHintRect
-            spread: 0.9
-        }
-    }
-
-    component UIHintUnderline : Item {
-        anchors.left: parent.left
-        anchors.top: parent.top
-        width: toolButtonSize
-        height: 2
-
-        Rectangle {
-            id: uiHintUnderline
-            anchors.fill: parent
-            color: Utility.getAppHexColor("lightAccent")
-            opacity: 0.7
-        }
-
-        Glow {
-            anchors.fill: uiHintUnderline
-            radius: 8
-            samples: radius * 8 + 1
-            opacity: 0.4
-            color: Utility.getAppHexColor("lightAccent")
-            source: uiHintUnderline
-            spread: 0.8
-        }
-    }
-
-    // Workaround for `state` getting resolved to all kinds of different things in different contexts
-    property var gState: state
-    Component {
-        id: statusTextComp
-
-        UIHint {
-            target: statusText
-
-            StatusText {
-                id: statusTextSubject
-                x: parent.targetX
-                y: parent.targetY
-                width: parent.targetWidth
-                height: parent.targetHeight
-                globState: gState
-
-                UIHintFrame {}
-            }
-
-            UIHintText {
-                anchors.horizontalCenter: statusTextSubject.horizontalCenter
-                anchors.bottom: statusTextSubject.top
-                text: "Tap the state text for details: Stop Condition, Last Beep Reason, errors and faults."
-            }
-        }
-    }
-
-    Component {
-        id: plotComp
-
-        UIHint {
-            target: rtPlot
-
-            Plot {
-                id: subject
-                x: parent.targetX
-                y: parent.targetY
-                width: parent.targetWidth
-                height: parent.targetHeight
-
-                showRecordDownload: gState.capDataRecord
-                dotsEnabled: false
-
-                plotData: PlotData {
-                    id: pd
-                    seriesMetaData: plotSeriesMetaData
-                }
-
-                Component.onCompleted: {
-                    // Need to show the plot if any of the hints use it to get
-                    // it initialized, otherwise the layout randomly breaks
-                    if (hintId !== "statusText") {
-                        bottomStackTabs.currentIndex = 3;  // Refloat Glow: DATA tab in the SUW
-                        bottomSheet.open();
-                    }
-
-                    pd.init(["current"], 1);
-                    subject.init(1);
-                    pd.addSample([0, 0,0,0,0, 10], 0);
-                    pd.addSample([2,0,0,0,0, 22], 1);
-                    pd.addSample([4,0,0,0,0, 15], 2);
-                    pd.addSample([9,0,0,0,0, 30], 3);
-                    pd.makeReady();
-                    if (hintId === "plotCursor") {
-                        subject.spawnCursor(4);
-                    } else if (hintId === "plotScaling") {
-                        subject.showMenu();
-                        subject.selectSeries("current");
-                        scalingPanelHintFrame.createObject(subject.getMenuFrame());
-                    }
-                }
-
-                onVisibleChanged: {
-                    if (visible && hintId !== "statusText") {
-                        bottomStackTabs.currentIndex = 3;  // Refloat Glow: DATA tab in the SUW
-                    }
-                    if (hintId === "plotScaling") {
-                        subject.showMenu();
-                        subject.selectSeries("current");
-                    }
-                }
-
-                UIHintFrame {
-                    visible: hintId !== "plotScaling"
-                }
-
-                Component {
-                    id: scalingPanelHintFrame
-                    UIHintFrame {
-                        anchors.margins: -1
-                    }
-                }
-
-                UIHintUnderline {
-                    anchors.topMargin: toolButtonSize * 1.2
-                    anchors.leftMargin: toolButtonSize * 1.2
-                    width: toolButtonSize * 2.1
-                    visible: hintId === "drGeneral"
-                }
-
-                UIHintUnderline {
-                    anchors.topMargin: toolButtonSize * 1.2
-                    anchors.leftMargin: toolButtonSize * 2.3
-                    visible: hintId === "drStartStop"
-                }
-
-                UIHintUnderline {
-                    anchors.topMargin: toolButtonSize * 1.2
-                    anchors.leftMargin: toolButtonSize * 1.2
-                    visible: hintId === "drDownload"
-                }
-            }
-
-            UIHintText {
-                anchors.horizontalCenter: subject.horizontalCenter
-                anchors.bottom: subject.top
-                text: "Realtime data plot on the Data tab.\n\nLong press the plot for a cursor; swipe it up to dismiss it."
-                visible: hintId === "plotCursor"
-            }
-
-            UIHintText {
-                anchors.horizontalCenter: subject.horizontalCenter
-                anchors.bottom: subject.top
-                text: "The menu toggles series. Long press a series to scale it: \"A\" = auto, the slider zooms."
-                visible: hintId === "plotScaling"
-            }
-
-            UIHintText {
-                anchors.horizontalCenter: subject.horizontalCenter
-                anchors.bottom: subject.top
-                text: "Data Record firmware found: the board can store a short detailed log, controlled by these buttons."
-                visible: hintId === "drGeneral"
-            }
-
-            UIHintText {
-                anchors.horizontalCenter: subject.horizontalCenter
-                anchors.bottom: subject.top
-                text: "Recording on/off (tap); it records while engaged (long press: options).\n\nAfter a nosedive, check the recording before engaging again!"
-                visible: hintId === "drStartStop"
-            }
-
-            UIHintText {
-                anchors.horizontalCenter: subject.horizontalCenter
-                anchors.bottom: subject.top
-                text: "Downloads the stored data (stops recording). Starting a recording during a download corrupts the data."
-                visible: hintId === "drDownload"
-            }
-        }
-    }
-
-    QtObject {
-        id: uiHints
-
-        property Settings uiHintsSettings: Settings {
-            id: uiHintsSettings
-            category: "uiHints"
-
-            property bool statusText
-            property bool plotCursor
-            property bool plotScaling
-
-            property bool drGeneral
-            property bool drStartStop
-            property bool drDownload
-        }
-
-        readonly property var hints: new Map([
-            ["statusText", statusTextComp],
-            ["plotCursor", plotComp],
-            ["plotScaling", plotComp],
-        ])
-
-        readonly property var dataRecordHints: new Map([
-            ["drGeneral", plotComp],
-            ["drStartStop", plotComp],
-            ["drDownload", plotComp],
-        ])
-
-        function fill(container) {
-            for (let [key, value] of hints) {
-                if (!uiHintsSettings[key]) {
-                    value.createObject(container, {settings: uiHintsSettings, hintId: key});
-                }
-            }
-        }
-
-        function fillDataRecord(container) {
-            if (state.capDataRecord) {
-                for (let [key, value] of dataRecordHints) {
-                    if (!uiHintsSettings[key]) {
-                        value.createObject(container, {settings: uiHintsSettings, hintId: key});
-                    }
-                }
-            }
-        }
-
-        function reset(container) {
-            for (let key of hints.keys()) {
-                uiHintsSettings[key] = false;
-            }
-
-            if (state.capDataRecord) {
-                for (let key of dataRecordHints.keys()) {
-                    uiHintsSettings[key] = false;
-                }
-            }
-        }
-    }
 
     Connections {
         id: tuneManager
@@ -3846,9 +3527,6 @@ Item {
             tunes = tunes;
         }
 
-        function slotEmpty(slot) {
-            return !tuneStorage.value(tuneId(slot), null);
-        }
 
         function saveTuneArchive(tuneArchive) {
             tuneStorage.tuneArchive = JSON.stringify(tuneArchive);
@@ -4026,7 +3704,6 @@ Item {
         readonly property int fs_None: 0
         readonly property int fs_Left: 1
         readonly property int fs_Right: 2
-        readonly property int fs_Both: 3
 
         property int fpState: fs_None
         property double peakOkSince: 0  // Refloat Glow: when ride-peak conditions last became true
@@ -4349,7 +4026,6 @@ Item {
     // at the bottom for a StackLayout of Tunes / Control / ...
     property real unit: width * 0.1
 
-    property real fontSizeBig: 0.4 * unit
     property real fontSizeNormal: 0.35 * unit
     property real fontSizeSmall: 0.3 * unit
     property real fontSizeSuperSmall: 0.25 * unit
@@ -4642,6 +4318,56 @@ Item {
         }
         Text { text: "Don't show me again"; color: "#ead6ff"; font.pixelSize: 0.28 * unit; anchors.verticalCenter: parent.verticalCenter }
         TapHandler { onTapped: parent.checked = !parent.checked }
+    }
+
+    // rf236: car-style temp gauge (H / C, cool-to-hot bar, needle). C = 20 C,
+    // yellow (3/4 up) = where VESC starts cutting power (l_temp_*_start),
+    // H = full cut (l_temp_*_end); the needle takes the bar's color there
+    component TempGauge : Item {
+        id: tg
+        property real temp: 0
+        property real start: 80
+        property real end: 100
+        property bool mirror: false
+        readonly property real frac: Math.max(0, Math.min(1, temp <= start
+            ? 0.75 * (temp - 20) / Math.max(1, start - 20)
+            : 0.75 + 0.25 * (temp - start) / Math.max(1, end - start)))
+        function mix(f) {
+            var st = [[0, 0.23, 0.63, 1], [0.5, 0.22, 1, 0.48], [0.75, 1, 0.78, 0.16], [1, 1, 0.17, 0.31]], k = 0;
+            while (k < 2 && f > st[k + 1][0]) k++;
+            var a = st[k], b = st[k + 1], t = (f - a[0]) / (b[0] - a[0]);
+            return Qt.rgba(a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t, a[3] + (b[3] - a[3]) * t, 1);
+        }
+        width: 0.72 * unit
+        height: 1.28 * unit
+        Text { x: tg.mirror ? tg.width - width : 0; text: "H"; color: "white"; font.family: "Exan"; font.pixelSize: 0.18 * unit }
+        Text { x: tg.mirror ? tg.width - width : 0; anchors.bottom: parent.bottom; text: "C"; color: "white"; font.family: "Exan"; font.pixelSize: 0.18 * unit }
+        Rectangle {
+            id: tgBar
+            x: tg.mirror ? tg.width - 0.24 * unit - width : 0.24 * unit
+            y: 0.23 * unit
+            width: 0.08 * unit
+            height: tg.height - 0.46 * unit
+            radius: width / 2
+            opacity: 0.85
+            gradient: Gradient {
+                GradientStop { position: 0; color: "#ff2b4f" }
+                GradientStop { position: 0.25; color: "#ffc828" }
+                GradientStop { position: 0.5; color: "#39ff7a" }
+                GradientStop { position: 1; color: "#3aa0ff" }
+            }
+        }
+        Rectangle {
+            id: tgNeedle
+            width: 0.28 * unit
+            height: 0.08 * unit
+            radius: height / 2
+            x: tg.mirror ? tgBar.x - 0.08 * unit - width : tgBar.x + tgBar.width + 0.08 * unit
+            y: tgBar.y + (1 - tg.frac) * tgBar.height - height / 2
+            color: tg.mix(tg.frac)
+            layer.enabled: true
+            layer.effect: Glow { radius: 5; samples: 11; color: tgNeedle.color; spread: 0.2 }
+        }
     }
 
     component SwPill : Rectangle {
@@ -5935,8 +5661,9 @@ Item {
 
         property int segments: 40
         property real sweepDeg: 240
-        property real radius: Math.max(unit, Math.min(width * 0.46, (height - 0.4 * unit) / 1.58))
-        property real centerY: radius * 1.08 + 0.05 * unit
+        property real topBand: 0  // rf237: room at the top (temps under the peak boxes)
+        property real radius: Math.max(unit, Math.min(width * 0.46, (height - 0.4 * unit - topBand) / 1.58))
+        property real centerY: radius * 1.08 + 0.05 * unit + topBand
 
         Behavior on value {
             NumberAnimation {easing.type: Easing.OutCirc; duration: 100}
@@ -6772,9 +6499,6 @@ Item {
             plotCanvas.spawnCursor(cursorPos);
         }
 
-        function hideCursor() {
-            plotCanvas.fadeCursor();
-        }
 
         function showMenu() {
             menu.visible = true;
@@ -8178,8 +7902,12 @@ Item {
     component StatusText : Item {
         property var globState
 
+        // rf255: only the middle (the status word), not the whole row: on small
+        // screens the row reached over POSI / DMF and a tap opened Alerts (user)
         MouseArea {
-            anchors.fill: parent
+            anchors.centerIn: parent
+            width: Math.min(parent.width, 3.6 * unit)
+            height: parent.height
             onClicked: alertsDialog.show()
         }
 
@@ -8295,7 +8023,7 @@ Item {
 
     Timer {
         id: onStartupTimer
-        interval: 10
+        interval: 10  // rf248: back to upstream's 10 ms (user)
 
         onTriggered: {
         }
@@ -8324,6 +8052,17 @@ Item {
         if (swSettings.ledSnoozeMin === 255) swSettings.ledSnoozeMin = 5;  // rf100: old AUTO
         // rf97: SNOOZE BREATHING OFF from before -> DARK snooze style
         if (!swSettings.ledDozeBreath && swSettings.ledSnoozeStyle === 0) swSettings.ledSnoozeStyle = 2;
+        // rf243: back from an install from UPDATES: this tab, a success note,
+        // no start notice / tour for that version
+        if (swSettings.justUpdated !== "") {
+            if (swSettings.justUpdated === "{{VERSION}}") {
+                swSettings.hideDisclaimerVer = swSettings.tourSeenVer = "{{VERSION}}";
+                mainItem.selectMe = true;
+                updBanner.opacity = 1;
+                updBannerT.start();
+            }
+            swSettings.justUpdated = "";
+        }
         // rf150: the notice waits until this package's tab is on screen
         // (startNoticeTimer), then the tour as before
         if (swSettings.hideDisclaimerVer !== "{{VERSION}}") startNoticeTimer.start();  // rf104: again after every update
@@ -8372,6 +8111,7 @@ Item {
                 for (var i = 0; i < pages.length && mine < 0; i++)
                     for (var it = mainItem.parent; it; it = it.parent) if (it === pages[i]) { mine = i; break; }
             }
+            if (mine >= 0 && mainItem.selectMe) { mainItem.selectMe = false; sv.currentIndex = mine; }  // rf243
             if (mine >= 0) sv.interactive = sv.currentIndex !== mine;
         }
         property Connections watch: Connections {
@@ -8411,7 +8151,110 @@ Item {
         }
     }
 
+    // rf242 (user): full screen over VESC Tool: its tab bar (header) and
+    // connection bar (footer) hide while this is the selected tab, as VESC
+    // Tool does for full-screen packages; the corner button (X) gives them
+    // back, the same button brings full screen back (saved)
+    property bool selectMe: false  // rf243: select this tab once found
+    readonly property var appWin: ApplicationWindow.window
+    readonly property bool fsOn: swSettings.fsNeon && !!appWin && !!swipeLock.sv && swipeLock.mine >= 0 && swipeLock.sv.currentIndex === swipeLock.mine
+    // rf246: full screen keeps VESC Tool's tab bar and bottom bar, smaller and
+    // in the neon look (restored when off, on other tabs and on unload)
+    property var fsSaved: []
+    property var fsCol: ["#ffffff", "#ff6a00"]
+    property Component fsGlow: Glow { radius: 5; samples: 11; color: swTheme.neonPurple; spread: 0.1 }
+    function fsSet(o, p, v) { fsSaved.push([o, p, o[p]]); o[p] = v; }
+    function fsWalk(o, btn) {
+        if ("checked" in o && "font" in o) {
+            btn = o;
+            fsSaved.push([o, 0, o.font.family, o.font.pointSize, o.font.pixelSize]);
+            o.font.family = "Exan";
+            o.font.pixelSize = 0.26 * unit;
+            if (o.checkable) fsSet(o, "implicitHeight", 0.72 * unit);
+            if (o.icon) { fsSaved.push([o, 1, o.icon.color]); o.icon.color = swTheme.neonGreen; }
+        } else if ("elide" in o && "color" in o) {
+            var b = btn && btn.checkable ? btn : null;
+            if (b) { fsCol[+b.checked] = o.color; fsSaved.push([o, 2, b]); }
+            else fsSet(o, "color", o.color);
+            o.color = b ? Qt.binding(function () { return b.checked ? swTheme.neonGreen : "#c9a6ff"; }) : "#c9a6ff";
+        } else if ("radius" in o && "border" in o && (o.height <= 2 || o.height > 0.5 * unit)) {
+            fsSet(o, "color", o.height <= 2 ? swTheme.neonPurple : o.radius > 0 ? "#160c2c" : "#0b0718");
+            if (o.radius > 0) fsSet(o.border, "color", swTheme.neonPurple);
+        }
+        for (var i = 0; i < o.children.length; i++) fsWalk(o.children[i], btn);
+    }
+    function fsApply(on) {
+        while (fsSaved.length) {
+            var e = fsSaved.pop();
+            if (e[1] === 0) { e[0].font.family = e[2]; if (e[3] > 0) e[0].font.pointSize = e[3]; else e[0].font.pixelSize = e[4]; }
+            else if (e[1] === 1) e[0].icon.color = e[2];
+            else if (e[1] === 2) (function (b) { e[0].color = Qt.binding(function () { return fsCol[+b.checked]; }); })(e[2]);
+            else e[0][e[1]] = e[2];
+        }
+        if (fsFoot) fsFoot.destroy();
+        fsFoot = null;
+        if (!appWin) return;
+        var h = appWin.header, f = appWin.footer;
+        if (h) {
+            h.visible = true;
+            if (on) fsWalk(h, null);
+            h.layer.effect = on ? fsGlow : null;
+            h.layer.enabled = on;
+        }
+        // rf249: bottom bar: VESC Tool's own buttons keep working underneath;
+        // a neon cover (no touch areas of its own) is drawn over them
+        if (f && on) {
+            f.visible = true;
+            var bs = [];
+            (function w(o) { if ("flat" in o && "checkable" in o) bs.push(o); else for (var i = 0; i < o.children.length; i++) w(o.children[i]); })(f);
+            fsSet(f, "height", 0.6 * unit + (appWin.notchBot || 0) * 0.5);  // rf254: smaller (user)
+            fsFoot = fsFootC.createObject(f, {bs: bs});
+        }
+    }
+    property var fsFoot: null
+    property Component fsFootC: Rectangle {
+        id: ff
+        property var bs: []
+        property string msg: ""
+        property bool good: true
+        anchors.fill: parent
+        z: 50
+        color: "#0b0718"
+        Rectangle { width: parent.width; height: 2; color: ff.msg ? (ff.good ? swTheme.neonGreen : "#ff2b4f") : swTheme.neonPurple }
+        Repeater {
+            model: ff.bs
+            Item {
+                readonly property var p: { modelData.x; modelData.width; ff.width; return ff.mapFromItem(modelData, 0, 0); }
+                x: p.x; y: 0; width: modelData.width; height: 0.6 * unit
+                NeonToolButton { visible: index === 0; enabled: false; opacity: 1; anchors.centerIn: parent; width: 0.5 * unit; height: width; iconPath: settingsButton.iconPath }
+                Text { visible: index > 0; anchors.centerIn: parent; text: "CAN"; color: swTheme.neonGreen; font.family: "Exan"; font.pixelSize: 0.26 * unit }
+            }
+        }
+        Text {
+            x: ff.bs.length ? (ff.width, ff.bs[0].width, ff.mapFromItem(ff.bs[0], ff.bs[0].width, 0).x) : 0
+            width: (ff.bs.length > 1 ? (ff.bs[ff.bs.length - 1].x, ff.mapFromItem(ff.bs[ff.bs.length - 1], 0, 0).x) : parent.width) - x
+            height: 0.6 * unit
+            horizontalAlignment: Text.AlignHCenter
+            verticalAlignment: Text.AlignVCenter
+            wrapMode: Text.Wrap
+            maximumLineCount: 2
+            elide: Text.ElideRight
+            font.family: "Exan"
+            font.pixelSize: 0.22 * unit
+            color: ff.msg ? (ff.good ? swTheme.neonGreen : "#ff2b4f") : "#c9a6ff"
+            text: ff.msg || VescIf.getConnectedPortName()
+            Timer { interval: 1000; running: !ff.msg; repeat: true; onTriggered: parent.text = Qt.binding(function () { return ff.msg || VescIf.getConnectedPortName(); }) }
+        }
+        Timer { id: ffT; interval: 1600; onTriggered: ff.msg = "" }
+        Connections {
+            target: VescIf
+            function onStatusMessage(m, g) { ff.msg = m; ff.good = g; ffT.restart(); }
+        }
+    }
+    onFsOnChanged: fsApply(fsOn)
+
     Component.onDestruction: {
+        fsApply(false);  // rf242
         if (swipeLock.sv) swipeLock.sv.interactive = true;  // rf234
         if (typeof confCustomLoader !== typeof undefined) {
             print("{{PACKAGE_NAME}}: Unhooking custom config Write button...");
@@ -8662,7 +8505,8 @@ Item {
             spacing: 0.15 * unit
 
             // Refloat Glow: neon tab pills instead of the stock TabBar
-            Row {
+            // rf247: UPDATES on a second line
+            Column {
                 id: settingsTabBar
                 Layout.alignment: Qt.AlignHCenter
                 spacing: 0.12 * unit
@@ -8670,13 +8514,20 @@ Item {
                 onCurrentIndexChanged: settingsStackLayout.currentIndex = currentIndex
 
                 Repeater {
-                    model: ["SETUP", "PREFERENCES", "RIDE", "WATCHDOG"]  // rf167: RIDE = haptic feedback + pushback; rf182: WATCHDOG
-                    SwPill {
-                        minWidth: 1.6 * unit
-                        labelSize: 0.2 * unit
-                        label: modelData
-                        lit: settingsTabBar.currentIndex === index
-                        onClicked: settingsTabBar.currentIndex = index
+                    model: [[0, 1, 2, 3], [4]]
+                    Row {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        spacing: 0.12 * unit
+                        Repeater {
+                            model: modelData
+                            SwPill {
+                                minWidth: 1.6 * unit
+                                labelSize: 0.2 * unit
+                                label: ["SETUP", "PREFERENCES", "RIDE", "WATCHDOG", "UPDATES"][modelData]  // rf167: RIDE; rf182: WATCHDOG
+                                lit: settingsTabBar.currentIndex === modelData
+                                onClicked: settingsTabBar.currentIndex = modelData
+                            }
+                        }
                     }
                 }
             }
@@ -8925,13 +8776,6 @@ Item {
                             }
 
                             RightSwitch {
-                                id: prefShowWelcomeDialog
-                                visible: false  // rf90: the welcome dialog no longer opens
-                                checked: true
-                                label: "Show Welcome dialog"
-                            }
-
-                            RightSwitch {
                                 id: prefCheckForNewVersions
                                 checked: true
                                 label: "Check for new package versions"
@@ -8956,6 +8800,46 @@ Item {
                             onClicked: { swSettings.dmfNoWarn = false; swSettings.posiNoWarn = false; VescIf.emitStatusMessage("DMF / POSI warnings will show again", true); }
                         }
 
+                        // rf235: which light buttons the home screen shows
+                        SettingsCard {
+                            title: "HOME LIGHT BUTTONS"
+                            Row {
+                                Layout.alignment: Qt.AlignHCenter
+                                spacing: 0.15 * unit
+                                Repeater {
+                                    model: ["ALL", "HEAD/TAIL", "STATUS"]
+                                    SwPill {
+                                        minWidth: 1.5 * unit
+                                        labelSize: 0.2 * unit
+                                        label: modelData
+                                        lit: swSettings.homeLights & (1 << index)
+                                        onClicked: swSettings.homeLights ^= 1 << index
+                                    }
+                                }
+                            }
+                            SetupDescription { text: "Lit = shown on the home screen. They work like LEDS › Lights; SLCM head and tail lights switch together." }
+                        }
+
+                        // rf238: extras the home screen can show again
+                        SettingsCard {
+                            title: "HOME SCREEN EXTRAS"
+                            Row {
+                                Layout.alignment: Qt.AlignHCenter
+                                spacing: 0.15 * unit
+                                Repeater {
+                                    model: ["BATTERY AMPS", "PITCH / BAL", "WH/MI", "TILT", "PUSHBACK"]
+                                    SwPill {
+                                        minWidth: 1.2 * unit
+                                        labelSize: 0.17 * unit
+                                        label: modelData
+                                        lit: swSettings.hudStats & (1 << index)
+                                        onClicked: swSettings.hudStats ^= 1 << index
+                                    }
+                                }
+                            }
+                            SetupDescription { text: "Lit = shown. Off, the home screen is simpler and the dial gets the room." }
+                        }
+
                         // rf182: MAX AIR (ported from FloPilot)
                         SettingsCard {
                             title: "MAX AIR"
@@ -8967,6 +8851,7 @@ Item {
                             SetupDescription {
                                 text: "Air time off jumps (0.25 s and up), counted by the board even with the phone away. Just for fun."
                             }
+                            SetupDescription { text: airTime.onBoard ? "Board counter: answering ✔" : "Board counter: not answering yet" }  // rf249
                             Text {
                                 Layout.fillWidth: true
                                 text: "AIR RECORDS"
@@ -9351,6 +9236,253 @@ Item {
 
                         Item { Layout.fillWidth: true; height: 0.2 * unit }
                     }
+                }
+                // rf247: UPDATES moved here from LEDS (all boards, not just SLCM)
+                ScrollView {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    contentWidth: availableWidth
+                    clip: true
+
+                        // Refloat Glow: UPDATES (CHECK FOR UPDATES on GitHub)
+                        Column {
+                            width: parent.width
+                            spacing: 0.16 * unit
+
+                            // what's installed
+                            Rectangle {
+                                width: parent.width
+                                height: installedText.implicitHeight + 0.24 * unit
+                                radius: 0.08 * unit
+                                color: "#140c26"
+                                border.color: swTheme.neonPurple
+                                border.width: 2
+                                Text {
+                                    id: installedText
+                                    anchors.centerIn: parent
+                                    width: parent.width - 0.24 * unit
+                                    horizontalAlignment: Text.AlignHCenter
+                                    wrapMode: Text.WordWrap
+                                    color: "#ead6ff"
+                                    font.pixelSize: fontSizeSmall
+                                    text: "This package: Refloat Glow " + lcmFw.pkgVersion + "\n"
+                                        + "Light module: " + (lcmFw.hasBootloader ? "SLCM " + lcmFw.verText(lcmFw.lcmVer)
+                                            : (lcmFw.nameKnown ? (lcmFw.lcmName !== "" ? "“" + lcmFw.lcmName + "” (not updatable from the app)" : "no SLCM detected")
+                                            : "not asked yet"))
+                                }
+                            }
+
+                            Rectangle {
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                width: Math.min(parent.width, 5.2 * unit)
+                                height: 1.4 * unit
+                                radius: height / 2
+                                opacity: updater.phase === 1 || updater.dlState === 1 ? 0.5 : 1
+                                color: updCheckArea.pressed ? swTheme.neonGreen : "transparent"
+                                border.color: swTheme.neonGreen
+                                border.width: 3
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: updater.phase === 1 ? "CHECKING..." : "↻  CHECK FOR UPDATES"
+                                    color: updCheckArea.pressed ? swTheme.background : swTheme.neonGreen
+                                    font.family: "Exan"
+                                    font.pixelSize: 0.32 * unit
+                                }
+                                MouseArea {
+                                    id: updCheckArea
+                                    anchors.fill: parent
+                                    enabled: updater.phase !== 1 && updater.dlState !== 1
+                                    onClicked: updater.check()
+                                }
+                            }
+
+                            // rf231: DEV builds too (bench testing)
+                            SwPill {
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                minWidth: 3.2 * unit
+                                label: "DEV BUILDS: " + (swSettings.devUpdates ? "ON" : "OFF")
+                                lit: swSettings.devUpdates
+                                onClicked: { swSettings.devUpdates = !swSettings.devUpdates; updater.dev = null; }
+                            }
+
+                            SwLText {
+                                width: parent.width
+                                horizontalAlignment: Text.AlignHCenter
+                                wrapMode: Text.WordWrap
+                                font.pixelSize: fontSizeSmall
+                                color: updater.phase === 3 ? "#FFB300" : swTheme.neonGreen
+                                text: updater.message !== "" ? updater.message
+                                    : "Checks GitHub for the latest release (DEV builds if on) and this package's SLCM. Needs internet."
+                            }
+
+                            // package
+                            Rectangle {
+                                visible: !!updater.rel || !!updater.offer
+                                width: parent.width
+                                height: pkgCol.implicitHeight + 0.3 * unit
+                                radius: 0.08 * unit
+                                readonly property color tone: updater.offer ? "#FFB300" : swTheme.neonGreen
+                                color: updater.offer ? "#2A1F00" : "#0d2a12"
+                                border.color: tone
+                                border.width: 2
+                                Column {
+                                    id: pkgCol
+                                    anchors.centerIn: parent
+                                    width: parent.width - 0.3 * unit
+                                    spacing: 0.12 * unit
+                                    Text {
+                                        width: parent.width
+                                        horizontalAlignment: Text.AlignHCenter
+                                        wrapMode: Text.WordWrap
+                                        color: parent.parent.tone
+                                        font.family: "Exan"
+                                        font.pixelSize: 0.26 * unit
+                                        text: updater.offer ? "PACKAGE UPDATE AVAILABLE"
+                                            : updater.pkgFit === "same" ? "PACKAGE UP TO DATE"
+                                            : updater.pkgFit === "older" ? "PACKAGE NEWER THAN THE RELEASE" : "PACKAGE"
+                                    }
+                                    Text {
+                                        width: parent.width
+                                        horizontalAlignment: Text.AlignHCenter
+                                        wrapMode: Text.WordWrap
+                                        color: "#ead6ff"
+                                        font.pixelSize: fontSizeSmall
+                                        text: updater.pkgSt > 0 ? updater.pkgMsg
+                                            : updater.offer ? updater.offer.version + (updater.offer.dev ? " (DEV build: bench testing only, not for riding)" : "") + " is out (you have " + lcmFw.pkgVersion + ")."
+                                            : !updater.rel ? ""
+                                            : updater.pkgFit === "same" ? "You have the latest release, " + lcmFw.pkgVersion + "."
+                                            : updater.pkgFit === "older" ? "You have " + lcmFw.pkgVersion + ", newer than the latest release (" + updater.rel.version + "): a development build."
+                                            : "Latest release: " + updater.rel.version + "."
+                                    }
+                                    // rf242: install progress
+                                    Rectangle {
+                                        visible: updater.pkgSt === 3
+                                        width: parent.width
+                                        height: 0.14 * unit
+                                        radius: height / 2
+                                        color: "#241640"
+                                        Rectangle { width: parent.width * updater.pkgProg; height: parent.height; radius: parent.radius; color: swTheme.neonGreen }
+                                    }
+                                    SwPill {
+                                        visible: !!updater.offer && updater.pkgSt !== 1 && updater.pkgSt !== 3 && updater.pkgSt !== 4
+                                        anchors.horizontalCenter: parent.horizontalCenter
+                                        minWidth: 3.6 * unit
+                                        label: "UPDATE PACKAGE"
+                                        lit: true
+                                        onClicked: updater.pkgSt === 2 ? pkgPrompt.open() : updater.fetchPkg()
+                                    }
+                                }
+                            }
+
+                            // light module (SLCM)
+                            Rectangle {
+                                visible: !!updater.rel && (slcmDetect.present || lcmFw.hasBootloader)  // rf247: SLCM boards only
+                                width: parent.width
+                                height: slcmCol.implicitHeight + 0.3 * unit
+                                radius: 0.08 * unit
+                                readonly property bool attention: updater.lcmNew || updater.lcmFit === "other" || updater.lcmFit === "unknown"
+                                readonly property color tone: attention ? "#FFB300" : (updater.lcmFit === "same" ? swTheme.neonGreen : swTheme.neonPurple)
+                                color: attention ? "#2A1F00" : (updater.lcmFit === "same" ? "#0d2a12" : "#140c26")
+                                border.color: tone
+                                border.width: 2
+                                Column {
+                                    id: slcmCol
+                                    anchors.centerIn: parent
+                                    width: parent.width - 0.3 * unit
+                                    spacing: 0.12 * unit
+                                    Text {
+                                        width: parent.width
+                                        horizontalAlignment: Text.AlignHCenter
+                                        wrapMode: Text.WordWrap
+                                        color: parent.parent.tone === swTheme.neonPurple ? "#c98bff" : parent.parent.tone
+                                        font.family: "Exan"
+                                        font.pixelSize: 0.26 * unit
+                                        text: updater.lcmNew ? "LCM UPDATE AVAILABLE"
+                                            : updater.lcmFit === "same" ? "LCM UP TO DATE"
+                                            : updater.lcmFit === "older" ? "LCM NEWER THAN THE RELEASE"
+                                            : updater.lcmFit === "other" ? "DIFFERENT LCM BUILD"
+                                            : "LIGHT MODULE (SLCM)"
+                                    }
+                                    Text {
+                                        width: parent.width
+                                        horizontalAlignment: Text.AlignHCenter
+                                        wrapMode: Text.WordWrap
+                                        color: "#ead6ff"
+                                        font.pixelSize: fontSizeSmall
+                                        readonly property string relText: updater.relSlcm ? "SLCM " + lcmFw.verText(updater.relSlcm) : ""
+                                        readonly property string lcmText: "SLCM " + lcmFw.verText(lcmFw.lcmVer)
+                                        readonly property string news: updater.lcmFit === "newer" ? lcmFw.whatsNew(lcmFw.lcmVer.rev, updater.relSlcm.rev)
+                                            : updater.lcmFit === "package" ? lcmFw.whatsNew(lcmFw.lcmVer.rev, lcmFw.pkgVer.rev) : ""
+                                        text: updater.lcmFit === "newer" ? "The release has " + relText + ", your light module runs " + lcmText + "." + (news ? "\n\n" + news : "")
+                                            : updater.lcmFit === "package" ? "This package has SLCM " + lcmFw.verText(lcmFw.pkgVer) + ", your light module runs " + lcmText + "." + (news ? "\n\n" + news : "")
+                                            : updater.lcmFit === "same" ? "Your light module runs " + lcmText + ", the release's build. You can still reflash it."
+                                            : updater.lcmFit === "older" ? "Your light module runs " + lcmText + ", newer than the release's " + relText + ". Flashing would downgrade it."
+                                            : updater.lcmFit === "other" ? "Your light module runs " + lcmText + ", a different build from the release's " + relText + " (e.g. a custom build)."
+                                            : updater.lcmFit === "unknown" ? "This release doesn't list its SLCM version: download it to see which build it is."
+                                            : updater.lcmFit === "missing" ? "This release has no SLCM.hex."
+                                            : updater.lcmFit === "nolcm" ? (relText ? "The release has " + relText + ". " : "")
+                                                + "No SLCM with the bootloader answered" + (lcmFw.nameKnown ? "" : " (board connected and powered on?)")
+                                                + ". A light module needs SLCM.hex flashed once with an ST-Link before it can update from the app."
+                                            : ""
+                                    }
+                                    SwPill {
+                                        visible: !!updater.rel && updater.rel.hexUrl !== "" && updater.lcmFit !== "nolcm" && updater.lcmFit !== "package" && updater.dlState !== 2
+                                        anchors.horizontalCenter: parent.horizontalCenter
+                                        minWidth: 3.6 * unit
+                                        label: updater.dlState === 1 ? "DOWNLOADING..."
+                                            : updater.lcmFit === "same" ? "DOWNLOAD TO REFLASH"
+                                            : updater.lcmFit === "older" ? "DOWNLOAD (DOWNGRADE)" : "DOWNLOAD UPDATE"
+                                        lit: updater.lcmFit === "newer"
+                                        enabledLook: updater.dlState !== 1 && !lcmFw.active
+                                        onClicked: updater.download()
+                                    }
+                                    SwPill {
+                                        visible: updater.lcmFit === "package"
+                                        anchors.horizontalCenter: parent.horizontalCenter
+                                        minWidth: 3.6 * unit
+                                        label: "UPDATE LCM"
+                                        lit: true
+                                        enabledLook: !lcmFw.active
+                                        onClicked: updater.flashBuiltin()
+                                    }
+                                    SwPill {
+                                        visible: updater.dlState === 2
+                                        anchors.horizontalCenter: parent.horizontalCenter
+                                        minWidth: 3.6 * unit
+                                        label: "FLASH UPDATE"
+                                        lit: true
+                                        enabledLook: !lcmFw.active
+                                        onClicked: updatePrompt.open()
+                                    }
+                                    Text {
+                                        visible: updater.dlMessage !== ""
+                                        width: parent.width
+                                        horizontalAlignment: Text.AlignHCenter
+                                        wrapMode: Text.WordWrap
+                                        color: updater.dlState === 3 ? "#FFB300" : swTheme.neonGreen
+                                        font.pixelSize: fontSizeSmall
+                                        text: updater.dlMessage
+                                    }
+                                }
+                            }
+
+                            // release notes
+                            SwLText {
+                                visible: !!updater.rel && updater.rel.notes !== ""
+                                width: parent.width
+                                wrapMode: Text.WordWrap
+                                font.pixelSize: fontSizeSmall
+                                textFormat: Text.PlainText
+                                text: updater.rel ? "Release notes (" + updater.rel.tag + "):\n" + updater.rel.notes.substr(0, 1200) : ""
+                            }
+
+                            SwPill {
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                minWidth: 3.6 * unit
+                                label: "OPEN RELEASE PAGE"
+                                onClicked: Qt.openUrlExternally(updater.rel ? updater.rel.page : updater.releasesPage)
+                            }
+                        }
                 }
             }
         }
@@ -9762,11 +9894,13 @@ Item {
         property bool ok: false
         property string text: ""
         property var onDone: null  // rf182: called with ok after the read-back (or timeout)
+        property bool retried: false  // rf244: one more read-back before giving up
         function finish(r) { if (onDone) { var f = onDone; onDone = null; f(r); } }
         function start(map, done) {
             expected = map;
             onDone = done || null;
             phase = 1;
+            retried = false;
             ok = false;
             text = "Saving to the board\u2026";
             cfgVerifyTimeout.restart();
@@ -9795,7 +9929,8 @@ Item {
                 }
             }
             function onCustomConfigRx(confInd, data) {
-                if (cfgVerify.phase === 2 && confInd === 0) Qt.callLater(cfgVerify.check);
+                // rf244: a read-back counts even if the ACK went missing
+                if (cfgVerify.phase >= 1 && confInd === 0) { cfgVerify.phase = 2; Qt.callLater(cfgVerify.check); }
             }
         }
         property Timer timeout: Timer {
@@ -9803,6 +9938,14 @@ Item {
             interval: 5000
             onTriggered: {
                 if (cfgVerify.phase === 0) return;
+                // rf244: slow link or a lost ACK: ask the board once more
+                if (!cfgVerify.retried) {
+                    cfgVerify.retried = true;
+                    cfgVerify.phase = 2;
+                    vescCommands.customConfigGet(0, false);
+                    cfgVerifyTimeout.restart();
+                    return;
+                }
                 cfgVerify.phase = 0;
                 cfgVerify.ok = false;
                 cfgVerify.text = "\u26A0 Couldn't confirm the save. Check Refloat Cfg in VESC Tool.";
@@ -9848,6 +9991,7 @@ Item {
         function refresh() {
             var c = packageConfig.pkgConfig;
             known = !!c && VescIf.isPortConnected() && state.pkgState !== state.s_Connecting;
+            if (known && (swSettings.hudStats & 16) && !pushbackCfg.loaded) pushbackCfg.load();  // rf248: only for the PUSHBACK chip
             if (!c) return;
             // duty / speed pushback (the nose lift): Refloat lifts to
             // tiltback_duty_angle at either threshold; 0 = no lift (Refloat
@@ -10271,23 +10415,10 @@ Item {
 
     QtObject {
         id: airTime
-        readonly property real minS: 0.3
-        readonly property real maxS: 3.0
-        readonly property real lowA: 15
-        readonly property real landA: 25
-        readonly property real preA: 8
-        readonly property real postA: 6
-        property string st: "ground"
-        property double t0: 0
-        property double last: 0
-        property double land: 0
-        property bool ok: true
-        property var pre: []
-        property var post: []
         property var cur: ({"max": 0, "total": 0, "jumps": 0, "start": 0})
         property double lastTach: -1
         // rf205: the controller counts the jumps (free fall on its accelerometer,
-        // air_time.c); the phone-side guess below is only used without it
+        // air_time.c); rf252: the old phone-side guess is gone
         property bool onBoard: false
         property int seq: -1
         property int unanswered: 0
@@ -10297,9 +10428,9 @@ Item {
             running: state.commsState === state.comms_Initialized && !lcmFw.active
             onRunningChanged: if (!running) { airTime.onBoard = false; airTime.seq = -1; airTime.unanswered = 0; }
             onTriggered: {
-                // older controller code doesn't answer: stop asking after 4 tries
-                if (!airTime.onBoard && airTime.unanswered >= 4) return;
-                airTime.unanswered++;
+                // rf249: no answer yet (busy Bluetooth at connect, older board
+                // code): after 4 tries keep asking every 5 s instead of giving up
+                if (!airTime.onBoard && airTime.unanswered++ >= 4 && airTime.unanswered % 10) return;
                 var d = commands.createData(2, commands.c_AIR_TIME);
                 vescCommands.sendCustomAppData(d.buffer);
             }
@@ -10328,46 +10459,7 @@ Item {
         }
         function load() { cur = mine(all()).cur; }
         function best() { return mine(all()).best || 0; }
-        function reset() { st = "ground"; pre = []; post = []; last = 0; }
 
-        // one realtime sample
-        function feed(t, running, pads, slip, amps) {
-            if (onBoard) return;  // rf205: the controller counts them
-            var gap = last > 0 && t - last > 300;
-            last = t;
-            var a = Math.abs(amps);
-            if (amps !== amps) a = 0;  // NaN
-            if (st === "cool") { if (!slip) st = "ground"; return; }
-            if (st === "ground") {
-                if (gap) pre = [];
-                var loaded = false;
-                for (var i = 0; i < pre.length; i++) if (pre[i][1] >= preA) loaded = true;
-                if (running && pads && slip && a < lowA) {
-                    st = "air"; t0 = t; ok = loaded; land = 0; post = [];
-                    return;
-                }
-                pre.push([t, a]);
-                while (pre.length && t - pre[0][0] > 1000) pre.shift();
-                return;
-            }
-            if (gap || !running || !pads) ok = false;
-            if (st === "air") {
-                var spike = a >= landA;
-                if (spike && t - t0 >= 100) { st = "landed"; land = t; }
-                else if (!slip && a >= lowA) ok = false;
-                else if (!slip && t - t0 > 200) { st = "ground"; return; }
-                if (t - t0 > maxS * 1000) st = "cool";
-                return;
-            }
-            post.push(a);
-            if (t - land >= 400) {
-                var s = 0;
-                for (var j = 0; j < post.length; j++) s += post[j];
-                var sec = (land - t0) / 1000, good = ok && s / post.length >= postA && sec >= minS && sec <= maxS;
-                st = "ground"; pre = [];
-                if (good) landed(Math.round(sec * 100) / 100);
-            }
-        }
         function landed(sec) {
             var o = all(), b = mine(o);
             b.cur.jumps++;
@@ -11523,7 +11615,7 @@ Item {
         QtObject { id: tryClose; readonly property bool dirty: ledWindow.section === "battery" && batteryCurve.dirty }
 
         property string section: "head"
-        readonly property var titles: ({"head": "HEAD/TAIL LIGHTS", "bar": "STATUS BAR", "anim": "STATUS BAR ANIMATIONS", "sound": "BEEPER", "battery": "BATTERY GAUGE", "fw": "LCM FIRMWARE", "updates": "UPDATES", "rgb": "HEAD/TAIL LIGHTS"})
+        readonly property var titles: ({"head": "HEAD/TAIL LIGHTS", "bar": "STATUS BAR", "anim": "STATUS BAR ANIMATIONS", "sound": "BEEPER", "battery": "BATTERY GAUGE", "fw": "LCM FIRMWARE", "rgb": "HEAD/TAIL LIGHTS"})
 
         function show(which) {
             section = which;
@@ -12754,237 +12846,6 @@ Item {
                         }
                     }
 
-                    // Refloat Glow: UPDATES (CHECK FOR UPDATES on GitHub)
-                    Column {
-                        width: parent.width
-                        spacing: 0.16 * unit
-                        visible: ledWindow.section === "updates"
-
-                        // what's installed
-                        Rectangle {
-                            width: parent.width
-                            height: installedText.implicitHeight + 0.24 * unit
-                            radius: 0.08 * unit
-                            color: "#140c26"
-                            border.color: swTheme.neonPurple
-                            border.width: 2
-                            Text {
-                                id: installedText
-                                anchors.centerIn: parent
-                                width: parent.width - 0.24 * unit
-                                horizontalAlignment: Text.AlignHCenter
-                                wrapMode: Text.WordWrap
-                                color: "#ead6ff"
-                                font.pixelSize: fontSizeSmall
-                                text: "This package: Refloat Glow " + lcmFw.pkgVersion + "\n"
-                                    + "Light module: " + (lcmFw.hasBootloader ? "SLCM " + lcmFw.verText(lcmFw.lcmVer)
-                                        : (lcmFw.nameKnown ? (lcmFw.lcmName !== "" ? "“" + lcmFw.lcmName + "” (not updatable from the app)" : "no SLCM detected")
-                                        : "not asked yet"))
-                            }
-                        }
-
-                        Rectangle {
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            width: Math.min(parent.width, 5.2 * unit)
-                            height: 1.4 * unit
-                            radius: height / 2
-                            opacity: updater.phase === 1 || updater.dlState === 1 ? 0.5 : 1
-                            color: updCheckArea.pressed ? swTheme.neonGreen : "transparent"
-                            border.color: swTheme.neonGreen
-                            border.width: 3
-                            Text {
-                                anchors.centerIn: parent
-                                text: updater.phase === 1 ? "CHECKING..." : "↻  CHECK FOR UPDATES"
-                                color: updCheckArea.pressed ? swTheme.background : swTheme.neonGreen
-                                font.family: "Exan"
-                                font.pixelSize: 0.32 * unit
-                            }
-                            MouseArea {
-                                id: updCheckArea
-                                anchors.fill: parent
-                                enabled: updater.phase !== 1 && updater.dlState !== 1
-                                onClicked: updater.check()
-                            }
-                        }
-
-                        // rf231: DEV builds too (bench testing)
-                        SwPill {
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            minWidth: 3.2 * unit
-                            label: "DEV BUILDS: " + (swSettings.devUpdates ? "ON" : "OFF")
-                            lit: swSettings.devUpdates
-                            onClicked: { swSettings.devUpdates = !swSettings.devUpdates; updater.dev = null; }
-                        }
-
-                        SwLText {
-                            width: parent.width
-                            horizontalAlignment: Text.AlignHCenter
-                            wrapMode: Text.WordWrap
-                            font.pixelSize: fontSizeSmall
-                            color: updater.phase === 3 ? "#FFB300" : swTheme.neonGreen
-                            text: updater.message !== "" ? updater.message
-                                : "Checks GitHub for the latest release (DEV builds if on) and this package's SLCM. Needs internet."
-                        }
-
-                        // package
-                        Rectangle {
-                            visible: !!updater.rel || !!updater.offer
-                            width: parent.width
-                            height: pkgCol.implicitHeight + 0.3 * unit
-                            radius: 0.08 * unit
-                            readonly property color tone: updater.offer ? "#FFB300" : swTheme.neonGreen
-                            color: updater.offer ? "#2A1F00" : "#0d2a12"
-                            border.color: tone
-                            border.width: 2
-                            Column {
-                                id: pkgCol
-                                anchors.centerIn: parent
-                                width: parent.width - 0.3 * unit
-                                spacing: 0.12 * unit
-                                Text {
-                                    width: parent.width
-                                    horizontalAlignment: Text.AlignHCenter
-                                    wrapMode: Text.WordWrap
-                                    color: parent.parent.tone
-                                    font.family: "Exan"
-                                    font.pixelSize: 0.26 * unit
-                                    text: updater.offer ? "PACKAGE UPDATE AVAILABLE"
-                                        : updater.pkgFit === "same" ? "PACKAGE UP TO DATE"
-                                        : updater.pkgFit === "older" ? "PACKAGE NEWER THAN THE RELEASE" : "PACKAGE"
-                                }
-                                Text {
-                                    width: parent.width
-                                    horizontalAlignment: Text.AlignHCenter
-                                    wrapMode: Text.WordWrap
-                                    color: "#ead6ff"
-                                    font.pixelSize: fontSizeSmall
-                                    text: updater.pkgSt > 0 ? updater.pkgMsg
-                                        : updater.offer ? updater.offer.version + (updater.offer.dev ? " (DEV build: bench testing only, not for riding)" : "") + " is out (you have " + lcmFw.pkgVersion + ")."
-                                        : !updater.rel ? ""
-                                        : updater.pkgFit === "same" ? "You have the latest release, " + lcmFw.pkgVersion + "."
-                                        : updater.pkgFit === "older" ? "You have " + lcmFw.pkgVersion + ", newer than the latest release (" + updater.rel.version + "): a development build."
-                                        : "Latest release: " + updater.rel.version + "."
-                                }
-                                SwPill {
-                                    visible: !!updater.offer && updater.pkgSt !== 1 && updater.pkgSt !== 3 && updater.pkgSt !== 4
-                                    anchors.horizontalCenter: parent.horizontalCenter
-                                    minWidth: 3.6 * unit
-                                    label: "UPDATE PACKAGE"
-                                    lit: true
-                                    onClicked: updater.pkgSt === 2 ? pkgPrompt.open() : updater.fetchPkg()
-                                }
-                            }
-                        }
-
-                        // light module (SLCM)
-                        Rectangle {
-                            visible: !!updater.rel
-                            width: parent.width
-                            height: slcmCol.implicitHeight + 0.3 * unit
-                            radius: 0.08 * unit
-                            readonly property bool attention: updater.lcmNew || updater.lcmFit === "other" || updater.lcmFit === "unknown"
-                            readonly property color tone: attention ? "#FFB300" : (updater.lcmFit === "same" ? swTheme.neonGreen : swTheme.neonPurple)
-                            color: attention ? "#2A1F00" : (updater.lcmFit === "same" ? "#0d2a12" : "#140c26")
-                            border.color: tone
-                            border.width: 2
-                            Column {
-                                id: slcmCol
-                                anchors.centerIn: parent
-                                width: parent.width - 0.3 * unit
-                                spacing: 0.12 * unit
-                                Text {
-                                    width: parent.width
-                                    horizontalAlignment: Text.AlignHCenter
-                                    wrapMode: Text.WordWrap
-                                    color: parent.parent.tone === swTheme.neonPurple ? "#c98bff" : parent.parent.tone
-                                    font.family: "Exan"
-                                    font.pixelSize: 0.26 * unit
-                                    text: updater.lcmNew ? "LCM UPDATE AVAILABLE"
-                                        : updater.lcmFit === "same" ? "LCM UP TO DATE"
-                                        : updater.lcmFit === "older" ? "LCM NEWER THAN THE RELEASE"
-                                        : updater.lcmFit === "other" ? "DIFFERENT LCM BUILD"
-                                        : "LIGHT MODULE (SLCM)"
-                                }
-                                Text {
-                                    width: parent.width
-                                    horizontalAlignment: Text.AlignHCenter
-                                    wrapMode: Text.WordWrap
-                                    color: "#ead6ff"
-                                    font.pixelSize: fontSizeSmall
-                                    readonly property string relText: updater.relSlcm ? "SLCM " + lcmFw.verText(updater.relSlcm) : ""
-                                    readonly property string lcmText: "SLCM " + lcmFw.verText(lcmFw.lcmVer)
-                                    readonly property string news: updater.lcmFit === "newer" ? lcmFw.whatsNew(lcmFw.lcmVer.rev, updater.relSlcm.rev)
-                                        : updater.lcmFit === "package" ? lcmFw.whatsNew(lcmFw.lcmVer.rev, lcmFw.pkgVer.rev) : ""
-                                    text: updater.lcmFit === "newer" ? "The release has " + relText + ", your light module runs " + lcmText + "." + (news ? "\n\n" + news : "")
-                                        : updater.lcmFit === "package" ? "This package has SLCM " + lcmFw.verText(lcmFw.pkgVer) + ", your light module runs " + lcmText + "." + (news ? "\n\n" + news : "")
-                                        : updater.lcmFit === "same" ? "Your light module runs " + lcmText + ", the release's build. You can still reflash it."
-                                        : updater.lcmFit === "older" ? "Your light module runs " + lcmText + ", newer than the release's " + relText + ". Flashing would downgrade it."
-                                        : updater.lcmFit === "other" ? "Your light module runs " + lcmText + ", a different build from the release's " + relText + " (e.g. a custom build)."
-                                        : updater.lcmFit === "unknown" ? "This release doesn't list its SLCM version: download it to see which build it is."
-                                        : updater.lcmFit === "missing" ? "This release has no SLCM.hex."
-                                        : updater.lcmFit === "nolcm" ? (relText ? "The release has " + relText + ". " : "")
-                                            + "No SLCM with the bootloader answered" + (lcmFw.nameKnown ? "" : " (board connected and powered on?)")
-                                            + ". A light module needs SLCM.hex flashed once with an ST-Link before it can update from the app."
-                                        : ""
-                                }
-                                SwPill {
-                                    visible: !!updater.rel && updater.rel.hexUrl !== "" && updater.lcmFit !== "nolcm" && updater.lcmFit !== "package" && updater.dlState !== 2
-                                    anchors.horizontalCenter: parent.horizontalCenter
-                                    minWidth: 3.6 * unit
-                                    label: updater.dlState === 1 ? "DOWNLOADING..."
-                                        : updater.lcmFit === "same" ? "DOWNLOAD TO REFLASH"
-                                        : updater.lcmFit === "older" ? "DOWNLOAD (DOWNGRADE)" : "DOWNLOAD UPDATE"
-                                    lit: updater.lcmFit === "newer"
-                                    enabledLook: updater.dlState !== 1 && !lcmFw.active
-                                    onClicked: updater.download()
-                                }
-                                SwPill {
-                                    visible: updater.lcmFit === "package"
-                                    anchors.horizontalCenter: parent.horizontalCenter
-                                    minWidth: 3.6 * unit
-                                    label: "UPDATE LCM"
-                                    lit: true
-                                    enabledLook: !lcmFw.active
-                                    onClicked: updater.flashBuiltin()
-                                }
-                                SwPill {
-                                    visible: updater.dlState === 2
-                                    anchors.horizontalCenter: parent.horizontalCenter
-                                    minWidth: 3.6 * unit
-                                    label: "FLASH UPDATE"
-                                    lit: true
-                                    enabledLook: !lcmFw.active
-                                    onClicked: updatePrompt.open()
-                                }
-                                Text {
-                                    visible: updater.dlMessage !== ""
-                                    width: parent.width
-                                    horizontalAlignment: Text.AlignHCenter
-                                    wrapMode: Text.WordWrap
-                                    color: updater.dlState === 3 ? "#FFB300" : swTheme.neonGreen
-                                    font.pixelSize: fontSizeSmall
-                                    text: updater.dlMessage
-                                }
-                            }
-                        }
-
-                        // release notes
-                        SwLText {
-                            visible: !!updater.rel && updater.rel.notes !== ""
-                            width: parent.width
-                            wrapMode: Text.WordWrap
-                            font.pixelSize: fontSizeSmall
-                            textFormat: Text.PlainText
-                            text: updater.rel ? "Release notes (" + updater.rel.tag + "):\n" + updater.rel.notes.substr(0, 1200) : ""
-                        }
-
-                        SwPill {
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            minWidth: 3.6 * unit
-                            label: "OPEN RELEASE PAGE"
-                            onClicked: Qt.openUrlExternally(updater.rel ? updater.rel.page : updater.releasesPage)
-                        }
-                    }
 
                     Column {
                         width: parent.width
@@ -13105,7 +12966,7 @@ Item {
                                 : updater.pkgDl === 1 || updater.pkgDl === 3 ? updater.pkgDlMsg
                                 : (lcmFw.builtinImage
                                     ? "Built into this package: SLCM build " + lcmFw.builtin.version + " (" + lcmFw.builtin.size + " bytes)."
-                                    : "Get the latest SLCM in UPDATES, or PICK .HEX FILE (SLCM.hex from the scott-wheelz GitHub releases)."
+                                    : "Get the latest SLCM in Settings › UPDATES, or PICK .HEX FILE (SLCM.hex from the scott-wheelz GitHub releases)."
                                         + (lcmFw.pkgVer ? " This package goes with SLCM " + lcmFw.verText(lcmFw.pkgVer) + "." : ""))
                         }
 
@@ -13188,7 +13049,7 @@ Item {
             SwLText {
                 // head / bar are Refloat's own settings (any controller)
                 // rf92: also not in RGB LIGHTS / BEEPER / UPDATES (not SLCM things)
-                visible: slcmDetect.present || ["head", "bar", "rgb", "sound", "updates"].indexOf(ledWindow.section) < 0
+                visible: slcmDetect.present || ["head", "bar", "rgb", "sound"].indexOf(ledWindow.section) < 0
                 Layout.fillWidth: true
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.WordWrap
@@ -15174,163 +15035,7 @@ Item {
         }
     }
 
-    Rectangle {
-        id: welcomeDialog
-        anchors.fill: parent
-        z: 100
-        visible: false
 
-        color: "#AA000000"
-
-        function show() {
-            visible = true;
-        }
-
-        Page {
-            title: "Welcome to {{PACKAGE_NAME}}"
-            anchors.centerIn: parent
-            width: parent.width - 20
-            padding: 10
-
-            Material.background: Utility.getAppHexColor("normalBackground")
-
-            header: Label {
-                text: parent.title
-                visible: parent.title
-                font.bold: true
-                padding: 12
-            }
-
-            footer: DialogButtonBox {
-                standardButtons: Dialog.Yes | Dialog.No
-
-                onAccepted: {
-                    welcomeDialog.visible = false;
-                    settingsDialog.show(1);
-                }
-
-                onRejected: {
-                    welcomeDialog.visible = false;
-                }
-            }
-
-            ColumnLayout {
-                anchors.fill: parent
-
-                LText {
-                    Layout.fillWidth: true
-                    wrapMode: Text.WordWrap
-                    text: "Not set up yet? Configure the motor and IMU before riding: disable {{PACKAGE_NAME}} in Settings > Setup (cog) for the motor wizard, then check balance in Handtest.\n\nSet the High / Low Voltage Thresholds (Refloat Cfg > Specs) for your battery.\n\nGo to Settings > Setup now?"
-                }
-
-                CheckBox {
-                    checked: !preferences.showWelcomeDialog
-                    text: "Don't show again"
-
-                    onCheckedChanged: {
-                        preferences.showWelcomeDialog = !checked
-                    }
-                }
-            }
-        }
-    }
-
-    Rectangle {
-        anchors.fill: parent
-        z: 90
-        visible: uiHintsSwipe.count > 0
-
-        color: "#CC000000"
-
-        SwipeView {
-            id: uiHintsSwipe
-            anchors.fill: parent
-            clip: true
-
-            property bool seenAll
-
-            onCurrentIndexChanged: {
-                if (currentIndex > 0) {
-                    itemAt(currentIndex - 1).shown = true;
-                }
-
-                if (currentIndex == count - 1) {
-                    seenAll = true;
-                }
-            }
-
-            function clear() {
-                for (let i = count - 1; i >= 0; i--) {
-                    takeItem(i);
-                }
-            }
-
-            function markAllShown() {
-                for (let i = 0; i < count; i++) {
-                    itemAt(i).shown = true;
-                }
-            }
-        }
-
-        NText {
-            anchors.horizontalCenter: parent.horizontalCenter
-            anchors.top: parent.top
-            anchors.margins: 20
-            font.pixelSize: 24
-            text: "Tips & Tricks"
-        }
-
-        PageIndicator {
-            anchors.horizontalCenter: parent.horizontalCenter
-            anchors.bottom: uiHintsClose.top
-            anchors.bottomMargin: 10
-
-            currentIndex: uiHintsSwipe.currentIndex
-            count: uiHintsSwipe.count
-        }
-
-        Button {
-            anchors.bottom: parent.bottom
-            anchors.bottomMargin: 20
-            anchors.horizontalCenter: parent.horizontalCenter
-            anchors.horizontalCenterOffset: -parent.width * 0.25
-            visible: !uiHintsSwipe.seenAll
-            text: "Skip now"
-            onClicked: {
-                uiHintsSwipe.clear();
-            }
-        }
-
-        Button {
-            id: uiHintsClose
-            anchors.bottom: parent.bottom
-            anchors.bottomMargin: 20
-            anchors.horizontalCenter: parent.horizontalCenter
-            anchors.horizontalCenterOffset: uiHintsSwipe.seenAll ? 0 : parent.width * 0.25
-            text: uiHintsSwipe.seenAll ? "Close" : "Don't show again"
-            onClicked: {
-                uiHintsSwipe.markAllShown();
-                uiHintsSwipe.clear();
-            }
-        }
-
-        function fill(doDataRecord=false) {
-            uiHints.fill(uiHintsSwipe);
-            if (doDataRecord) {
-                uiHints.fillDataRecord(uiHintsSwipe);
-            }
-
-            uiHintsSwipe.seenAll = uiHintsSwipe.currentIndex == uiHintsSwipe.count - 1;
-        }
-
-        function fillDataRecord() {
-            uiHints.fillDataRecord(uiHintsSwipe);
-            uiHintsSwipe.seenAll = uiHintsSwipe.currentIndex == uiHintsSwipe.count - 1;
-        }
-
-        // rf90: upstream's hint pages no longer open on start (the
-        // Refloat Glow tour replaces them)
-    }
 
     // rf87: Neon Future tour of the Refloat Glow features (SETTINGS >
     // Show tips & tricks). Swipe or NEXT / BACK; tap outside does nothing.
@@ -15381,7 +15086,7 @@ Item {
             case "BATTERY GAUGE": return [5, [slcmBattTile]];
             case "BEEPER": return [-1, [settingsButton]];  // rf173: moved to Settings
             case "GHOSTING PROTECTION": return [-1, [settingsButton]];  // rf182
-            case "UPDATES": return [5, [slcmUpdTile]];
+            case "UPDATES": return [-1, [settingsButton]];  // rf247: moved to Settings
             default: return [-1, []];
             }
         }
@@ -15487,7 +15192,7 @@ Item {
         // quiet attribution line); nothing in the tour touches the board
         readonly property var pages: [
             ["✦", "REFLOAT GLOW", "WELCOME", "Built on Refloat 1.3.1 by Lukáš Hrázký (lukash) and the Refloat community, with a Neon Future theme and extras. Swipe for what's new."],
-            ["◔", "HOME SCREEN", "MAIN VIEW", "Speed, duty and current on the speedo; the views tilt with your board. TILT, TOP SPEED, MAX AIR: Settings › PREFERENCES. POSI / DMF: Refloat's Treat Both Sensors as One / Disable Moving Faults."],
+            ["◔", "HOME SCREEN", "MAIN VIEW", "Speed, duty and current on the speedo; the views tilt with your board. Corner button: full screen (VESC Tool's bars small and neon). H/C gauges: motor / ESC heat. Bulb: head / tail lights; hold for LIGHT CONTROL. Extras (MAX AIR, amps, pitch, WH/MI, TILT, PUSHBACK): Settings › PREFERENCES. POSI / DMF: Refloat's Treat Both Sensors as One / Disable Moving Faults."],
             ["≡", "PULL-UP SHEET", "SWIPE UP", "Drag up for TUNES, CONTROL, MIXER, DATA, BOARD STYLE and LEDS. Tap the main view (not HORN) to close."],
             ["♫", "HORN", "HOME + CONTROL", "Hold HORN to beep through the motor (low, safe current). Sound, volume: CONTROL › HORN SETTINGS. HANDS-FREE: kick the tail down 3 times fast while riding."],
             ["⚙", "RIDE SETTINGS", "SETTINGS › RIDE", "Gear › RIDE. HAPTIC FEEDBACK: warning tone at your duty or speed. PUSHBACK: when and how far the nose lifts. Saved while stopped.", "ride"],
@@ -15499,7 +15204,7 @@ Item {
             ["◉", "LIGHTS", "LEDS TAB", "HEAD/TAIL LIGHTS: effects, colors, brightness (RGB LEDs like Thor), SNOOZE. STATUS BAR: idle and riding animations. Linked with Refloat's settings."],
             ["▮", "BATTERY GAUGE", "LEDS › BATTERY GAUGE", "Pick cells and pack, then APPLY, for a battery % you can trust. Saved per board."],
             ["♬", "BEEPER", "SETTINGS › RIDE › BEEPER", "Controller beeper, TEST BEEP and PERSISTENT FATAL BEEP: Settings › RIDE. The light module's beeper: LEDS › BEEPER."],
-            ["↻", "UPDATES", "LEDS › UPDATES", "Update your light module (SLCM) over Bluetooth, no cables. New Refloat Glow releases install here too, with one OK.", "updates"],
+            ["↻", "UPDATES", "SETTINGS › UPDATES", "New Refloat Glow releases show up here and install with one OK. SLCM light modules update here too, over Bluetooth (needs the SLCM base firmware)."],
             ["⛨", "GHOSTING PROTECTION", "SETTINGS › WATCHDOG", "Footpad sensors are watched while parked on the tail: one stuck high = warning, both = ghosting alert. Failed pad? WATCHDOG can switch it off until replaced."],
             ["★", "CREDIT WHERE IT'S DUE", "THE ORIGINAL", "Refloat Glow builds on Refloat by Lukáš Hrázký (lukash), which itself builds on the Float package by Mitch Lustig, Dado Mista and Nico Aleman. Their work made this project possible. Full credit and appreciation go to the original developers and community.", "credit"],
             ["⚠", "SAME RIDE", "RIDE WITH CONFIDENCE", "Refloat Glow keeps Refloat 1.3.1's riding behavior (balance, pushback, footpads, alerts); the additions are mostly looks, lights and sounds. Optional settings like SPEED CAP change how it behaves: review them."]
@@ -15641,7 +15346,7 @@ Item {
 
                             Item {
                                 anchors.horizontalCenter: parent.horizontalCenter
-                                width: rinkTour.hasSpot ? 1.1 * unit : tourPage.demo === "updates" ? 1.5 * unit : 2.2 * unit
+                                width: rinkTour.hasSpot ? 1.1 * unit : 2.2 * unit
                                 height: width
                                 Rectangle {
                                     id: tourRing
@@ -15664,7 +15369,7 @@ Item {
                                     anchors.centerIn: parent
                                     text: modelData[0]
                                     color: "#d6ffe4"
-                                    font.pixelSize: (rinkTour.hasSpot ? 0.48 : tourPage.demo === "updates" ? 0.65 : 0.95) * unit
+                                    font.pixelSize: (rinkTour.hasSpot ? 0.48 : 0.95) * unit
                                 }
                                 Glow {
                                     anchors.fill: tourGlyph
@@ -15721,159 +15426,7 @@ Item {
                                 lineHeight: 1.15
                             }
 
-                            // rf165: UPDATES - a picture of the real section, nothing pressable.
-                            // Same names as the LEDS tab; the real one keeps every check.
-                            Column {
-                                visible: tourPage.demo === "updates" && !(tourPage.current && rinkTour.realTarget)
-                                width: parent.width
-                                spacing: 0.15 * unit
-                                Text {
-                                    width: parent.width
-                                    horizontalAlignment: Text.AlignHCenter
-                                    text: "SWIPE UP  ›  LEDS  ›  UPDATES"
-                                    color: swTheme.neonPurple
-                                    font.family: "Exan"
-                                    font.pixelSize: 0.2 * unit
-                                }
-                                Item {
-                                    anchors.horizontalCenter: parent.horizontalCenter
-                                    width: Math.min(parent.width, 6.5 * unit)
-                                    height: 0.75 * unit
-                                    Rectangle {
-                                        anchors.centerIn: parent
-                                        width: parent.width - 0.3 * unit
-                                        height: 0.55 * unit
-                                        radius: height / 2
-                                        color: "#0d2a12"
-                                        border.color: swTheme.neonGreen
-                                        border.width: 2
-                                        Text {
-                                            anchors.centerIn: parent
-                                            text: "↻  CHECK FOR UPDATES"
-                                            color: swTheme.neonGreen
-                                            font.family: "Exan"
-                                            font.pixelSize: 0.22 * unit
-                                        }
-                                    }
-                                    Rectangle {  // the "look here" ring
-                                        anchors.fill: parent
-                                        radius: height / 2
-                                        color: "transparent"
-                                        border.color: "#FFB300"
-                                        border.width: 2
-                                        SequentialAnimation on opacity {
-                                            running: tourPage.current && tourPage.demo === "updates"
-                                            loops: Animation.Infinite
-                                            NumberAnimation { from: 1.0; to: 0.15; duration: 700 }
-                                            NumberAnimation { from: 0.15; to: 1.0; duration: 700 }
-                                        }
-                                    }
-                                }
-                                Row {
-                                    anchors.horizontalCenter: parent.horizontalCenter
-                                    spacing: 0.15 * unit
-                                    Repeater {
-                                        model: [["PACKAGE", "UPDATE PACKAGE", "downloads and installs it after you OK it, board at rest"],
-                                                ["LIGHT MODULE", "FLASH UPDATE", "SLCM over Bluetooth, board at rest"]]
-                                        Rectangle {
-                                            width: (tourPageCol.width - 0.15 * unit) / 2
-                                            height: laneCol.implicitHeight + 0.2 * unit
-                                            radius: 0.12 * unit
-                                            color: "#140a26"
-                                            border.color: index === 0 ? swTheme.neonGreen : swTheme.neonPurple
-                                            border.width: 1
-                                            Column {
-                                                id: laneCol
-                                                anchors.centerIn: parent
-                                                width: parent.width - 0.2 * unit
-                                                spacing: 0.05 * unit
-                                                Text {
-                                                    width: parent.width
-                                                    horizontalAlignment: Text.AlignHCenter
-                                                    text: modelData[0]
-                                                    color: index === 0 ? swTheme.neonGreen : swTheme.neonPurple
-                                                    font.family: "Exan"
-                                                    font.pixelSize: 0.18 * unit
-                                                }
-                                                Text {
-                                                    width: parent.width
-                                                    horizontalAlignment: Text.AlignHCenter
-                                                    fontSizeMode: Text.HorizontalFit
-                                                    minimumPixelSize: 0.1 * unit
-                                                    text: modelData[1]
-                                                    color: "#d6ffe4"
-                                                    font.family: "Exan"
-                                                    font.pixelSize: 0.16 * unit
-                                                }
-                                                Text {
-                                                    width: parent.width
-                                                    horizontalAlignment: Text.AlignHCenter
-                                                    wrapMode: Text.WordWrap
-                                                    text: modelData[2]
-                                                    color: "#ead6ff"
-                                                    font.pixelSize: 0.19 * unit
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                                Text {
-                                    width: parent.width
-                                    horizontalAlignment: Text.AlignHCenter
-                                    wrapMode: Text.WordWrap
-                                    text: "Shown with an SLCM connected. The tour never installs anything."
-                                    color: "#9a86b8"
-                                    font.pixelSize: 0.18 * unit
-                                }
-                            }
 
-                            // rf167: RIDE SETTINGS - a picture of Settings › RIDE (nothing pressable)
-                            Column {
-                                visible: tourPage.demo === "ride"
-                                width: parent.width
-                                spacing: 0.12 * unit
-                                Row {
-                                    anchors.horizontalCenter: parent.horizontalCenter
-                                    spacing: 0.12 * unit
-                                    Repeater {
-                                        model: ["SETUP", "PREFERENCES", "RIDE", "WATCHDOG"]  // rf182
-                                        Rectangle {
-                                            width: 1.6 * unit
-                                            height: 0.45 * unit
-                                            radius: height / 2
-                                            color: index === 2 ? swTheme.neonGreen : "transparent"
-                                            border.color: index === 2 ? swTheme.neonGreen : swTheme.neonPurple
-                                            border.width: 1
-                                            Text {
-                                                anchors.centerIn: parent
-                                                text: modelData
-                                                color: index === 2 ? swTheme.background : "#c98bff"
-                                                font.family: "Exan"
-                                                font.pixelSize: 0.15 * unit
-                                            }
-                                        }
-                                    }
-                                }
-                                Repeater {
-                                    model: ["HAPTIC FEEDBACK", "PUSHBACK"]
-                                    Rectangle {
-                                        anchors.horizontalCenter: parent.horizontalCenter
-                                        width: Math.min(parent.width, 6 * unit)
-                                        height: 0.5 * unit
-                                        radius: 0.12 * unit
-                                        color: "#100a24"
-                                        border.color: "#FFB300"
-                                        border.width: 2
-                                        Text {
-                                            anchors.centerIn: parent
-                                            text: modelData + "  \u203A"
-                                            color: swTheme.neonGreen
-                                            font.family: "Exan"
-                                            font.pixelSize: 0.18 * unit
-                                        }
-                                    }
-                                }
-                            }
 
                             // rf165: CREDIT - a quiet attribution line
                             Text {
@@ -16113,7 +15666,7 @@ Item {
                 // rf197: the simulator's battery font: "RFG Battery Digits", a
                 // subset of Orbitron Medium (SIL OFL 1.1, renamed as the OFL asks;
                 // tools/fonts, THIRD_PARTY_NOTICES.md) with only the characters
-                // the bar shows (0-9 . % V / space -, ~2.4 KB); Exan if it can't load
+                // the bar shows (0-9 . % V / space -, ~1.7 KB, unused tables dropped); Exan if it can't load
                 FontLoader {
                     id: battFont
                     source: "data:font/ttf;base64,AAEAAAAKAIAAAwAgT1MvMl/rXHoAAAEoAAAAYGNtYXAA0wFFAAABzAAAAFpnbHlmUPWNaQAAAkwAAAWuaGVhZBQtvvcAAACsAAAANmhoZWEHxQMPAAAA5AAAACRobXR4LVECbgAAAYgAAABEbG9jYQuLDUwAAAIoAAAAJG1heHAAFwBPAAABCAAAACBuYW1lCVEaUwAAB/wAAACYcG9zdP+fADIAAAiUAAAAIAABAAAAAgBChoTZmV8PPPUAAwPoAAAAAMoDDTEAAAAA50Nt0AABAAADzwLRAAAABgACAAAAAAAAAAEAAAPz/w0AAAPrAAEABQPPAAEAAAAAAAAAAAAAAAAAAAARAAEAAAARAE4ABQAAAAAAAQAAAAAAAAAAAAAAAAAAAAAABAKEAfQABQAAAooCWAAAAEsCigJYAAABXgAyAVwAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAATk9ORQDAACAAVgPz/w0AAAPzAPMAAAABAAAAAAJEAtAAAAAgAAIB9AAUA+sAIwNCADkBhwABAz4AOQM6ADUC2gAGAz4AOQM0ADkClAADA0IAOQM8ADQA3QA2AgkABgIFADsBIgAAA8YAMAAAAAIAAAADAAAAFAADAAEAAAAUAAQARgAAAAwACAACAAQAIAAlAC8AOQBW//8AAAAgACUALQAwAFb////v/+sAAP/S/6sAAQAAAAAACAAAAAAAAAAOAAwADQAAAAAAFQAqAF8AbwCtAPkBFQFOAYwBpAH9AkACTAJdAmoCagLXAAIAFAAAAeAC0AADAAcAACElESEDESERAeD+NAHMG/5qAQLP/UsCmv1nAAEAIwAAA88C0AAGAAAhATMBATMBAcT+X34BWQFXfv5gAtD9qgJW/TAAAAMAOQAAAwkC0AATABkAHwAAMyImJjURNDY2MyEyFhYVERQGBiMlITI2NREBASEiBhW7JDsjIzskAcwjOyQkOyP+QgG7Cg/+CAHT/kYKDyU9IwHHJDwkJDwk/jkjPSVwDgoBa/7sAYMPCgABAAEAAAFOAtAABgAAMxEHIzczEeJTjsyBAkFk8/0wAAEAOQAAAwkC0QAsAAAzETQ2NjMhMjY1NTQmIyEiBhUVIzU0NjYzITIWFhUVFAYGIyEiBhUVFBYzIRU5IzskAckKDw8K/joKD2wjOyQBzCM7JCQ7I/43Cg8PCgJLARElOiMPCp8KDw8KJyolOiQkOiWlJDsjDwqJCg9sAAABADUAAAMFAtEAOAAAMyImJjU1MxUUFjMhMjY1NTQmIyE1ITI2NTU0JiMhIgYVFSM1NDY2MyEyFhYVFRQGBxYWFRUUBgYjuCU6JG0OCgHHCg4OCv43AaoLDg4L/lgKDm0jPCQBrSU7IgUFFhIjOyMkOiQeGwoPDwqaCg9sDwqOCg8PCiUoJTokJDollA0aCxY2GqAkOiQAAAIABgAAArgC0QAKAA0AACE1ITUBMxEzFSMVASERAeL+JAHcbGpq/lYBPrdtAa3+U223ASQBDwAAAQA5AAADCQLRACgAADMiJiY1NTMVFBYzITI2NTU0JiMhESEVISIGFRUUFjMhMhYWFRUUBgYjuyQ7I2wPCgHGCg8PCv21AtD9tQoPDwoBySM7JCQ7IyQ6JCckCg8PCp0KDwGWbQ8KiwoPIjwkoyQ6JAAAAgA5AAADCQLRAB0AKgAAMyImJjURNDY2MyEVISIGFRUUFjMhMhYWFRUUBgYjJSEyNjU1NCYjIRUUFrskOyMjOyQB1v4tCg8PCgHJIzskJDsj/jcBxgoPDwr+IQ8kOiQBzCU6JG0PCokKDyM7JKUkOiRsDwqfCg+4Cg8AAAEAAwAAAlsC0QAMAAAhETQmIyE1ITIWFhURAe8PCv4tAdYkOyMCTAoObSM7JP2xAAMAOQAAAwkC0QAfAC8APwAAMyImJjU1NDY3JiY1NTQ2NjMhMhYWFxUUBxYVFRQGBiMlITI2NTU0JiMhIgYVFRQWEyEyNjU1NCYjISIGFRUUFrskOyMOCwsOIzskAcweNicHGhokOyP+NwHGCg8PCv46Cg8PCgHGCg8PCv46Cg8PJDokoxMnEhInE5ElOiQeMh2nJiYkKKMkOiRsDwqdCg8PCp0KDwEwDwqVCg8PCpUKDwACADQAAAMEAtEAIAAtAAAzIiYmJyEyNjU1NCYjISImJjU1NDY2MyEyFhYVERQGBiMBITU0JiMhIgYVFRQWtx40JggCSQoPDwr+NyU6JCQ7JAHMIzsjIzsj/jcB3w8K/joKDw8cMR8PCooLDiQ7I6QlOiQkOiX+NCQ6JAGVtgoPDwqeCg4AAAEANgAAAKIAbAAEAAAzMTUzFTZsbGwAAAEABgAAAgQC0AAGAAAzMTUBNxUBBgHlGf4bfAJPBXr9sAABADsA8gHLAV4ABAAANzE1IRU7AZDybGwAAAUAMAAAA5wC0AAFABkALQA9AE0AADM1ATcVARMiJiY1NTQ2NjMzMhYWFRUUBgYjASImJjU1NDY2MzMyFhYVFRQGBiMnMzI2NTU0JiMjIgYVFRQWATMyNjU1NCYjIyIGFRUUFogCthr9TQokOSIiOSRZJTkhITklAbskOSEhOSRaJDkiIjkkd5UFBwcFlQYHB/3wlwUHBwWXBQcHfgJMBn39twF2IjkkTyU5ISE5JU8kOSL+gyE6I1AkOSEhOSRQIzohVAcFjAUHBwWMBQcBfgcFiwUHBwWLBQcAAAAAAAQANgADAAEECQABACQAAAADAAEECQACAA4AJAADAAEECQAEACQAAAADAAEECQAGADAAMgBSAEYARwAgAEIAYQB0AHQAZQByAHkAIABEAGkAZwBpAHQAcwBSAGUAZwB1AGwAYQByAFIARgBHAEIAYQB0AHQAZQByAHkARABpAGcAaQB0AHMALQBSAGUAZwB1AGwAYQByAAMAAAAAAAD/nAAyAAAAAAAAAAAAAAAAAAAAAAAAAAA="
@@ -16262,6 +15815,7 @@ Item {
                 }
             }
 
+
             RowLayout {
                 id: boardNameRow
                 Layout.fillWidth: true
@@ -16270,11 +15824,11 @@ Item {
                 Layout.topMargin: 0.06 * unit
                 Layout.bottomMargin: 0.06 * unit
 
+
                 Text {
                     id: boardNameText
                     Layout.fillWidth: true
                     // rf222: MAX AIR sits in the middle of this row
-                    Layout.maximumWidth: swSettings.airShow ? boardNameRow.width / 2 - peakAirStat.width / 2 - 0.15 * unit : -1
                     Layout.alignment: Qt.AlignVCenter
 
                     property string name
@@ -16304,7 +15858,7 @@ Item {
                 Text {
                     Layout.alignment: Qt.AlignVCenter
                     Layout.maximumWidth: 3.2 * unit
-                    visible: ledSender.overrideText !== ""
+                    visible: ledSender.overrideText !== "" && !ledSender.homeBtns
                     horizontalAlignment: Text.AlignRight
                     wrapMode: Text.WordWrap
                     maximumLineCount: 2
@@ -16315,6 +15869,28 @@ Item {
                     font.letterSpacing: 0.02 * unit
                     layer.enabled: true
                     layer.effect: Glow { radius: 6; samples: 13; color: "#ff8a1f"; spread: 0.15 }
+                }
+
+                // rf249: LIGHT CONTROL bulb back next to edit / gear (user);
+                // tap = head / tail lights (SLCM and Refloat LEDs), hold = panel
+                NeonToolButton {
+                    visible: ledSender.quickAvailable
+                    Layout.alignment: Qt.AlignVCenter
+                    Layout.preferredWidth: 1.1 * unit
+                    Layout.preferredHeight: 1.1 * unit
+                    height: 1.1 * unit
+                    readonly property bool lit: swSettings.ledHeadlights && (!lights.enabled || lights.on)
+                    opacity: lit ? 1 : 0.55
+                    iconPath: Path {
+                        PathSvg {path: "M 25 5 A 14 14 0 0 1 33 30 L 33 36 L 17 36 L 17 30 A 14 14 0 0 1 25 5 M 19 41 L 31 41 M 21 46 L 29 46"}
+                    }
+                    // rf251: a MouseArea so the hold is seen on every phone
+                    MouseArea {
+                        anchors.fill: parent
+                        pressAndHoldInterval: 500
+                        onClicked: ledSender.setHead(!parent.lit)
+                        onPressAndHold: swSettings.lightPanel = !swSettings.lightPanel
+                    }
                 }
 
                 NeonToolButton {
@@ -16350,12 +15926,80 @@ Item {
                 }
             }
 
+            // rf244: LIGHT CONTROL panel (bulb button): the light pills that are
+            // ticked in Settings › PREFERENCES › HOME LIGHT BUTTONS
+            Rectangle {
+                visible: ledSender.quickAvailable && swSettings.lightPanel
+                Layout.fillWidth: true
+                Layout.preferredHeight: (ledSender.homeBtns ? 1.95 : 1.2) * unit  // rf251: + brightness slider
+                Layout.leftMargin: 0.2 * unit
+                Layout.rightMargin: 0.2 * unit
+                radius: 0.12 * unit
+                color: "#0b0718"
+                border.color: swTheme.neonPurple
+                border.width: 2
+                Text {
+                    x: 0.15 * unit
+                    y: 0.06 * unit
+                    text: "LIGHT CONTROL"
+                    color: swTheme.neonPurple
+                    font.family: "Exan"
+                    font.pixelSize: 0.17 * unit
+                }
+                Row {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    y: 0.3 * unit
+                    spacing: 0.2 * unit
+                    SwPill {
+                        visible: ledSender.homeBtns & 1
+                        minWidth: 1.4 * unit
+                        labelSize: 0.24 * unit
+                        label: "ALL"
+                        lit: ledSender.allOn
+                        onClicked: ledSender.setAll(!ledSender.allOn)
+                    }
+                    SwPill {
+                        visible: ledSender.homeBtns & 2
+                        minWidth: 1.8 * unit
+                        labelSize: 0.2 * unit
+                        label: "HEAD/TAIL"
+                        lit: swSettings.ledHeadlights && (!lights.enabled || lights.on)
+                        onClicked: ledSender.setHead(!lit)
+                    }
+                    SwPill {
+                        visible: ledSender.homeBtns & 4
+                        minWidth: 1.6 * unit
+                        labelSize: 0.2 * unit
+                        label: "STATUS"
+                        lit: swSettings.ledStatusBar && (!lights.enabled || lights.on)
+                        onClicked: ledSender.setStatus(!lit)
+                    }
+                }
+                // rf251: head / tail riding brightness (Refloat's Headlight
+                // Brightness / the SLCM's), saved when the slider is let go
+                RowLayout {
+                    x: 0.25 * unit
+                    width: parent.width - 0.5 * unit
+                    y: (ledSender.homeBtns ? 1.15 : 0.35) * unit
+                    Text { text: "HEAD/TAIL " + hbSl.value + "%"; color: swTheme.neonGreen; font.family: "Exan"; font.pixelSize: 0.2 * unit }
+                    Slider {
+                        id: hbSl
+                        Layout.fillWidth: true
+                        from: 5; to: 100; stepSize: 5
+                        value: swSettings.ledHeadlightPct
+                        onMoved: swSettings.ledHeadlightPct = value
+                        onPressedChanged: if (!pressed) { ledSender.changed(); if (!ledSender.autoApply) ledSender.apply(); }
+                    }
+                }
+            }
+
             Item {Layout.fillHeight: true}  // Refloat Glow: spread out to fill the screen
 
             // Refloat Glow: digital Neon Future speedometer, takes whatever height is left
             NeonSpeedo {
                 id: neonSpeedo
                 Layout.fillWidth: true
+                topBand: 1.2 * unit  // rf237: the temps under the peak boxes (rf241: 0.15 lower)
                 // rf184: MAX AIR on: room for its box above the speedo
                 Layout.topMargin: 0.45 * unit  // rf210: room for SPEED CAP above the ticks (rf222: MAX AIR sits in the board name row)
                 // rf210: + 0.75 unit: the fixed-height estimate left ~0.85 unit unused (spacers)
@@ -16475,6 +16119,7 @@ Item {
                 PeakBox {
                     id: peakSpeedStat
                     anchors.top: parent.top
+                    anchors.topMargin: -0.45 * unit  // rf243: centered between the light buttons and the temps
                     anchors.left: parent.left
                     anchors.leftMargin: 0.1 * unit
                     labelText: "TOP SPEED"
@@ -16482,7 +16127,9 @@ Item {
                 }
 
                 PeakBox {
+                    id: peakDutyStat
                     anchors.top: parent.top
+                    anchors.topMargin: -0.45 * unit  // rf243
                     anchors.right: parent.right
                     anchors.rightMargin: 0.1 * unit
                     labelText: "MAX DUTY"
@@ -16490,11 +16137,63 @@ Item {
                     valueText: toFixed1Zero(swSettings.peakDuty * 100) + "%"
                 }
 
+                // rf237 (user): MOTOR temp (number, engine, gauge) under TOP SPEED,
+                // ESC under MAX DUTY; the dial sits topBand lower to make room
+                TempGauge {
+                    anchors.left: peakSpeedStat.left
+                    anchors.verticalCenter: motorTemp.verticalCenter
+                    width: 0.5 * unit
+                    height: 1.3 * unit  // rf243: a little longer
+                    temp: state.rtData["motor_temp"] || 0
+                    start: motorConfig.tempMotorStart
+                    end: motorConfig.tempMotorEnd
+                }
+                SwStat {
+                    id: motorTemp
+                    anchors.top: peakSpeedStat.bottom
+                    anchors.topMargin: 0.68 * unit  // rf241 / rf243: same place, the box moved up
+                    anchors.left: peakSpeedStat.left
+                    anchors.leftMargin: 0.45 * unit
+                    engineIcon: true
+                    fahrenheit: swSettings.tempF
+                    unitText: swSettings.tempF ? "°F" : "°C"
+
+                    // Refloat Glow: tap the engine to switch °C / °F
+                    MouseArea {
+                        anchors.fill: parent
+                        onClicked: swSettings.tempF = !swSettings.tempF
+                    }
+                    warningThreshold: motorConfig.tempMotorStart - preferences.tempWarningOffset
+                    value: state.rtData["motor_temp"]
+                }
+                TempGauge {
+                    anchors.right: peakDutyStat.right
+                    anchors.verticalCenter: escTemp.verticalCenter
+                    width: 0.5 * unit
+                    height: 1.3 * unit  // rf243: a little longer
+                    mirror: true
+                    temp: state.rtData["mosfet_temp"] || 0
+                    start: motorConfig.tempFetStart
+                    end: motorConfig.tempFetEnd
+                }
+                SwStat {
+                    id: escTemp
+                    anchors.top: peakDutyStat.bottom
+                    anchors.topMargin: 0.68 * unit  // rf241 / rf243: same place, the box moved up
+                    anchors.right: peakDutyStat.right
+                    anchors.rightMargin: 0.45 * unit
+                    labelText: "ESC"
+                    fahrenheit: swSettings.tempF
+                    unitText: swSettings.tempF ? "°F" : "°C"
+                    warningThreshold: motorConfig.tempFetStart - preferences.tempWarningOffset
+                    value: state.rtData["mosfet_temp"]
+                }
+
                 // rf171: PUSHBACK OFF (red, under TOP SPEED) / HAPTIC OFF (pink,
                 // under MAX DUTY), from the board's Refloat settings
                 OffNote {
                     visible: rideState.known && !rideState.pushbackOn
-                    anchors.top: peakSpeedStat.bottom
+                    anchors.top: motorTemp.bottom
                     anchors.topMargin: 0.08 * unit
                     anchors.left: peakSpeedStat.left  // rf171: never past the screen edge
                     tone: "#ff2b4f"
@@ -16516,9 +16215,10 @@ Item {
                     id: peakAirStat
                     visible: swSettings.airShow
                     anchors.horizontalCenter: parent.horizontalCenter
-                    // rf222: in the middle of the board name row (the name stops short
-                    // of it), so the speedo gets that height (FloPilot's size)
-                    y: { neonSpeedo.y; boardNameRow.y; boardNameRow.height; return parent.mapFromItem(boardNameRow, 0, boardNameRow.height / 2).y - height / 2; }
+                    // rf254 (user): down between TOP SPEED and MAX DUTY, so the board
+                    // name gets the whole row
+                    anchors.top: parent.top
+                    anchors.topMargin: -0.9 * unit  // rf257, rf258: higher than TOP SPEED / MAX DUTY (user)
                     labelText: "MAX AIR"
                     valueText: airTime.cur.max.toFixed(2) + "s"
                     MouseArea {
@@ -16527,6 +16227,7 @@ Item {
                         onPressAndHold: airTime.resetMax()
                     }
                 }
+
 
                 // rf169: no max speed limit: a small purple note in the same spot
                 // (the original rf96 badge shape); amber + big when a limit is set
@@ -16655,25 +16356,77 @@ Item {
                 }
             }
 
+            // rf238 (user): Tesla-style power bar under the dial: usage right
+            // (light), regen left (green), from battery current; the amps
+            // number only if added back (Settings › PREFERENCES)
+            Item {
+                id: powerBar
+                Layout.fillWidth: true
+                Layout.preferredHeight: ((swSettings.hudStats & 1 ? 0.75 : 0.3) + (swSettings.hudStats & 16 ? 0.6 : 0)) * unit
+                property real value: state.rtData["batt_current"] || 0
+                Behavior on value { NumberAnimation { easing.type: Easing.OutCirc; duration: 100 } }
+                readonly property real side: 2.6 * unit
+                function part(v, m) { return Math.min(1, preferences.battCurrentLog ? Math.log(v + 1) / Math.log(m + 1) : v / Math.max(1, m)); }
+                readonly property real pos: value > 0 ? part(value, motorConfig.inCurrentMax) : 0
+                readonly property real neg: value < 0 ? part(-value, -motorConfig.inCurrentMin) : 0
+                Rectangle {
+                    id: pbTrack
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    anchors.bottom: parent.bottom
+                    anchors.bottomMargin: 0.08 * unit
+                    width: 2 * powerBar.side
+                    height: 0.12 * unit
+                    radius: height / 2
+                    color: "#241640"
+                    Rectangle { x: parent.width / 2; width: powerBar.pos * powerBar.side; height: parent.height; radius: parent.radius; color: "#ead6ff" }
+                    Rectangle { x: parent.width / 2 - width; width: powerBar.neg * powerBar.side; height: parent.height; radius: parent.radius; color: swTheme.neonGreen }
+                    Rectangle { x: parent.width / 2 - 1; anchors.verticalCenter: parent.verticalCenter; width: 2; height: parent.height * 1.8; color: "#c98bff" }
+                }
+                // rf244: PUSHBACK speed on the home screen (extra, off by default);
+                // tap to type it (Refloat's tiltback_speed, written when stopped)
+                SwPill {
+                    id: pbChip
+                    visible: swSettings.hudStats & 16
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    minWidth: 2.6 * unit
+                    labelSize: 0.2 * unit
+                    readonly property real f: vescConfig.imperialFactor > 0 ? vescConfig.imperialFactor : 1
+                    readonly property int v: Math.round(pushbackCfg.val("tiltback_speed") * f)
+                    label: "PUSHBACK " + (v ? v + " " + vescConfig.speedUnit : "OFF")
+                    onClicked: {
+                        if (!pushbackCfg.load()) return VescIf.emitStatusMessage("Refloat's settings aren't loaded yet", false);
+                        var f = pbChip.f;
+                        numPad.edit("PUSHBACK AT (0 = OFF)", pbChip.v, 0, Math.round(100 * f), vescConfig.speedUnit,
+                            function (x) { pushbackCfg.set("tiltback_speed", Math.round(x / f)); });
+                    }
+                }
+                SwNeonValue {
+                    visible: swSettings.hudStats & 1
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    anchors.bottom: pbTrack.top
+                    anchors.bottomMargin: 0.04 * unit
+                    text: toFixed1Zero(powerBar.value) + " A"
+                }
+            }
+
             Item {Layout.fillHeight: true}
 
             Item {
+                id: hud
                 Layout.fillWidth: true
-                Layout.preferredHeight: Math.max(hudLeft.contentHeight, pitch.height)
+                Layout.preferredHeight: Math.max(hudLeft.contentHeight, swSettings.hudStats & 2 ? pitch.fullH : 0)  // rf238
                 Layout.bottomMargin: parent.centralMargin
 
                 Item {
                     id: hudLeft
 
-                    property var barThicknessSmall: 0.14 * unit
-                    property var fontSizeBars: fontSizeNormal
 
                     width: parent.width  / 2
                     height: parent.height
 
                     // Refloat Glow: footpad + roll on top, then the small dials and
                     // battery current; the side view gets the whole right column
-                    property real contentHeight: hudRightTop.height + 1.5 * unit
+                    property real contentHeight: hudRightTop.height + (swSettings.hudStats & 4 ? 1.5 : 0.72) * unit  // rf238, rf256
 
                     Item {
                         id: hudRightTop
@@ -16947,7 +16700,8 @@ Item {
                         Item {
                             id: roll
                             anchors.right: parent.right
-                            anchors.rightMargin: parent.sidePadding
+                            anchors.rightMargin: parent.sidePadding - 0.3 * unit  // rf237: more centered
+                            y: 0.22 * unit  // rf258: a little lower (user)
                             width: parent.height
                             height: width
 
@@ -17131,6 +16885,7 @@ Item {
 
                     Item {
                         id: consumption
+                        visible: swSettings.hudStats & 4  // rf238: off by default
                         anchors.left: parent.left
                         anchors.bottom: parent.bottom
                         anchors.bottomMargin: 0.1 * unit
@@ -17160,95 +16915,6 @@ Item {
                         }
                     }
 
-                    Item {
-                        id: batteryCurrent
-
-                        property var value: state.rtData["batt_current"]
-                        property var minValue: preferences.battCurrentLog ? -Math.log(-motorConfig.inCurrentMin + 1) : motorConfig.inCurrentMin
-                        property var maxValue: preferences.battCurrentLog ? Math.log(motorConfig.inCurrentMax + 1) : motorConfig.inCurrentMax
-
-                        property var positiveWidth: value > 0 ? (preferences.battCurrentLog ? Math.log(value + 1) : value) / maxValue : 0
-                        property var negativeWidth: value < 0 ? (preferences.battCurrentLog ? -Math.log(-value + 1) : value) / minValue : 0
-
-                        Behavior on value {
-                            NumberAnimation {
-                                easing.type: Easing.OutCirc
-                                duration: 100
-                            }
-                        }
-
-                        anchors.bottom: parent.bottom
-                        anchors.right: parent.right
-                        width: parent.width - consumption.width
-
-                        SwNeonLabel {
-                            id: batteryCurrentLabel
-                            anchors.bottom: parent.bottom
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            width: parent.width
-                            horizontalAlignment: Text.AlignHCenter
-
-                            text: "BATTERY AMPS"
-                        }
-
-                        Rectangle {
-                            id: batteryCurrentBar
-                            anchors.bottom: batteryCurrentLabel.top
-                            anchors.bottomMargin: 0.06 * unit
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            width: sideWidth * 2
-                            height: hudLeft.barThicknessSmall
-
-                            property var sideWidth: 1.4 * unit
-
-                            color: swTheme.color("lightBackground")
-
-                            Rectangle {
-                                anchors.bottom: parent.bottom
-                                anchors.horizontalCenter: parent.horizontalCenter
-                                width: 1
-                                height: hudLeft.barThicknessSmall * 1.2
-                                z: 2
-
-                                color: swTheme.color("lightText")
-                            }
-
-                            Rectangle {
-                                anchors.left: parent.horizontalCenter
-                                width: batteryCurrent.positiveWidth * parent.sideWidth
-                                height: hudLeft.barThicknessSmall
-                                z: 1
-
-                                color: swTheme.color("lightAccent")
-                            }
-
-                            Rectangle {
-                                anchors.right: parent.horizontalCenter
-                                width: batteryCurrent.negativeWidth * parent.sideWidth
-                                height: hudLeft.barThicknessSmall
-                                z: 1
-
-                                color: swTheme.color("green")
-                            }
-                        }
-
-                        SwNeonValue {
-                            id: batteryCurrentValue
-                            anchors.bottom: batteryCurrentBar.top
-                            anchors.bottomMargin: 0.06 * unit
-                            anchors.horizontalCenter: parent.horizontalCenter
-
-                            text: toFixed1Zero(parent.value)
-                        }
-
-                        SwNeonLabel {
-                            anchors.left: batteryCurrentValue.right
-                            anchors.baseline: batteryCurrentValue.baseline
-                            anchors.leftMargin: 0.04 * unit
-
-                            text: "A"
-                        }
-                    }
                 }
 
                 Item {
@@ -17258,9 +16924,12 @@ Item {
 
                     Item {
                         id: pitch
-                        anchors.verticalCenter: parent.verticalCenter
+                        // rf238: top-aligned, as tall as the row (shorter without
+                        // PITCH / BALANCE); the side view keeps its size and place
+                        anchors.top: parent.top
                         width: parent.width
-                        height: width * 0.85
+                        height: parent.height
+                        readonly property real fullH: width * 0.85
 
                         property real textWidth: 1.4 * unit
 
@@ -17314,13 +16983,15 @@ Item {
 
                         Canvas {
                             id: pitchCanvas
-                            anchors.centerIn: parent
-                            anchors.verticalCenterOffset: -0.6 * unit  // Refloat Glow: sit level with the footpad / roll views
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            y: -0.6 * unit  // Refloat Glow: sit level with the footpad / roll views
                             width: height
-                            height: parent.height
+                            height: parent.fullH
                             contextType: "2d"
 
-                            property real scale: width * 0.88 / pitchBoardPath.width
+                            // rf258: steep pitch (e.g. 70 deg picked up) draws the board smaller,
+                            // so its ends stay above the PITCH text (user)
+                            property real scale: width * 0.88 / pitchBoardPath.width * Math.min(1, 0.4 / Math.max(0.01, Math.abs(Math.sin(parent.pitchValue * Math.PI / 180))))
 
                             Path {
                                 id: pitchBoardPath
@@ -17719,8 +17390,20 @@ Item {
                             ]
                         }
 
+                        // rf240: PITCH under the side view, like ROLL (when the big
+                        // PITCH / BALANCE extra is off)
+                        SwNText {
+                            visible: !(swSettings.hudStats & 2)
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            y: hudRightTop.height + 0.32 * unit  // rf256: clear of the tilted tail (user)
+                            font.pixelSize: fontSizeSmall
+                            font.family: "Exan"
+                            text: "PITCH %1°".arg(toFixed1Zero(parent.pitchValue))
+                        }
+
                         SwNeonLabel {
                             id: pitchPitchLabel
+                            visible: swSettings.hudStats & 2  // rf238: off by default
                             anchors.bottom: parent.bottom
                             anchors.left: parent.left
                             width: parent.textWidth
@@ -17730,6 +17413,8 @@ Item {
                         }
 
                         SwNeonValue {
+                            id: pitchPitchValue
+                            visible: swSettings.hudStats & 2  // rf238: off by default
                             anchors.bottom: pitchPitchLabel.top
                             width: parent.textWidth
 
@@ -17743,6 +17428,7 @@ Item {
 
                         SwNeonLabel {
                             id: pitchBalancePitchLabel
+                            visible: swSettings.hudStats & 2  // rf238: off by default
                             anchors.bottom: parent.bottom
                             x: parent.balanceX
                             width: parent.textWidth
@@ -17752,6 +17438,8 @@ Item {
                         }
 
                         SwNeonValue {
+                            id: pitchBalancePitchValue
+                            visible: swSettings.hudStats & 2  // rf238: off by default
                             anchors.bottom: pitchBalancePitchLabel.top
                             x: parent.balanceX
                             width: parent.textWidth
@@ -17788,49 +17476,21 @@ Item {
                 }
             }
 
-            Item {Layout.fillHeight: true}
-
+            // rf240: READY sits in the gap under the row (it fills like the
+            // gap above), so the footpad / roll / side view row is centered
             Item {
-                property var verticalValueItemWidth: 1.7 * unit
-                property var verticalValueItemHeight: 0.95 * unit
+                id: middleRow
+
 
                 Layout.fillWidth: true
-                Layout.preferredHeight: 1.1 * unit
-                Layout.topMargin: parent.centralMargin
-
-                SwStat {
-                    id: motorTemp
-                    anchors.left: parent.left
-                    anchors.verticalCenter: parent.verticalCenter
-                    engineIcon: true
-                    fahrenheit: swSettings.tempF
-                    unitText: swSettings.tempF ? "°F" : "°C"
-
-                    // Refloat Glow: tap the engine to switch °C / °F
-                    MouseArea {
-                        anchors.fill: parent
-                        onClicked: swSettings.tempF = !swSettings.tempF
-                    }
-                    warningThreshold: motorConfig.tempMotorStart - preferences.tempWarningOffset
-                    value: state.rtData["motor_temp"]
-                }
-
-                SwStat {
-                    anchors.right: parent.right
-                    anchors.verticalCenter: parent.verticalCenter
-                    labelText: "ESC"
-                    fahrenheit: swSettings.tempF
-                    unitText: swSettings.tempF ? "°F" : "°C"
-                    warningThreshold: motorConfig.tempFetStart - preferences.tempWarningOffset
-                    value: state.rtData["mosfet_temp"]
-                }
+                Layout.fillHeight: true
 
                 StatusText {
                     id: statusText
                     anchors.verticalCenter: parent.verticalCenter
                     anchors.horizontalCenter: parent.horizontalCenter
-                    width: parent.width - 2 * motorTemp.width - 0.4 * unit
-                    height: parent.height * 0.83
+                    width: parent.width - 1.0 * unit
+                    height: 0.66 * unit
                     globState: state
                 }
             }
@@ -17839,6 +17499,8 @@ Item {
             // +-4 deg (the package also hard-caps remote tilt at 4 deg), so it
             // can't tilt the nose far enough to drag or dive.
             RowLayout {
+                id: swTiltRow
+                visible: swSettings.hudStats & 8  // rf239: off by default (the horn takes its room)
                 Layout.fillWidth: true
                 Layout.preferredHeight: 0.85 * unit
                 Layout.leftMargin: 0.2 * unit
@@ -17943,10 +17605,10 @@ Item {
             Rectangle {
                 id: hornFrame
                 Layout.fillWidth: true
-                Layout.preferredHeight: 1.75 * unit  // bigger now the sheet folds away
+                Layout.preferredHeight: (swSettings.hudStats & 8 ? 1.6 : 2.0) * unit  // rf239: taller without TILT (rf241: 2.3, rf256: 2.0)
                 Layout.leftMargin: 0.15 * unit
                 Layout.rightMargin: 0.15 * unit
-                Layout.topMargin: 0.15 * unit
+                Layout.topMargin: (swSettings.hudStats & 8 ? 0.15 : 0.45) * unit  // rf241: shorter HORN, READY stays put
                 Layout.bottomMargin: 0.35 * unit  // gap so the horn and the sheet handle can't be mis-hit
                 radius: 0.3 * unit
 
@@ -18290,7 +17952,7 @@ Item {
         property real openMinHeight: handleHeight + bottomStackTabs.implicitHeight + bottomLine.implicitHeight + 2
         // Fixed (unit-based) height of everything on the main view except the
         // speedo, which takes what's left. Never read from layout results.
-        property real hudFixedHeight: (0.8 + 1.1 + 0.12 + 1.1 + 0.85 + 0.1 + 1.75 + 0.5 + 1.0) * unit + Math.max(hudLeft.contentHeight, pitch.height)
+        property real hudFixedHeight: (0.8 + 1.1 + 0.12 + 0.8 + 0.85 + 0.1 + 1.45 + 0.5 + 1.0 +  /* rf256: HORN 0.3 shorter, the dial gets it */ (ledSender.quickAvailable && swSettings.lightPanel ? (ledSender.homeBtns ? 2.05 : 1.3) : 0)) * unit + hud.Layout.preferredHeight + powerBar.Layout.preferredHeight
         property real maxHeight: Math.max(openMinHeight, bottomStackTabs.currentIndex === 2 && mixerFull ? root.height
             : root.height * (bottomStackTabs.currentIndex === 2 ? 0.5 : 0.4))  // up to 2/5 of the screen (1/2 on MIXER, all of it in full screen)
         // rf221: MIXER full screen (the button next to the sharp); ends when
@@ -20271,31 +19933,34 @@ Item {
                             width: parent.width
                             height: ledCompatText.implicitHeight + 0.2 * unit
                             radius: 0.08 * unit
-                            readonly property color tone: slcmDetect.present ? swTheme.neonGreen : (slcmDetect.known ? "#FFB300" : swTheme.neonPurple)
-                            color: slcmDetect.present ? "#0d2a12" : (slcmDetect.known ? "#2A1F00" : "#140c26")
+                            // rf254: Refloat view: no box, just "REFLOAT LIGHTS" (user)
+                            readonly property bool rf: slcmDetect.known && !slcmDetect.present
+                            readonly property color tone: slcmDetect.present ? swTheme.neonGreen : swTheme.neonPurple
+                            color: rf ? "transparent" : slcmDetect.present ? "#0d2a12" : "#140c26"
                             border.color: tone
-                            border.width: 2
+                            border.width: rf ? 0 : 2
                             Text {
                                 id: ledCompatText
                                 anchors.centerIn: parent
                                 width: parent.width - 0.2 * unit
                                 horizontalAlignment: Text.AlignHCenter
                                 wrapMode: Text.WordWrap
-                                color: parent.tone === swTheme.neonPurple ? "#ead6ff" : parent.tone
-                                font.pixelSize: fontSizeSmall
+                                color: parent.rf ? swTheme.neonPurple : parent.tone === swTheme.neonPurple ? "#ead6ff" : parent.tone
+                                font.pixelSize: parent.rf ? 0.34 * unit : fontSizeSmall
+                                font.family: parent.rf ? "Exan" : Qt.application.font.family
                                 textFormat: Text.StyledText
                                 text: slcmDetect.present
                                     ? "<b>&#10004; SLCM DETECTED</b> &middot; " + slcmDetect.version + "<br>Same light settings as any controller, plus the SLCM EXTRAS below."
                                         + (slcmDetect.snoozing ? "<br><b>LIGHTS SNOOZING</b> (idle 2+ min): press a footpad to see idle changes." : "")
                                     : slcmDetect.known
-                                        ? "<b>REFLOAT LIGHTS</b><br>These are Refloat's own LED settings, the same on any controller (Thor, Floatwheel, ...)."
+                                        ? "REFLOAT LIGHTS"
                                         : "Looking for an SLCM light module..."
                             }
                         }
 
                         // quick switches, every controller: they override the other
                         // light settings (riding and idle) until switched back on
-                        LedHeading { visible: ledSender.quickAvailable; text: "Lights" }
+                        LedHeading { visible: ledSender.quickAvailable && (!slcmDetect.known || slcmDetect.present); text: "Lights" }  // rf254: not under REFLOAT LIGHTS
 
                         // rf132: Refloat view: ALL LIGHTS first, a bit bigger
                         SwPill {
@@ -20536,31 +20201,6 @@ Item {
                             }
                         }
 
-                        // Refloat Glow: CHECK FOR UPDATES (package + SLCM on GitHub)
-                        // rf130: SLCM boards only (not in the Refloat view)
-                        GridLayout {
-                            visible: slcmDetect.present
-                            width: parent.width
-                            columns: 2
-                            rowSpacing: 0.18 * unit
-                            columnSpacing: 0.18 * unit
-
-                            LedTile {
-                                id: slcmUpdTile  // rf166: Onboarding Tour target
-                                Layout.columnSpan: 2
-                                title: "UPDATES"
-                                glyph: "\u21BB"
-                                lit: updater.pkgFit === "newer" || updater.lcmNew
-                                summary: updater.phase === 1 ? "CHECKING..."
-                                    : updater.phase !== 2 ? "CHECK FOR UPDATES"
-                                    : updater.pkgFit === "newer" && updater.lcmNew ? "PACKAGE + LCM UPDATE AVAILABLE"
-                                    : updater.pkgFit === "newer" ? "PACKAGE UPDATE AVAILABLE"
-                                    : updater.lcmNew ? "LCM UPDATE AVAILABLE"
-                                    : "UP TO DATE \u00B7 CHECK AGAIN"
-                                onClicked: ledWindow.show("updates")
-                            }
-                        }
-
                         Item { width: parent.width; height: 0.6 * unit }
 
                         // Refloat Glow: LCM firmware tools, tucked away
@@ -20643,5 +20283,68 @@ Item {
                 }
             }
         }
+    }
+
+    // rf242: full screen on / off, top right corner over the battery bar
+    Rectangle {
+        z: 60
+        visible: !!mainItem.appWin
+        x: root.x + root.width - width - 0.08 * unit
+        y: root.y + 0.08 * unit
+        width: 0.6 * unit
+        height: width
+        radius: width / 2
+        color: "#cc0b0718"
+        border.color: swTheme.neonPurple
+        border.width: 1
+        Canvas {
+            id: fsIcon
+            anchors.fill: parent
+            property bool on: mainItem.fsOn
+            onOnChanged: requestPaint()
+            onPaint: {
+                var c = getContext("2d"), w = width, a = w * 0.3, b = w * 0.7, k = w * 0.14;
+                c.reset();
+                c.strokeStyle = "#ead6ff";
+                c.lineWidth = Math.max(1.5, w * 0.07);
+                c.lineCap = "round";
+                c.beginPath();
+                if (on) { c.moveTo(a, a); c.lineTo(b, b); c.moveTo(b, a); c.lineTo(a, b); }
+                else {
+                    c.moveTo(a, a + k); c.lineTo(a, a); c.lineTo(a + k, a);
+                    c.moveTo(b - k, a); c.lineTo(b, a); c.lineTo(b, a + k);
+                    c.moveTo(a, b - k); c.lineTo(a, b); c.lineTo(a + k, b);
+                    c.moveTo(b - k, b); c.lineTo(b, b); c.lineTo(b, b - k);
+                }
+                c.stroke();
+            }
+        }
+        MouseArea { anchors.fill: parent; anchors.margins: -0.15 * unit; onClicked: swSettings.fsNeon = !swSettings.fsNeon }
+    }
+
+    // rf243: after an install from UPDATES
+    Rectangle {
+        id: updBanner
+        z: 70
+        opacity: 0
+        visible: opacity > 0
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: root.y + 0.9 * unit
+        width: updBannerText.implicitWidth + 0.6 * unit
+        height: 0.7 * unit
+        radius: height / 2
+        color: "#0d2a12"
+        border.color: swTheme.neonGreen
+        border.width: 2
+        Behavior on opacity { NumberAnimation { duration: 600 } }
+        Text {
+            id: updBannerText
+            anchors.centerIn: parent
+            color: swTheme.neonGreen
+            font.family: "Exan"
+            font.pixelSize: 0.26 * unit
+            text: "\u2714 UPDATE SUCCESSFUL: {{VERSION}}"
+        }
+        Timer { id: updBannerT; interval: 5000; onTriggered: updBanner.opacity = 0 }
     }
 }
