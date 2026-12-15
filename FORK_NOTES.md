@@ -2974,3 +2974,18 @@ UI only (ui.qml.in + simulator); no firmware change.
   every layout (HAPTIC OFF could sit over TOP SPEED before).
 - Onboarding Tour HOME SCREEN text: says where the bulb is.
 - UI only. No board code changed.
+
+### Bulb = head / tail switch, neon VESC Tool bars in full screen (v1.2.3-rf246)
+- Bulb button (top left): tap switches the head / tail lights on / off
+  (same path as the HEAD/TAIL pill, so SLCM and Refloat-LED boards behave
+  the same); lit while they're on. Hold opens / closes the LIGHT CONTROL
+  panel (ALL, HEAD/TAIL, STATUS as ticked in HOME LIGHT BUTTONS).
+- Full screen no longer hides VESC Tool's tab bar and bottom bar. While our
+  tab is open they get smaller (tabs 0.72 unit, bottom row 0.95 unit), the
+  Exan font, neon green / lavender text, dark purple backgrounds, purple
+  lines and a purple glow. Everything is put back when full screen is off,
+  on any other tab and when the package unloads. Works by walking VESC
+  Tool's own header / footer items, so a VESC Tool update could change how
+  it looks (hardware NOT VERIFIED).
+- Onboarding Tour HOME SCREEN text updated (bulb tap / hold, full screen).
+- UI only. No board code changed.
