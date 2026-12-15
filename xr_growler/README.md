@@ -18,3 +18,9 @@
 - Everything from the pocket corner up is the unchanged XR wing; faces stay smooth (no step).
 - Keeps the v2 outside lip removal and inward taper.
 - Print file: `XR_Growler_XRwing_v3_print.stl` (v2 kept for comparison)
+
+## v4
+- Rounded the wing's trimmed end corners (~1 mm molded radius).
+- Smoothed everything below the wing's pocket corner as one molded piece: rail feet, slot and countersink edges, wing-root seams, the v2 outside taper, and the tire-side end details. Sharp edges are rounded and seams are blended.
+- Above the pocket corner, the wing faces are unchanged except at the rounded ends, so the center fender seats the same.
+- Watertight. Print file: `XR_Growler_XRwing_v4_print.stl` (v3 kept)
