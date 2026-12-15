@@ -3103,3 +3103,19 @@ UI only (ui.qml.in + simulator); no firmware change.
   on smaller screens lay over the POSI / DMF pills, drawn above them. It now
   covers only the middle 3.6 unit (the status word).
 - UI only. No board code changed.
+
+### MAX AIR / hands-free horn commands answered, PITCH text, shorter HORN (v1.2.3-rf256)
+- Fix (user: MAX AIR never worked; Settings showed "Board counter: not
+  answering yet"): the board only passed commands 120-130 to Refloat
+  Glow's command handler. MAX AIR (131, rf205) and the hands-free horn
+  status / test (132, rf224) were added later without widening that
+  range, so the board never answered them. Now 120-132 (src/main.c,
+  on_command_received). The jump detector itself always ran; the app just
+  never got its jumps. The hands-free horn's own detection was unaffected;
+  only its status and the app's test button were dead. No balance / motor
+  code touched; the handlers are the existing rf205 / rf224 ones.
+- PITCH text under the side view moved down 0.22 unit (user: the tilted
+  tail ran into it); that row is 0.22 unit taller to keep the spacing.
+- HORN 0.3 unit shorter (2.0 unit, 1.6 with TILT); the dial gets the room,
+  so everything above moves down evenly.
+- Board code changed (command routing only): hardware NOT VERIFIED.

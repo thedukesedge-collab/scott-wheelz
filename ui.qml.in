@@ -15835,7 +15835,7 @@ Item {
 
                     // Refloat Glow: footpad + roll on top, then the small dials and
                     // battery current; the side view gets the whole right column
-                    property real contentHeight: hudRightTop.height + (swSettings.hudStats & 4 ? 1.5 : 0.5) * unit  // rf238
+                    property real contentHeight: hudRightTop.height + (swSettings.hudStats & 4 ? 1.5 : 0.72) * unit  // rf238, rf256
 
                     Item {
                         id: hudRightTop
@@ -16805,7 +16805,7 @@ Item {
                         SwNText {
                             visible: !(swSettings.hudStats & 2)
                             anchors.horizontalCenter: parent.horizontalCenter
-                            y: hudRightTop.height + 0.1 * unit
+                            y: hudRightTop.height + 0.32 * unit  // rf256: clear of the tilted tail (user)
                             font.pixelSize: fontSizeSmall
                             font.family: "Exan"
                             text: "PITCH %1°".arg(toFixed1Zero(parent.pitchValue))
@@ -17016,7 +17016,7 @@ Item {
             Rectangle {
                 id: hornFrame
                 Layout.fillWidth: true
-                Layout.preferredHeight: (swSettings.hudStats & 8 ? 1.75 : 2.3) * unit  // rf239: taller without TILT (rf241: 2.3)
+                Layout.preferredHeight: (swSettings.hudStats & 8 ? 1.6 : 2.0) * unit  // rf239: taller without TILT (rf241: 2.3, rf256: 2.0)
                 Layout.leftMargin: 0.15 * unit
                 Layout.rightMargin: 0.15 * unit
                 Layout.topMargin: (swSettings.hudStats & 8 ? 0.15 : 0.45) * unit  // rf241: shorter HORN, READY stays put
@@ -17364,7 +17364,7 @@ Item {
         property real openMinHeight: handleHeight + bottomStackTabs.implicitHeight + bottomLine.implicitHeight + 2
         // Fixed (unit-based) height of everything on the main view except the
         // speedo, which takes what's left. Never read from layout results.
-        property real hudFixedHeight: (0.8 + 1.1 + 0.12 + 0.8 + 0.85 + 0.1 + 1.75 + 0.5 + 1.0 + (ledSender.quickAvailable && swSettings.lightPanel ? (ledSender.homeBtns ? 2.05 : 1.3) : 0)) * unit + hud.Layout.preferredHeight + powerBar.Layout.preferredHeight
+        property real hudFixedHeight: (0.8 + 1.1 + 0.12 + 0.8 + 0.85 + 0.1 + 1.45 + 0.5 + 1.0 +  /* rf256: HORN 0.3 shorter, the dial gets it */ (ledSender.quickAvailable && swSettings.lightPanel ? (ledSender.homeBtns ? 2.05 : 1.3) : 0)) * unit + hud.Layout.preferredHeight + powerBar.Layout.preferredHeight
         property real maxHeight: Math.max(openMinHeight, bottomStackTabs.currentIndex === 2 && mixerFull ? root.height
             : root.height * (bottomStackTabs.currentIndex === 2 ? 0.5 : 0.4))  // up to 2/5 of the screen (1/2 on MIXER, all of it in full screen)
         // rf221: MIXER full screen (the button next to the sharp); ends when

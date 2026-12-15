@@ -2930,7 +2930,9 @@ static void on_command_received(unsigned char *buffer, unsigned int len) {
         log_error("Invalid Package ID: %u", magicnr);
         return;
     }
-    if (command >= 120 && command <= 130 && rm_command(d, command, buffer, len)) {
+    // rf256: 131 (AIR_TIME) and 132 (KICK_HORN) were added without widening
+    // this range, so the app never got an answer for MAX AIR / hands-free horn
+    if (command >= 120 && command <= 132 && rm_command(d, command, buffer, len)) {
         return;
     }
 

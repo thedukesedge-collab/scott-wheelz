@@ -749,13 +749,13 @@ function layout() {
   footS = halfW * 0.46;
   pitchS = halfW * 0.85;
   const hs = P.hudStats || 0;  // rf238: extras added back (1 amps, 2 pitch/balance, 4 wh/mi)
-  hudRowH = Math.max(footS + (hs & 4 ? 1.5 : 0.5) * u, hs & 2 ? pitchS : 0);
+  hudRowH = Math.max(footS + (hs & 4 ? 1.5 : 0.72) * u, hs & 2 ? pitchS : 0);
   const lpH = (P.simSetup || 'slcm') !== 'none' && P.lightPanel && (P.homeLights === undefined ? 7 : P.homeLights) ? 1.3 * u : 0;  // rf244
   css($('lightPanel'), { height: 'auto', minHeight: px(1.2 * u) });  // rf251: + slider
   const pwrH = ((hs & 1 ? 0.75 : 0.3) + (hs & 16 ? 0.6 : 0)) * u;
-  const midH = 0.8 * u, tiltH = 0.85 * u, hornH = (hs & 8 ? 1.75 : 2.3) * u;  // rf239: horn taller without TILT
+  const midH = 0.8 * u, tiltH = 0.85 * u, hornH = (hs & 8 ? 1.6 : 2.0) * u;  // rf239: horn taller without TILT (rf256: shorter)
   // same budget as the package: (0.8 + 1.1 + 0.12 + 1.1 + 0.85 + 0.1 + 1.75 + 0.5 + 1.0) units + the stats row
-  const fixed = 7.02 * u + hudRowH + pwrH + lpH;
+  const fixed = 6.72 * u + hudRowH + pwrH + lpH;  // rf256: HORN 0.3 shorter, the dial gets it
   const airRes = 0.45 * u;  // rf210: room above the ticks for the SPEED CAP note (rf222: MAX AIR sits in the name row)
   speedoH = clamp(hudH - fixed - airRes + 0.75 * u, 1.8 * u, 7 * u);  // rf210: + 0.75 unit (the budget left that unused)
   speedoW = rootW;
@@ -794,7 +794,7 @@ function layout() {
   const pTop = 0;  // rf238: top-aligned (the row is shorter without PITCH / BALANCE)
   css($('pitch'), { left: px(halfW + (halfW - pitchS) / 2), top: px(pTop - 0.6 * u) });
   const tw = 1.4 * u;
-  css($('pitchT'), { left: px(halfW), width: px(halfW), top: px(footS + 0.1 * u), fontSize: px(footS * 0.13), display: hs & 2 ? 'none' : '' });  // rf240: PITCH under the side view, like ROLL
+  css($('pitchT'), { left: px(halfW), width: px(halfW), top: px(footS + 0.32 * u), fontSize: px(footS * 0.13), display: hs & 2 ? 'none' : '' });  // rf240: PITCH under the side view, like ROLL
   css($('pitchL'), { left: px(halfW), width: px(tw), top: px(pTop + pitchS - 0.38 * u) });
   css($('pitchV'), { left: px(halfW), width: px(tw), top: px(pTop + pitchS - 0.9 * u) });
   css($('balL'), { left: px(halfW * 1.5 + 0.05 * u), width: px(tw), top: px(pTop + pitchS - 0.38 * u) });
