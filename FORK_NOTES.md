@@ -2964,3 +2964,13 @@ UI only (ui.qml.in + simulator); no firmware change.
   window removed. QML 122,0xx of 122,880 bytes.
 - Onboarding Tour HOME SCREEN text updated. Simulator the same. NOT
   VERIFIED on a phone.
+
+### LIGHT CONTROL bulb moved under the board name (v1.2.3-rf245)
+- The bulb button left the name row (next to edit / gear) and now sits top
+  left, just under the board name; while the panel is open it sits in the
+  panel's top-left corner, "LIGHT CONTROL" moved right of it. HAPTIC OFF
+  moves right of the bulb when both show. Smaller button (0.7 unit).
+- Simulator: same; the bulb and HAPTIC OFF now follow the name row after
+  every layout (HAPTIC OFF could sit over TOP SPEED before).
+- Onboarding Tour HOME SCREEN text: says where the bulb is.
+- UI only. No board code changed.
