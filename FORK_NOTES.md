@@ -3015,3 +3015,25 @@ UI only (ui.qml.in + simulator); no firmware change.
 - Kept: UPDATE SUCCESSFUL banner, TILT timer only while TILT is shown.
 - Simulator: pretend install wording the same as the real one.
 - UI and CI only. No board code changed.
+
+### Bulb back by the gear, neon bottom bar, full screen on, MAX AIR polling (v1.2.3-rf249)
+- Bulb button back in the name row next to edit / gear (user). Tap = head
+  / tail lights, hold = LIGHT CONTROL panel (as rf246).
+- Full screen is the default again for everyone (new setting key
+  fsNeon, so an old "off" isn't carried over).
+- Bottom bar (full screen): VESC Tool kept recoloring it grey after
+  status messages (e.g. a settings write), because it sets the bar's color
+  itself. Now a neon cover is drawn over it instead of recoloring: dark
+  purple, purple top line (green / red while a status message shows),
+  Exan text with the port name or the message (1.6 s, like VESC Tool), a
+  neon gear and "CAN" over VESC Tool's own buttons. The cover has no touch
+  areas, so the gear (menu), the CAN button and the rest are still VESC
+  Tool's own. Bar height 0.78 unit (smaller). The tab bar keeps the rf246
+  look.
+- MAX AIR (user: "doesn't seem to work"): the app stopped asking the board
+  for jumps after 4 unanswered tries, which can happen while Bluetooth is
+  busy right after connecting; then it never showed the board's jumps.
+  Now it keeps asking every 5 s. Settings › PREFERENCES › MAX AIR shows
+  whether the board counter answers. The board's jump detection itself is
+  unchanged.
+- UI only. No board code changed.

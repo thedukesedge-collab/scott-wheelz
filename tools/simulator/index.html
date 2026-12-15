@@ -293,10 +293,10 @@
     <div id="nameRow">
       <div id="boardName"></div>
       <div id="lightsOverride"></div>
+      <div class="neonBtn" id="btnBulb" title="LIGHT CONTROL"><svg viewBox="0 0 50 50"><path d="M 25 5 A 14 14 0 0 1 33 30 L 33 36 L 17 36 L 17 30 A 14 14 0 0 1 25 5 M 19 41 L 31 41 M 21 46 L 29 46" fill="none" stroke="#39ff7a" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
       <div class="neonBtn" id="btnEdit"><svg viewBox="0 0 50 50"><path d="M 10.59 24 L 17.63 32.42 L 6 35 L 10.59 24 M 10.59 24 L 34.39 4 L 41.49 12.42 L 17.69 32.42 M 4 42 L 46 42" fill="none" stroke="#39ff7a" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
       <div class="neonBtn" id="btnSettings"><svg viewBox="0 0 50 50"><path d="M 14.25 37.81 L 10.59 39.42 A 3 3 0 0 1 6.98 38.47 A 22.5 22.5 0 0 1 4.32 33.87 A 3 3 0 0 1 5.30 30.27 L 8.53 27.9 A 3.6 3.6 0 0 0 8.53 22.1 L 5.30 19.73 A 3 3 0 0 1 4.32 16.13 A 22.5 22.5 0 0 1 6.98 11.53 A 3 3 0 0 1 10.59 10.58 L 14.25 12.19 A 3.6 3.6 0 0 0 19.28 9.29 L 19.79 5.31 A 3 3 0 0 1 22.35 2.66 A 22.5 22.5 0 0 1 27.65 2.66 A 3 3 0 0 1 30.28 5.31 L 30.72 9.29 A 3.6 3.6 0 0 0 35.75 12.19 L 39.41 10.58 A 3 3 0 0 1 43.02 11.53 A 22.5 22.5 0 0 1 45.67 16.13 A 3 3 0 0 1 44.7 19.73 L 41.47 22.1 A 3.6 3.6 0 0 0 41.47 27.9 L 44.7 30.27 A 3 3 0 0 1 45.68 33.87 A 22.5 22.5 0 0 1 43.02 38.47 A 3 3 0 0 1 39.41 39.42 L 35.75 37.81 A 3.6 3.6 0 0 0 30.72 40.71 L 30.28 44.69 A 3 3 0 0 1 27.65 47.34 A 22.5 22.5 0 0 1 22.35 47.34 A 3 3 0 0 1 19.72 44.69 L 19.28 40.71 A 3.6 3.6 0 0 0 14.25 37.81" fill="none" stroke="#39ff7a" stroke-width="3" stroke-linejoin="round"/><circle cx="25" cy="25" r="6.5" fill="none" stroke="#39ff7a" stroke-width="3"/></svg></div>
     </div>
-      <div class="neonBtn" id="btnBulb" style="position:absolute;z-index:4;margin:0" title="LIGHT CONTROL"><svg viewBox="0 0 50 50"><path d="M 25 5 A 14 14 0 0 1 33 30 L 33 36 L 17 36 L 17 30 A 14 14 0 0 1 25 5 M 19 41 L 31 41 M 21 46 L 29 46" fill="none" stroke="#39ff7a" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
     <div id="lightPanel" style="display:none"><div class="nf" id="lpL">LIGHT CONTROL</div><div id="lpRow"><div class="pill" id="hlAll">ALL</div><div class="pill" id="hlHead">HEAD/TAIL</div><div class="pill" id="hlStat">STATUS</div></div></div><!-- rf244 -->
     <div class="spacer"></div>
     <div id="speedoWrap">
@@ -742,8 +742,7 @@ function layout() {
   // name row
   css($('nameRow'), { height: px(1.1 * u), marginTop: px(0.06 * u), marginBottom: px(0.06 * u), paddingLeft: px(0.2 * u) });
   css($('boardName'), { fontSize: px(0.5 * u) });
-  ['btnEdit', 'btnSettings'].forEach(id => { css($(id), { width: px(0.9 * u), height: px(0.9 * u) }); css($(id).firstChild, { width: px(0.5 * u), height: px(0.5 * u) }); });
-  css($('lpL'), { left: px(0.85 * u) }); css($('btnBulb'), { width: px(0.7 * u), height: px(0.7 * u) }); css($('btnBulb').firstChild, { width: px(0.39 * u), height: px(0.39 * u) });  // rf245: under the name
+  ['btnBulb', 'btnEdit', 'btnSettings'].forEach(id => { css($(id), { width: px(0.9 * u), height: px(0.9 * u) }); css($(id).firstChild, { width: px(0.5 * u), height: px(0.5 * u) }); });
   // fixed rows
   halfW = rootW / 2;
   footS = halfW * 0.46;
@@ -913,7 +912,7 @@ $('btnEdit').onclick = () => {
 // rf87: Neon Future tour (SETTINGS > PREFERENCES > SHOW TIPS & TRICKS), same pages as rinkTour in ui.qml.in
 const TOUR = [
   ["✦", "REFLOAT GLOW", "WELCOME", "Built on Refloat 1.2.3 by Lukáš Hrázký (lukash) and the Refloat community, reimagined with a Neon Future style theme and a bunch of extra features. Swipe through what's new; it takes a minute."],
-  ["◔", "HOME SCREEN", "MAIN VIEW", "Speed, duty and current on the neon speedo. The side and front views tilt with your board, the battery bar shows your real charge. TOP SPEED / MAX DUTY right there (plus MAX AIR). The corner button (top right) switches full screen: VESC Tool's bars get small and neon. The H/C gauges show how close the motor and ESC are to their heat limits. The bulb (top left) switches the head / tail lights; hold it for LIGHT CONTROL (ALL, HEAD/TAIL, STATUS); pick which show (and add back MAX AIR, battery amps, pitch / balance, WH/MI, TILT or PUSHBACK) in Settings › PREFERENCES. POSI and DMF under the footpad switch Refloat's Treat Both Sensors as One and Disable Moving Faults."],
+  ["◔", "HOME SCREEN", "MAIN VIEW", "Speed, duty and current on the neon speedo. The side and front views tilt with your board, the battery bar shows your real charge. TOP SPEED / MAX DUTY right there (plus MAX AIR). The corner button (top right) switches full screen: VESC Tool's bars get small and neon. The H/C gauges show how close the motor and ESC are to their heat limits. The bulb (next to the gear) switches the head / tail lights; hold it for LIGHT CONTROL (ALL, HEAD/TAIL, STATUS); pick which show (and add back MAX AIR, battery amps, pitch / balance, WH/MI, TILT or PUSHBACK) in Settings › PREFERENCES. POSI and DMF under the footpad switch Refloat's Treat Both Sensors as One and Disable Moving Faults."],
   ["≡", "PULL-UP SHEET", "SWIPE UP", "Drag the sheet up for TUNES, CONTROL, MIXER, DATA, BOARD STYLE and LEDS. Tap anywhere on the main view (except HORN) to put it away."],
   ["♫", "HORN", "HOME + CONTROL", "Hold HORN to beep through the motor (low, safe current). Sound, volume: CONTROL › HORN SETTINGS. HANDS-FREE: kick the tail down 3 times fast while riding."],
   ["⚙", "RIDE SETTINGS", "SETTINGS › RIDE", "Tap the gear, then RIDE. HAPTIC FEEDBACK: the warning tone at your duty or speed. PUSHBACK: when and how much the nose lifts (duty, speed, battery voltage). Both are Refloat's own settings and only save while the board is stopped.", "ride"],
@@ -1276,10 +1275,9 @@ function rideNotes() {
   };
   place($('pbOffNote'), 'motorStat', P.pb && !(P.pb.dutyAng > 0));  // rf237: under the motor temp
   // rf182: HAPTIC OFF top left, just under the board name
-  { const nr = $('nameRow'), bb = $('btnBulb'); bb.style.left = (nr.offsetLeft + $('boardName').offsetLeft + 0.05 * u) + 'px'; bb.style.top = (nr.offsetTop + nr.offsetHeight + 0.06 * u + 0.04 * u) + 'px'; }  // rf245
   const hn = $('hapOffNote'), hon = P.hap && !(P.hap.str > 0);
   hn.style.display = hon ? 'block' : 'none';
-  if (hon) { const nr = $('nameRow'), sw = $('speedoWrap'); hn.style.transform = 'none'; hn.style.right = ''; hn.style.left = ($('boardName').offsetLeft + nr.offsetLeft - sw.offsetLeft + ($('btnBulb').style.display === 'none' ? 0 : 0.9 * u)) + 'px'; hn.style.top = (nr.offsetTop + nr.offsetHeight - sw.offsetTop + 2) + 'px'; }
+  if (hon) { const nr = $('nameRow'), sw = $('speedoWrap'); hn.style.transform = 'none'; hn.style.right = ''; hn.style.left = ($('boardName').offsetLeft + nr.offsetLeft - sw.offsetLeft) + 'px'; hn.style.top = (nr.offsetTop + nr.offsetHeight - sw.offsetTop + 2) + 'px'; }
 }
 window.addEventListener('resize', () => rideNotes());
 // rf167: Settings › RIDE › PUSHBACK (pushbackCfg in ui.qml.in): Refloat's pushback settings, Refloat defaults here
