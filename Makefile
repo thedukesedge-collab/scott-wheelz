@@ -57,11 +57,16 @@ ui.qml: ui.qml.in package_name version $(LCM_FW_DEP)
 	python3 lcm/tools/embed_lcm_fw.py $< "$(LCM_FW_DEP)" `sh lcm/tools/lcm_version.sh` | \
 	sed "s/{{PACKAGE_NAME}}/${PACKAGE_NAME}/g" | \
 	sed "s/{{VERSION}}/${VERSION}/g" | \
+	sed "s/{{NATIVE_ID}}/`sh tools/native_id.sh`/g" | \
 	${MINIFY_CMD} > $@
 
+# rf242: screen-only image for UPDATES (ui-<board code fingerprint>.bin)
+ui-image: ui.qml
+	python3 tools/qml_image.py ui.qml ui-`sh tools/native_id.sh`.bin
+
 clean:
-	rm -f refloatglow.vescpkg package_README-gen.md ui.qml
+	rm -f refloatglow.vescpkg package_README-gen.md ui.qml ui-*.bin
 	rm -rf lcm/bootloader/build lcm/alcm/gcc/build
 	$(MAKE) -C src clean
 
-.PHONY: all clean src
+.PHONY: all clean src ui-image

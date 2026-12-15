@@ -28,6 +28,8 @@
   #battV { position: absolute; top: 0; bottom: 0; display: flex; align-items: center; justify-content: center; color: #d9a6ff; font-family: Orbitron, monospace; font-weight: 700; text-shadow: 0 0 6px var(--purple), 0 0 12px var(--purple), 0 0 2px #12051f; z-index: 2; }
   #nameRow { display: flex; align-items: center; flex: none; }
   #lightsOverride { margin-left: auto; }
+  /* rf242: full screen on / off (in VESC Tool: hides its tab and connection bars) */
+  #fsBtn { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 24px; height: 24px; border-radius: 50%; background: rgba(11,7,24,.8); border: 1px solid var(--purple); cursor: pointer; z-index: 5; background-repeat: no-repeat; background-position: center; background-size: 14px; }
   /* rf235: home light buttons */
   #nameTop { color: var(--green); font-family: Orbitron, monospace; font-weight: 700; font-size: 16px; padding: 2px 0 0 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: none; text-shadow: 0 0 8px rgba(57,255,122,.55); }
   .pill.hlBtn { font-size: 9px; padding: 5px 8px; white-space: nowrap; min-width: 0; }
@@ -282,7 +284,7 @@
 </div></div>
   <div id="mainBg" class="gridbg"></div>
   <div id="hud">
-    <div id="batt"><div id="battFill"></div><div id="battV"></div><div id="battPct" class="nf"></div></div>
+    <div id="batt"><div id="battFill"></div><div id="battV"></div><div id="battPct" class="nf"></div><div id="fsBtn" title="Full screen over VESC Tool"></div></div>
     <div id="nameTop" class="nf" style="display:none"></div>
     <div id="nameRow">
       <div class="pill hlBtn" id="hlAll" style="display:none">ALL</div>
@@ -547,7 +549,7 @@
           <div id="updCheckBtn" class="bigBeep">&#8635;&nbsp; CHECK FOR UPDATES</div>
           <div class="pills"><div class="pill" id="updDev">DEV BUILDS: OFF</div></div>
           <p id="updMsg" style="text-align:center;font-size:12px;color:var(--green);margin:6px 8px"></p>
-          <div class="fwFit" id="updPkg" style="margin:6px;display:none"><div id="updPkgTitle" class="nf" style="font-size:13px;margin-bottom:4px"></div><div id="updPkgText" style="color:#ead6ff"></div><div class="pills" style="margin-top:6px"><div class="pill on" id="updPkgDl">UPDATE PACKAGE</div></div></div>
+          <div class="fwFit" id="updPkg" style="margin:6px;display:none"><div id="updPkgTitle" class="nf" style="font-size:13px;margin-bottom:4px"></div><div id="updPkgText" style="color:#ead6ff"></div><div id="updProg" style="display:none;height:6px;border-radius:3px;background:#241640;margin:6px 0"><div id="updProgF" style="height:100%;width:0;border-radius:3px;background:var(--green)"></div></div><div style="display:none"></div><div class="pills" style="margin-top:6px"><div class="pill on" id="updPkgDl">UPDATE PACKAGE</div></div></div>
           <div class="fwFit" id="updLcm" style="margin:6px;display:none"><div id="updLcmTitle" class="nf" style="font-size:13px;margin-bottom:4px"></div><div id="updLcmText" style="color:#ead6ff;white-space:pre-line"></div><div class="pills" style="margin-top:6px"><div class="pill" id="updDl">DOWNLOAD UPDATE</div><div class="pill on" id="updPkgLcm" style="display:none">UPDATE LCM</div><div class="pill on" id="updFlash" style="display:none">FLASH UPDATE</div></div><div id="updDlMsg" style="margin-top:4px"></div></div>
           <p id="updNotes" style="font-size:11px;color:var(--text);margin:6px 8px;white-space:pre-wrap;display:none"></p>
           <div class="pills"><div class="pill" id="updPage">OPEN RELEASE PAGE</div></div>
@@ -902,7 +904,7 @@ $('btnEdit').onclick = () => {
 // rf87: Neon Future tour (SETTINGS > PREFERENCES > SHOW TIPS & TRICKS), same pages as rinkTour in ui.qml.in
 const TOUR = [
   ["✦", "REFLOAT GLOW", "WELCOME", "Built on Refloat 1.2.3 by Lukáš Hrázký (lukash) and the Refloat community, reimagined with a Neon Future style theme and a bunch of extra features. Swipe through what's new; it takes a minute."],
-  ["◔", "HOME SCREEN", "MAIN VIEW", "Speed, duty and current on the neon speedo. The side and front views tilt with your board, the battery bar shows your real charge. TOP SPEED / MAX DUTY right there (plus MAX AIR). The H/C gauges show how close the motor and ESC are to their heat limits. ALL, HEAD/TAIL and STATUS switch the lights; pick which show (and add back MAX AIR, battery amps, pitch / balance, WH/MI or TILT) in Settings › PREFERENCES. POSI and DMF under the footpad switch Refloat's Treat Both Sensors as One and Disable Moving Faults."],
+  ["◔", "HOME SCREEN", "MAIN VIEW", "Speed, duty and current on the neon speedo. The side and front views tilt with your board, the battery bar shows your real charge. TOP SPEED / MAX DUTY right there (plus MAX AIR). The corner button (top right) switches full screen over VESC Tool. The H/C gauges show how close the motor and ESC are to their heat limits. ALL, HEAD/TAIL and STATUS switch the lights; pick which show (and add back MAX AIR, battery amps, pitch / balance, WH/MI or TILT) in Settings › PREFERENCES. POSI and DMF under the footpad switch Refloat's Treat Both Sensors as One and Disable Moving Faults."],
   ["≡", "PULL-UP SHEET", "SWIPE UP", "Drag the sheet up for TUNES, CONTROL, MIXER, DATA, BOARD STYLE and LEDS. Tap anywhere on the main view (except HORN) to put it away."],
   ["♫", "HORN", "HOME + CONTROL", "Hold HORN to beep through the motor (low, safe current). Sound, volume: CONTROL › HORN SETTINGS. HANDS-FREE: kick the tail down 3 times fast while riding."],
   ["⚙", "RIDE SETTINGS", "SETTINGS › RIDE", "Tap the gear, then RIDE. HAPTIC FEEDBACK: the warning tone at your duty or speed. PUSHBACK: when and how much the nose lifts (duty, speed, battery voltage). Both are Refloat's own settings and only save while the board is stopped.", "ride"],
@@ -2915,13 +2917,21 @@ function pkgPrompt(of) {
   modal('<h3 style="color:' + (of.dev ? '#FFB300' : 'var(--green)') + '">&#10004; PACKAGE ' + of.version + ' DOWNLOADED</h3><p style="white-space:pre-line">'
     + (of.dev ? 'DEV build: bench testing only, NOT for riding.\n\n' : '')
     + 'WHAT’S NEW (pretend)\n• rf' + pkgParse(of.version)[3] + ': the changes since your version, from the changelog\n\n'
+    + 'SCREEN ONLY (pretend): the board code is the same, so only the screen is rewritten (faster; the board code keeps running).\n\n'
     + 'You have ' + PKG_VER + '. INSTALL puts ' + of.version + ' on the board with VESC Tool’s package installer (same as VESC Packages). Board on and stopped, phone next to it: the board won’t balance while it installs (under a minute). Refloat settings are kept; a Backup Configs first is still a good idea. VESC Tool reloads this screen when it’s done.</p>'
     + '<div class="btns"><button data-close>LATER</button><button class="pri" data-ok>INSTALL</button></div>', () => {
       if (S.mode === 'running' || Math.abs(S.erpm || 0) > 300) { UPD.pkMsg = 'Connect the board and keep it stopped (not balancing or rolling), then UPDATE PACKAGE again.'; toast('Only with the board stopped'); return updPaint(); }
-      UPD.pk = 3; UPD.pkMsg = 'Installing... keep the phone next to the board and VESC Tool open.'; updPaint();
-      setTimeout(() => { UPD.pk = 4; UPD.pkMsg = 'Installed (pretend). VESC Tool reloads the package in a moment.'; updPaint(); }, 2500);
+      UPD.pk = 3; UPD.pkMsg = 'Updating the screen (the board code keeps running)... keep the phone next to the board and VESC Tool open.'; updPaint();
+      // rf242: progress bar (the real one follows VESC Tool's upload)
+      $('updProg').style.display = ''; let pr = 0;
+      const tk = setInterval(() => { pr = Math.min(1, pr + 0.04); $('updProgF').style.width = (pr * 100) + '%';
+        if (pr >= 1) { clearInterval(tk); $('updProg').style.display = 'none'; UPD.pk = 4; UPD.pkMsg = 'Screen updated (pretend). VESC Tool reloads it in a moment.'; updPaint(); } }, 120);
     });
 }
+function fsDraw() { const on = P.fullScreen !== false;
+  $('fsBtn').style.backgroundImage = 'url("data:image/svg+xml,' + encodeURIComponent(on ? '<svg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 10 10\'><path d=\'M2 2 8 8M8 2 2 8\' stroke=\'%23ead6ff\' stroke-width=\'1.2\' stroke-linecap=\'round\'/></svg>' : '<svg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 10 10\'><path d=\'M1 3V1h2M7 1h2v2M1 7v2h2M7 9h2V7\' stroke=\'%23ead6ff\' stroke-width=\'1.2\' fill=\'none\' stroke-linecap=\'round\'/></svg>').replace(/%2523/g, '%23') + '")'; }
+$('fsBtn').onclick = e => { e.stopPropagation(); P.fullScreen = P.fullScreen === false; save(); fsDraw(); toast(P.fullScreen ? 'Full screen: VESC Tool\u2019s tab and connection bars hidden' : 'VESC Tool\u2019s tab and connection bars back'); };
+fsDraw();
 $('updPage').onclick = () => window.open(UPD.rel && UPD.rel.page || 'https://github.com/' + UPD_REPO + '/releases/latest', '_blank');
 document.querySelectorAll('#updSim .pill').forEach(x => x.onclick = () => { P.updSim = x.dataset.k; save(); UPD.rel = null; UPD.phase = 0; UPD.msg = ''; UPD.dl = 0; UPD.dlMsg = ''; updPaint(); });
 updPaint();

@@ -1538,6 +1538,8 @@ Item {
                 var assets = j.assets || [];
                 for (var i = 0; i < assets.length; i++) {
                     var n = assets[i].name || "";
+                    var ui = /^ui-([0-9a-f]{12})\.bin$/.exec(n);  // rf242: screen-only image, named by its board code
+                    if (ui) { r.uiUrl = assets[i].browser_download_url; r.uiNative = ui[1]; }
                     if (n === "refloatglow.vescpkg") r.pkgUrl = assets[i].browser_download_url;
                     else if (n === "SLCM.hex") r.hexUrl = assets[i].browser_download_url;
                     else {
@@ -1560,6 +1562,11 @@ Item {
         readonly property string devTag: "dev-build"  // 1.3 line: dev-build-1.3
         property var dev: null  // {version, sha, pkgUrl, name} of the DEV build
         property int pkgSt: 0  // 0 -, 1 downloading, 2 ready, 3 installing, 4 done, 5 failed
+        // rf242: this package's board code (C + Lisp) fingerprint; an update with
+        // the same one only rewrites the screen (QML), the board code keeps running
+        readonly property string nativeId: "{{NATIVE_ID}}"
+        property bool pkgUi: false   // the download is a screen-only image
+        property real pkgProg: 0     // install progress 0..1
         property string pkgMsg: ""
         property var pkgData: null
         property string pkgNews: ""
@@ -1570,8 +1577,8 @@ Item {
         // what UPDATE PACKAGE installs: the rider release, or (DEV BUILDS on)
         // a newer DEV build
         readonly property var offer: {
-            var r = rel && rel.pkgUrl && pkgFit === "newer" ? {version: rel.version, url: rel.pkgUrl, ref: rel.tag, dev: false} : null;
-            var d = swSettings.devUpdates && dev && dev.pkgUrl && newer(dev.version) ? {version: dev.version, url: dev.pkgUrl, ref: dev.sha, dev: true} : null;
+            var r = rel && rel.pkgUrl && pkgFit === "newer" ? {version: rel.version, url: rel.pkgUrl, ref: rel.tag, dev: false, ui: rel.uiNative === nativeId ? rel.uiUrl : ""} : null;
+            var d = swSettings.devUpdates && dev && dev.pkgUrl && newer(dev.version) ? {version: dev.version, url: dev.pkgUrl, ref: dev.sha, dev: true, ui: dev.uiNative === nativeId ? dev.uiUrl : ""} : null;
             if (d && r) {
                 var a = parsePkg(d.version), b = parsePkg(r.version);
                 return (cmpBase(a.base, b.base) || (a.rf - b.rf)) > 0 ? d : r;
@@ -1587,7 +1594,11 @@ Item {
                 var m = j && /(\d+\.\d+\.\d+-rf\d+)/.exec(j.name || "");
                 if (!m) return;
                 var d = {version: m[1], sha: j.target_commitish || "", pkgUrl: "", name: j.name};
-                (j.assets || []).forEach(function(a) { if (/\.vescpkg$/.test(a.name || "")) d.pkgUrl = a.browser_download_url; });
+                (j.assets || []).forEach(function(a) {
+                    var ui = /^ui-([0-9a-f]{12})\.bin$/.exec(a.name || "");
+                    if (ui) { d.uiUrl = a.browser_download_url; d.uiNative = ui[1]; }
+                    if (/\.vescpkg$/.test(a.name || "")) d.pkgUrl = a.browser_download_url;
+                });
                 dev = d;
                 if (phase !== 3) message += " DEV build: " + d.version + ".";
             });
@@ -1601,9 +1612,10 @@ Item {
             pkgSt = 1;
             pkgData = null;
             pkgNews = "";
-            pkgMsg = "Downloading Refloat Glow " + o.version + "...";
+            pkgUi = o.ui !== "";
+            pkgMsg = "Downloading Refloat Glow " + o.version + (pkgUi ? " (screen only)..." : "...");
             var r = new XMLHttpRequest();
-            r.open("GET", o.url, true);
+            r.open("GET", pkgUi ? o.ui : o.url, true);
             r.responseType = "arraybuffer";
             r.onreadystatechange = function() {
                 if (r.readyState !== XMLHttpRequest.DONE || pkgSt !== 1) return;
@@ -1611,7 +1623,9 @@ Item {
                 var b = r.status === 200 && r.response ? new Uint8Array(r.response) : null;
                 // a .vescpkg is Qt-compressed: 4-byte size, then a zlib stream
                 var size = b && b.length > 8 ? ((b[0] << 24) | (b[1] << 16) | (b[2] << 8) | b[3]) >>> 0 : 0;
-                if (!b || b.length < 20000 || b.length > 4000000 || b[4] !== 0x78 || size < b.length || size > 32000000) {
+                // screen-only image: size, CRC, flags 1, then the Qt-compressed QML
+                var okUi = !!b && b.length > 20000 && b.length < 122900 && size === b.length - 8 && b[6] === 0 && b[7] === 1 && b[12] === 0x78;
+                if (pkgUi ? !okUi : (!b || b.length < 20000 || b.length > 4000000 || b[4] !== 0x78 || size < b.length || size > 32000000)) {
                     pkgSt = 5;
                     pkgMsg = "Download failed (" + (b ? "not a valid package" : r.status === 0 ? "no connection" : "HTTP " + r.status) + "). Nothing was changed.";
                     return;
@@ -1650,12 +1664,60 @@ Item {
                 return;
             }
             pkgSt = 3;
-            pkgMsg = "Installing... keep the phone next to the board and VESC Tool open.";
+            pkgProg = 0;
+            pkgMsg = (pkgUi ? "Updating the screen (the board code keeps running)" : "Installing") + "... keep the phone next to the board and VESC Tool open.";
             pkgGo.start();  // lets the screen show the message first
         }
+        // rf242: screen-only install = VESC Tool's own QML upload steps (erase,
+        // then 384-byte writes, each acknowledged; 5 tries each)
+        property int uiOff: -1
+        property int uiTry: 0
+        function uiNext() {
+            var n = Math.min(384, pkgData.byteLength - uiOff);
+            pkgProg = uiOff / pkgData.byteLength;
+            vescCommands.qmlUiWrite(pkgData.slice(uiOff, uiOff + n), uiOff);
+            uiTimer.interval = 1500;
+            uiTimer.restart();
+        }
+        function uiDone(ok) {
+            uiTimer.stop();
+            pkgData = null;
+            pkgSt = ok ? 4 : 5;
+            pkgProg = ok ? 1 : pkgProg;
+            pkgMsg = ok ? "Screen updated. VESC Tool reloads it in a moment (reconnect if it doesn't)."
+                : "The screen update didn't finish (the board code is untouched). UPDATE PACKAGE again, or use VESC Packages.";
+            if (ok) uiReload.start();
+        }
+        property Timer uiTimer: Timer { onTriggered: updater.uiOff < 0 || ++updater.uiTry >= 5 ? updater.uiDone(false) : updater.uiNext() }
+        property Timer uiReload: Timer { interval: 1200; onTriggered: VescIf.reloadFirmware() }
+        property Connections uiConns: Connections {
+            target: vescCommands
+            function onEraseQmluiResReceived(ok) {
+                if (updater.pkgSt !== 3 || !updater.pkgUi || updater.uiOff !== -1) return;
+                if (!ok) return updater.uiDone(false);
+                updater.uiOff = 0;
+                updater.uiNext();
+            }
+            function onWriteQmluiResReceived(ok, offset) {
+                if (updater.pkgSt !== 3 || !updater.pkgUi || offset !== updater.uiOff) return;
+                if (!ok) return updater.uiDone(false);
+                updater.uiTry = 0;
+                updater.uiOff += Math.min(384, updater.pkgData.byteLength - updater.uiOff);
+                if (updater.uiOff >= updater.pkgData.byteLength) updater.uiDone(true);
+                else updater.uiNext();
+            }
+        }
+        // full install: VESC Tool's progress (signals missing in older versions)
+        property Connections pkgProgConns: Connections {
+            target: packageLoader
+            ignoreUnknownSignals: true
+            function onPkgInstallProgress(bytes, total) { if (total > 0) updater.pkgProg = bytes / total; }
+        }
+
         property Timer pkgGo: Timer {
             interval: 300
             onTriggered: {
+                if (updater.pkgUi) { updater.uiOff = -1; updater.uiTry = 0; vescCommands.qmlUiErase(updater.pkgData.byteLength - 8 + 100); uiTimer.interval = 8000; uiTimer.restart(); return; }
                 var ok = packageLoader.installVescPackage(updater.pkgData);
                 updater.pkgData = null;
                 updater.pkgSt = ok ? 4 : 5;
@@ -3101,6 +3163,7 @@ Item {
         property int wdTail: 10           // parked = tilted at least this (deg)
         property string wdData: "{}"      // per board: warning history, daily resting volts, emergency originals
         property bool devUpdates: false   // rf231: UPDATES also offers DEV builds (bench testing)
+        property bool fullScreen: true    // rf242: cover VESC Tool's tab and connection bars
         property int homeLights: 7        // rf235: home light buttons shown: 1 ALL, 2 HEAD/TAIL, 4 STATUS
         property int hudStats: 0          // rf238: home extras added back: 1 BATTERY AMPS, 2 PITCH / BALANCE, 4 WH/MI, 8 TILT
     }
@@ -4088,9 +4151,6 @@ Item {
         color: Utility.getAppHexColor("lightText")
     }
 
-    component DText : Text {
-        color: Utility.getAppHexColor("disabledText")
-    }
 
     // Refloat Glow: neon green + purple theme for the main screen.
     // Warning colors (red, orange) are kept so alerts still read as alerts.
@@ -4243,53 +4303,6 @@ Item {
     }
 
     // Refloat Glow: small up/down arrow button with hold-to-repeat
-    component SwArrow : Rectangle {
-        id: arrow
-        property bool up: true
-        property bool atLimit: false
-        signal step()
-        width: 0.8 * unit
-        height: 0.7 * unit
-        radius: 0.12 * unit
-        color: arrowArea.pressed && !atLimit ? swTheme.neonPurple : "#140a26"
-        border.color: atLimit ? "#4a2a73" : swTheme.neonPurple
-        border.width: 2
-
-        Canvas {
-            anchors.centerIn: parent
-            width: 0.32 * unit
-            height: 0.24 * unit
-            property color col: arrow.atLimit ? "#4a2a73" : arrowArea.pressed ? swTheme.background : swTheme.neonGreen
-            onColChanged: requestPaint()
-            onPaint: {
-                var ctx = getContext("2d");
-                ctx.reset();
-                ctx.beginPath();
-                if (arrow.up) {
-                    ctx.moveTo(0, height); ctx.lineTo(width / 2, 0); ctx.lineTo(width, height);
-                } else {
-                    ctx.moveTo(0, 0); ctx.lineTo(width / 2, height); ctx.lineTo(width, 0);
-                }
-                ctx.closePath();
-                ctx.fillStyle = col;
-                ctx.fill();
-            }
-        }
-
-        MouseArea {
-            id: arrowArea
-            anchors.fill: parent
-            onPressed: { if (!arrow.atLimit) arrow.step(); arrowRepeat.interval = 450; arrowRepeat.start(); }
-            onReleased: arrowRepeat.stop()
-            onCanceled: arrowRepeat.stop()
-        }
-
-        Timer {
-            id: arrowRepeat
-            repeat: true
-            onTriggered: { interval = 110; if (!arrow.atLimit) arrow.step(); }
-        }
-    }
 
     // Refloat Glow: neon pill button
     // rf212: "Don't show me again" tick row for a warning dialog
@@ -5402,10 +5415,6 @@ Item {
         }
     }
 
-    component ToolButton : FloatingToolButton {
-        anchors.margins: 0
-        bgColor: Utility.getAppHexColor("normalBackground")
-    }
 
     // Refloat Glow: Neon Future-style round button - dark core, neon purple ring
     // with a soft glow, glowing neon green icon. Flips to solid purple when pressed.
@@ -7711,7 +7720,21 @@ Item {
         }
     }
 
+    // rf242 (user): full screen over VESC Tool: its tab bar (header) and
+    // connection bar (footer) hide while this is the selected tab, as VESC
+    // Tool does for full-screen packages; the corner button (X) gives them
+    // back, the same button brings full screen back (saved)
+    readonly property var appWin: ApplicationWindow.window
+    readonly property bool fsOn: swSettings.fullScreen && !!appWin && !!swipeLock.sv && swipeLock.mine >= 0 && swipeLock.sv.currentIndex === swipeLock.mine
+    function fsApply(on) {
+        if (!appWin) return;
+        if (appWin.header) appWin.header.visible = !on;
+        if (appWin.footer) appWin.footer.visible = !on;
+    }
+    onFsOnChanged: fsApply(fsOn)
+
     Component.onDestruction: {
+        fsApply(false);  // rf242
         if (swipeLock.sv) swipeLock.sv.interactive = true;  // rf234
         if (typeof confCustomLoader !== typeof undefined) {
             print("{{PACKAGE_NAME}}: Unhooking custom config Write button...");
@@ -7937,21 +7960,7 @@ Item {
             }
         }
 
-        component Heading : LText {
-            Layout.fillWidth: true
-            Layout.topMargin: 10
-            horizontalAlignment: TextInput.AlignHCenter
-            color: swTheme.neonGreen
-            font.family: "Exan"
-            font.pixelSize: 0.32 * unit
-        }
 
-        component SubHeading : LText {
-            Layout.fillWidth: true
-            Layout.topMargin: 10
-            horizontalAlignment: TextInput.AlignHCenter
-            font.pointSize: 14
-        }
 
         component OptionDescription : NText {
             Layout.fillWidth: true
@@ -12255,6 +12264,15 @@ Item {
                                         : updater.pkgFit === "older" ? "You have " + lcmFw.pkgVersion + ", newer than the latest release (" + updater.rel.version + "): a development build."
                                         : "Latest release: " + updater.rel.version + "."
                                 }
+                                // rf242: install progress
+                                Rectangle {
+                                    visible: updater.pkgSt === 3
+                                    width: parent.width
+                                    height: 0.14 * unit
+                                    radius: height / 2
+                                    color: "#241640"
+                                    Rectangle { width: parent.width * updater.pkgProg; height: parent.height; radius: parent.radius; color: swTheme.neonGreen }
+                                }
                                 SwPill {
                                     visible: !!updater.offer && updater.pkgSt !== 1 && updater.pkgSt !== 3 && updater.pkgSt !== 4
                                     anchors.horizontalCenter: parent.horizontalCenter
@@ -13123,6 +13141,7 @@ Item {
                 font.pixelSize: fontSizeSmall
                 text: (pkgPrompt.dev ? "DEV build: bench testing only, NOT for riding.\n\n" : "")
                     + (updater.pkgNews ? updater.pkgNews + "\n\n" : "")
+                    + (updater.pkgUi ? "SCREEN ONLY: the board code is the same, so only the screen is rewritten (faster; the board code keeps running).\n\n" : "")
                     + "You have " + lcmFw.pkgVersion + ". INSTALL puts " + pkgPrompt.ver + " on the board with VESC Tool's package installer (same as VESC Packages). "
                     + "Board on and stopped, phone next to it: the board won't balance while it installs (under a minute). Refloat settings are kept; a Backup Configs first is still a good idea. "
                     + "VESC Tool reloads this screen when it's done."
@@ -14636,7 +14655,7 @@ Item {
         // quiet attribution line); nothing in the tour touches the board
         readonly property var pages: [
             ["✦", "REFLOAT GLOW", "WELCOME", "Built on Refloat 1.2.3 by Lukáš Hrázký (lukash) and the Refloat community, reimagined with a Neon Future style theme and a bunch of extra features. Swipe through what's new; it takes a minute."],
-            ["◔", "HOME SCREEN", "MAIN VIEW", "Speed, duty and current on the neon speedo. The side and front views tilt with your board, the battery bar shows your real charge. TOP SPEED / MAX DUTY right there (plus MAX AIR). The H/C gauges show how close the motor and ESC are to their heat limits. ALL, HEAD/TAIL and STATUS switch the lights; pick which show (and add back MAX AIR, battery amps, pitch / balance, WH/MI or TILT) in Settings › PREFERENCES. POSI and DMF under the footpad switch Refloat's Treat Both Sensors as One and Disable Moving Faults."],
+            ["◔", "HOME SCREEN", "MAIN VIEW", "Speed, duty and current on the neon speedo. The side and front views tilt with your board, the battery bar shows your real charge. TOP SPEED / MAX DUTY right there (plus MAX AIR). The corner button (top right) switches full screen over VESC Tool. The H/C gauges show how close the motor and ESC are to their heat limits. ALL, HEAD/TAIL and STATUS switch the lights; pick which show (and add back MAX AIR, battery amps, pitch / balance, WH/MI or TILT) in Settings › PREFERENCES. POSI and DMF under the footpad switch Refloat's Treat Both Sensors as One and Disable Moving Faults."],
             ["≡", "PULL-UP SHEET", "SWIPE UP", "Drag the sheet up for TUNES, CONTROL, MIXER, DATA, BOARD STYLE and LEDS. Tap anywhere on the main view (except HORN) to put it away."],
             ["♫", "HORN", "HOME + CONTROL", "Hold HORN to beep through the motor (low, safe current). Sound, volume: CONTROL › HORN SETTINGS. HANDS-FREE: kick the tail down 3 times fast while riding."],
             ["⚙", "RIDE SETTINGS", "SETTINGS › RIDE", "Tap the gear, then RIDE. HAPTIC FEEDBACK: the warning tone at your duty or speed. PUSHBACK: when and how much the nose lifts (duty, speed, battery voltage). Both are Refloat's own settings and only save while the board is stopped.", "ride"],
@@ -15230,6 +15249,9 @@ Item {
         id: root
         anchors.fill: parent
         anchors.margins: 5
+        // rf242: in full screen, keep clear of the phone's notch / home bar
+        anchors.topMargin: 5 + (mainItem.fsOn ? mainItem.appWin.notchTop || 0 : 0)
+        anchors.bottomMargin: 5 + (mainItem.fsOn ? mainItem.appWin.notchBot || 0 : 0)
 
         ColumnLayout {
             id: swHudTop
@@ -15265,10 +15287,10 @@ Item {
                 // rf197: the simulator's battery font: "RFG Battery Digits", a
                 // subset of Orbitron Medium (SIL OFL 1.1, renamed as the OFL asks;
                 // tools/fonts, THIRD_PARTY_NOTICES.md) with only the characters
-                // the bar shows (0-9 . % V / space -, ~2.4 KB); Exan if it can't load
+                // the bar shows (0-9 . % V / space -, ~1.7 KB, unused tables dropped); Exan if it can't load
                 FontLoader {
                     id: battFont
-                    source: "data:font/ttf;base64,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"
+                    source: "data:font/ttf;base64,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"
                 }
                 readonly property string battFamily: battFont.status === FontLoader.Ready ? battFont.name : "Exan"
 
@@ -19856,5 +19878,42 @@ Item {
                 }
             }
         }
+    }
+
+    // rf242: full screen on / off, top right corner over the battery bar
+    Rectangle {
+        z: 60
+        visible: !!mainItem.appWin
+        x: root.x + root.width - width - 0.08 * unit
+        y: root.y + 0.08 * unit
+        width: 0.6 * unit
+        height: width
+        radius: width / 2
+        color: "#cc0b0718"
+        border.color: swTheme.neonPurple
+        border.width: 1
+        Canvas {
+            id: fsIcon
+            anchors.fill: parent
+            property bool on: mainItem.fsOn
+            onOnChanged: requestPaint()
+            onPaint: {
+                var c = getContext("2d"), w = width, a = w * 0.3, b = w * 0.7, k = w * 0.14;
+                c.reset();
+                c.strokeStyle = "#ead6ff";
+                c.lineWidth = Math.max(1.5, w * 0.07);
+                c.lineCap = "round";
+                c.beginPath();
+                if (on) { c.moveTo(a, a); c.lineTo(b, b); c.moveTo(b, a); c.lineTo(a, b); }
+                else {
+                    c.moveTo(a, a + k); c.lineTo(a, a); c.lineTo(a + k, a);
+                    c.moveTo(b - k, a); c.lineTo(b, a); c.lineTo(b, a + k);
+                    c.moveTo(a, b - k); c.lineTo(a, b); c.lineTo(a + k, b);
+                    c.moveTo(b - k, b); c.lineTo(b, b); c.lineTo(b, b - k);
+                }
+                c.stroke();
+            }
+        }
+        MouseArea { anchors.fill: parent; anchors.margins: -0.15 * unit; onClicked: swSettings.fullScreen = !swSettings.fullScreen }
     }
 }

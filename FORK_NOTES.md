@@ -2898,3 +2898,31 @@ UI only (ui.qml.in + simulator); no firmware change.
   HORN a little shorter without TILT (2.3 unit, was 2.6) with the
   difference added above it so READY stays where it was.
 - Simulator the same. NOT VERIFIED on a phone.
+
+### Faster package updates, progress bar, full screen (v1.2.3-rf242)
+- User: quicker updates with a progress bar. The board code (C + Lisp) now
+  has a fingerprint (tools/native_id.sh: the git blob ids of src/, lisp/,
+  vesc_pkg_lib/; version strings left out). CI publishes, next to the
+  .vescpkg, ui-<fingerprint>.bin: the exact bytes VESC Tool writes for the
+  screen (tools/qml_image.py, same as CodeLoader::qmlCompress + qmlUpload).
+  When the update's fingerprint equals this package's, UPDATE PACKAGE
+  downloads only that (~120 KB) and writes it with the controller's own
+  QML erase / write commands (384-byte chunks, each acknowledged, 5 tries):
+  the board code is never erased or restarted. If it fails, only the
+  screen is affected. Otherwise the full install as before. A progress bar
+  shows both (full install: VESC Tool's pkgInstallProgress, where the
+  VESC Tool version has it). First update to rf242 is a full install.
+  (VESC Tool's own installer can't do this: a package without Lisp erases
+  the board code.)
+- User: full screen over VESC Tool. While this is the selected tab, VESC
+  Tool's tab bar and connection bar are hidden (as VESC Tool does for
+  full-screen packages; content kept clear of the notch / home bar). The
+  round button in the top right corner (X) brings them back and turns
+  full screen back on later (saved, ON by default).
+- Room: upstream's unused DText / SwArrow / ToolButton / Heading /
+  SubHeading components removed; the battery-digit font without its unused
+  tables (same glyphs, as 1.3 since 1.3.1-rf23).
+- Onboarding Tour HOME SCREEN page mentions the corner button. Simulator:
+  the button and a pretend screen-only install with progress.
+- NOT VERIFIED on a phone: full screen in VESC Tool, the screen-only write,
+  the progress bar.
