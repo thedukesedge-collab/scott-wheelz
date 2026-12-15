@@ -135,3 +135,7 @@ The XR wing is an exact copy of the original wing file. It may only be moved or 
 - Whole WTF wing raised exactly 3 mm by adding a straight vertical band at its base (above the plate top), so the center fender sits 3 mm further from the tire. Wing shape, angle (WTF 0.5 deg in from original) and position along the board are unchanged - the wing above the band matches the original raised 3 mm.
 - Plate, plate-top height, holes, guard, light bar notch and footprint unchanged; inner guard-to-wing slope (front) and the plate edge under the pocket lip (rear) now run up to the raised wing. Rear keeps the v89 end shaving and inside-ear blends.
 
+### WTF XR Wing Tire Hugger (`xrwing_atom.pint_base/wtf-rail-tire-hugger/`)
+- The lower WTF variant, kept as its own version: wing at the standard height (sits closer to the tire). Front = former WTF front v104, rear = former WTF rear v89.
+- The regular WTF set in `wtf-rail/` is now the +3 mm version (front v107 / rear v91).
+
