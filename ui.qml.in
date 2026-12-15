@@ -15535,7 +15535,7 @@ Item {
             NeonSpeedo {
                 id: neonSpeedo
                 Layout.fillWidth: true
-                topBand: 1.05 * unit  // rf237: the temps under the peak boxes
+                topBand: 1.2 * unit  // rf237: the temps under the peak boxes (rf241: 0.15 lower)
                 // rf184: MAX AIR on: room for its box above the speedo
                 Layout.topMargin: 0.45 * unit  // rf210: room for SPEED CAP above the ticks (rf222: MAX AIR sits in the board name row)
                 // rf210: + 0.75 unit: the fixed-height estimate left ~0.85 unit unused (spacers)
@@ -15686,7 +15686,7 @@ Item {
                 SwStat {
                     id: motorTemp
                     anchors.top: peakSpeedStat.bottom
-                    anchors.topMargin: 0.08 * unit
+                    anchors.topMargin: 0.23 * unit  // rf241: a little lower
                     anchors.left: peakSpeedStat.left
                     anchors.leftMargin: 0.45 * unit
                     engineIcon: true
@@ -15714,7 +15714,7 @@ Item {
                 SwStat {
                     id: escTemp
                     anchors.top: peakDutyStat.bottom
-                    anchors.topMargin: 0.08 * unit
+                    anchors.topMargin: 0.23 * unit  // rf241: a little lower
                     anchors.right: peakDutyStat.right
                     anchors.rightMargin: 0.45 * unit
                     labelText: "ESC"
@@ -15752,7 +15752,7 @@ Item {
                     anchors.horizontalCenter: parent.horizontalCenter
                     // rf222: in the middle of the board name row (the name stops short
                     // of it), so the speedo gets that height (FloPilot's size)
-                    y: { neonSpeedo.y; boardNameRow.y; boardNameRow.height; return parent.mapFromItem(boardNameRow, 0, boardNameRow.height / 2).y - height / 2; }
+                    y: { neonSpeedo.y; boardNameRow.y; boardNameRow.height; return parent.mapFromItem(boardNameRow, 0, boardNameRow.height / 2).y - height / 2 + 0.15 * unit; }  // rf241: a little lower
                     labelText: "MAX AIR"
                     valueText: airTime.cur.max.toFixed(2) + "s"
                     MouseArea {
@@ -17150,10 +17150,10 @@ Item {
             Rectangle {
                 id: hornFrame
                 Layout.fillWidth: true
-                Layout.preferredHeight: (swSettings.hudStats & 8 ? 1.75 : 2.6) * unit  // rf239: taller without TILT
+                Layout.preferredHeight: (swSettings.hudStats & 8 ? 1.75 : 2.3) * unit  // rf239: taller without TILT (rf241: 2.3)
                 Layout.leftMargin: 0.15 * unit
                 Layout.rightMargin: 0.15 * unit
-                Layout.topMargin: 0.15 * unit
+                Layout.topMargin: (swSettings.hudStats & 8 ? 0.15 : 0.45) * unit  // rf241: shorter HORN, READY stays put
                 Layout.bottomMargin: 0.35 * unit  // gap so the horn and the sheet handle can't be mis-hit
                 radius: 0.3 * unit
 

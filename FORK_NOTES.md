@@ -2890,3 +2890,11 @@ UI only (ui.qml.in + simulator); no firmware change.
   now sits in the gap under the row, which grows like the gap above it,
   so it stays centered as extras are added or removed.
 - Simulator the same. NOT VERIFIED on a phone.
+
+### Spacing tweaks (v1.2.3-rf241)
+- User: motor / ESC temps a little lower (0.23 unit under the peak boxes,
+  was 0.08; the dial moved down with them, topBand 1.2 unit), MAX AIR a
+  little lower (+0.15 unit; HEAD/TAIL and STATUS stay level with it),
+  HORN a little shorter without TILT (2.3 unit, was 2.6) with the
+  difference added above it so READY stays where it was.
+- Simulator the same. NOT VERIFIED on a phone.

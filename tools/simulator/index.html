@@ -706,7 +706,7 @@ const dpr = Math.min(3, window.devicePixelRatio || 1);
 function sizeCanvas(c, w, h) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); c.style.width = w + 'px'; c.style.height = h + 'px'; const x = c.getContext('2d'); x.setTransform(dpr, 0, 0, dpr, 0, 0); return x; }
 const css = (el, o) => Object.assign(el.style, o);
 const px = v => v + 'px';
-const TBAND = 1.05;  // rf237: dial moved down this many units (temps under the peak boxes)
+const TBAND = 1.2;  // rf237: dial moved down this many units (temps under the peak boxes)
 let ctxSpeedo, ctxFoot, ctxRoll, ctxPitch, ctxBc, speedoW, speedoH, footS, pitchS, halfW, hudRowH;
 
 function layout() {
@@ -744,7 +744,7 @@ function layout() {
   const hs = P.hudStats || 0;  // rf238: extras added back (1 amps, 2 pitch/balance, 4 wh/mi)
   hudRowH = Math.max(footS + (hs & 4 ? 1.5 : 0.5) * u, hs & 2 ? pitchS : 0);
   const pwrH = (hs & 1 ? 0.75 : 0.3) * u;
-  const midH = 0.8 * u, tiltH = 0.85 * u, hornH = (hs & 8 ? 1.75 : 2.6) * u;  // rf239: horn taller without TILT
+  const midH = 0.8 * u, tiltH = 0.85 * u, hornH = (hs & 8 ? 1.75 : 2.3) * u;  // rf239: horn taller without TILT
   // same budget as the package: (0.8 + 1.1 + 0.12 + 1.1 + 0.85 + 0.1 + 1.75 + 0.5 + 1.0) units + the stats row
   const fixed = 7.02 * u + hudRowH + pwrH;
   const airRes = 0.45 * u;  // rf210: room above the ticks for the SPEED CAP note (rf222: MAX AIR sits in the name row)
@@ -795,7 +795,7 @@ function layout() {
   // middle row
   css($('midRow'), { minHeight: 0, marginTop: 0 });
   // rf237: MOTOR under TOP SPEED, ESC under MAX DUTY (gauge on the outside)
-  const tTop = 0.95 * u + 0.08 * u;
+  const tTop = 0.95 * u + 0.23 * u;  // rf241: a little lower
   for (const id of ['motorStat', 'escStat']) css($(id), { width: px(1.7 * u), top: px(tTop), zIndex: 3 });
   css($('motorStat'), { left: px(0.1 * u + 0.45 * u) }); css($('escStat'), { right: px(0.1 * u + 0.45 * u) });
   css($('motorV'), { fontSize: px(0.4 * u) }); css($('escV'), { fontSize: px(0.4 * u) });
@@ -812,7 +812,7 @@ function layout() {
   css($('tiltTrack'), { height: px(u) });
   css($('tiltKnob'), { width: px(0.6 * u), height: px(0.6 * u), marginTop: px(-0.3 * u), marginLeft: px(-0.3 * u) });
   // horn
-  css($('horn'), { height: px(hornH), margin: px(0.15 * u) + ' ' + px(0.15 * u) + ' ' + px(0.35 * u) });
+  css($('horn'), { height: px(hornH), margin: px((hs & 8 ? 0.15 : 0.45) * u) + ' ' + px(0.15 * u) + ' ' + px(0.35 * u) });  // rf241: shorter HORN, READY stays put
   css($('hornText'), { fontSize: px(0.75 * u) });
   // control page
   css($('moveTrack'), { height: px(3.2 * u) });
@@ -3670,7 +3670,7 @@ renderDmf();
     $('boardName').style.maxWidth = P.airShow ? 'calc(50% - ' + (1.0 * u + 0.15 * u + 0.25 * u) + 'px)' : '';
     { // rf235: HEAD/TAIL left of MAX AIR's spot, STATUS right of it
       $('nameTop').textContent = $('boardName').textContent;
-      const wrap = $('speedoWrap'), nm = $('nameRow'), ph = $('hlHead').offsetHeight || 22, cy = nm.offsetTop + nm.offsetHeight / 2 - wrap.offsetTop;
+      const wrap = $('speedoWrap'), nm = $('nameRow'), ph = $('hlHead').offsetHeight || 22, cy = nm.offsetTop + nm.offsetHeight / 2 - wrap.offsetTop + 0.15 * u;
       $('hlHead').style.left = (wrap.offsetWidth / 2 - 1.1 * u - $('hlHead').offsetWidth) + 'px'; $('hlStat').style.left = (wrap.offsetWidth / 2 + 1.1 * u) + 'px';
       $('hlHead').style.top = $('hlStat').style.top = Math.round(cy - ph / 2) + 'px'; }
     if (!P.airShow) return;
@@ -3679,7 +3679,7 @@ renderDmf();
     for (const k of ['.v', '.l']) { const s = getComputedStyle(ref.querySelector(k)); badge.querySelector(k).style.fontSize = s.fontSize; badge.querySelector(k).style.lineHeight = s.lineHeight; }
     const h = ref.offsetHeight, wt = wrap.offsetTop, nb = name.offsetTop + name.offsetHeight;
     badge.style.left = '50%'; badge.style.transform = 'translateX(-50%)';
-    badge.style.top = Math.round(name.offsetTop + name.offsetHeight / 2 - h / 2 - wt) + 'px';
+    badge.style.top = Math.round(name.offsetTop + name.offsetHeight / 2 - h / 2 - wt + 0.15 * u) + 'px';  // rf241: a little lower
     badge.querySelector('.v').textContent = P.air.cur.max.toFixed(2) + 's';
   }
   window.airDraw = airDraw;
