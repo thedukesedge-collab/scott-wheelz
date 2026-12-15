@@ -131,3 +131,7 @@ The XR wing is an exact copy of the original wing file. It may only be moved or 
 - Polish pass: outside wing-to-plate seam blended into one smooth fillet (same method as front v105); tire-side face below the seat-pocket corner faired along its length (lip-end ramps, plate-edge steps and the underside outline under the lip smoothed), ribs untouched.
 - Nothing above 19.1 mm changed (wing, pocket corner, ribs, bar); plate top, holes and outer dimensions unchanged.
 
+### XR WTF front v107 / rear v91 (+3 mm wing height; v104 / v89 kept)
+- Whole WTF wing raised exactly 3 mm by adding a straight vertical band at its base (above the plate top), so the center fender sits 3 mm further from the tire. Wing shape, angle (WTF 0.5 deg in from original) and position along the board are unchanged - the wing above the band matches the original raised 3 mm.
+- Plate, plate-top height, holes, guard, light bar notch and footprint unchanged; inner guard-to-wing slope (front) and the plate edge under the pocket lip (rear) now run up to the raised wing. Rear keeps the v89 end shaving and inside-ear blends.
+
