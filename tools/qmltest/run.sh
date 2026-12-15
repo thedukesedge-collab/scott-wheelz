@@ -191,7 +191,7 @@ sys.stdout.write(s[:i] + t + s[i:])" \
       | python3 rjsmin.py | ${QMLTEST_SHORT:-python3 tools/qml_short_ids.py} > /tmp/ui.qml
     QML2_IMPORT_PATH=$stubs QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software timeout 30 \
       /usr/lib/qt5/bin/qmlscene /tmp/wrapper.qml 2>&1 \
-      | if [ -n "${QMLTEST_REFS:-}" ]; then grep -o "[A-Za-z_][A-Za-z0-9_]* is not defined"; else grep -v "Cannot read property\|is not a function\|of null\|of undefined\|Unable to assign \[undefined\]\|is not defined" | head -120; fi
+      | if [ -n "${QMLTEST_REFS:-}" ]; then grep -o "[A-Za-z_][A-Za-z0-9_]* is not defined\|LOADER READY\|LOADER ERROR\|IDs cannot[^:]*"; else grep -v "Cannot read property\|is not a function\|of null\|of undefined\|Unable to assign \[undefined\]\|is not defined" | head -120; fi
     mv /tmp/shot.png /tmp/shots/${c}_sheet$shot.png 2>/dev/null || echo "no screenshot"
   done
 done

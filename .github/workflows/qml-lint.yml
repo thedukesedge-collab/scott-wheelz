@@ -28,8 +28,15 @@ jobs:
         run: |
           # the same "X is not defined" names with and without tools/qml_short_ids.py
           export QMLTEST_REFS=1 QMLTEST_SHOTS="0 1 4 6 8 10 11 15 19 20 21 22"
-          QMLTEST_SHORT=cat tools/qmltest/run.sh HEAD | grep "is not defined" | sort -u > /tmp/refs_plain.txt || true
-          QML_IDS_MAP=/tmp/ids.map tools/qmltest/run.sh HEAD | grep "is not defined" | sort -u > /tmp/refs_short_raw.txt || true
+          QMLTEST_SHORT=cat tools/qmltest/run.sh HEAD > /tmp/out_plain.txt || true
+          QML_IDS_MAP=/tmp/ids.map tools/qmltest/run.sh HEAD > /tmp/out_short.txt || true
+          # every shot must load (a renamed id QML refuses would stop the whole screen)
+          n=$(echo $QMLTEST_SHOTS | wc -w)
+          echo "loaded: plain $(grep -c 'LOADER READY' /tmp/out_plain.txt), short $(grep -c 'LOADER READY' /tmp/out_short.txt) of $n"
+          grep -v "is not defined\|LOADER READY\|renamed\|=====" /tmp/out_short.txt | sort | uniq -c | head -20
+          [ "$(grep -c 'LOADER READY' /tmp/out_short.txt)" = "$n" ]
+          grep "is not defined" /tmp/out_plain.txt | sort -u > /tmp/refs_plain.txt || true
+          grep "is not defined" /tmp/out_short.txt | sort -u > /tmp/refs_short_raw.txt || true
           python3 -c "
           m = dict(l.split() for l in open('/tmp/ids.map'))
           for l in open('/tmp/refs_short_raw.txt'):

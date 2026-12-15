@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Part of Refloat Glow, 2026. See FORK_NOTES.md.
-# rf252: build step after rjsmin: gives QML ids short names (Qab, Qac...) to
+# rf252: build step after rjsmin: gives QML ids short names (qab, qac...) to
 # save room in the controller's 120 KB screen area. Only ids that are safe
 # to rename: defined once, never written as a property (x:), never read as a
 # member (.x), never declared as a property / function / signal, never used
@@ -29,7 +29,7 @@ alpha='abcdefghijklmnopqrstuvwxyz'
 def gen():
     for a in alpha:
         for b in alpha+'0123456789':
-            yield 'Q'+a+b
+            yield 'q'+a+b  # ids must start lowercase
 used=set(re.findall(r'\w+',s))
 g=gen();m={}
 for x in sorted(cand):  # by name: the same map for every build of the same ids

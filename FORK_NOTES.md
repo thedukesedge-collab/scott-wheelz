@@ -3076,3 +3076,10 @@ UI only (ui.qml.in + simulator); no firmware change.
   barThicknessSmall, fontSizeBars, verticalValueItemWidth / Height,
   freespinOn, hideDisclaimer, freespinLimitKmh, showWelcomeDialog).
 - No behavior change intended. No board code changed.
+
+### Fix: rf252's short ids started with a capital letter (v1.2.3-rf253)
+- QML refuses ids that start with an uppercase letter, so the rf252 screen
+  didn't load at all (dev build only, never a release). Short ids are now
+  qab, qac... CI now also requires every load-test shot to load with the
+  short ids (the rf252 check only compared error names, and a screen that
+  doesn't load has none).
