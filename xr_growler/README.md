@@ -30,3 +30,9 @@
 - About 2.5 mm deep at the bottom edge, tapering to nothing about 20 mm up; at least ~3.3 mm of wall is left.
 - Wing top and center-fender lip untouched. Built on v4 (v4 kept).
 - Print file: `XR_Growler_XRwing_v5_print.stl`
+
+## v6
+- Rail-to-wing blend: where the rail feet meet the wing at each end, the base now flows up into the wing with molded fillets (~3 mm) on the footpad side, the tire side and the end faces. Screw countersinks kept clear.
+- Tire-side cleanup: the small sharp ledges and steps left on the inside (tire-facing) lower wing near each end are rounded off and smoothed out, between the wing ends and the center-fender ribs.
+- Center-fender ribs, the center pocket, the wing top and lip, and the v5 light bar notch are unchanged. Built on v5 (v5 kept). Watertight.
+- Print file: `XR_Growler_XRwing_v6_print.stl`
