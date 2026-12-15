@@ -304,12 +304,12 @@
       <div class="nf offNote" id="pbOffNote" style="color:#ff2b4f;border-color:#ff2b4f">PUSHBACK OFF</div><div class="nf offNote" id="hapOffNote" style="color:#ff4fd8;border-color:#ff4fd8">HAPTIC OFF</div><!-- rf171 -->
     </div>
     <div class="spacer"></div>
+    <div id="powerRow" style="position:relative;flex:none;text-align:center"><div id="bcNum"><span class="neonV" id="bcV"></span><span class="neonL" id="bcU"> A</span></div><canvas id="bcBar"></canvas><div id="bcL" style="display:none"></div></div><!-- rf238: Tesla-style power bar -->
     <div id="hudRow">
       <canvas id="footpad" class="abs"></canvas>
       <div class="abs" id="padPills"><div class="pill padPill" id="posiPill" title="Refloat's Treat Both Sensors as One (Posi)">POSI</div><div class="pill padPill" id="dmfHome" title="Refloat's Disable Moving Faults"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1.5" y="19.5" width="21" height="2.6" rx="1.3" fill="currentColor"/><g class="ml" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M8 18.6v-1.4M12 18.6v-1.4M16 18.6v-1.4"/></g><g class="shoe"><path d="M3 17V7.6c0-1 .7-1.6 1.6-1.6h2.8l2.8 4 5.8 1.3c2.8.6 4.9 2.1 4.9 4v1.7z" fill="currentColor"/><path class="cut" d="M3.3 15.4h17.6M6 9.3h2M6.6 11.2h2.2" stroke-width="1" stroke-linecap="round"/></g></svg>DMF</div></div><!-- rf206 POSI, rf209 DMF -->
       <canvas id="roll" class="abs"></canvas>
       <div class="abs" id="consumption" style="text-align:center"><div class="neonV" id="whmiV"></div><div class="neonL" id="whmiL"></div></div>
-      <div class="abs" id="battCur" style="text-align:center"><div><span class="neonV" id="bcV"></span><span class="neonL" id="bcU"> A</span></div><canvas id="bcBar"></canvas><div class="neonL" id="bcL">BATTERY AMPS</div></div>
       <canvas id="pitch" class="abs"></canvas>
       <div class="abs neonV" id="pitchV" style="text-align:center"></div><div class="abs neonL" id="pitchL" style="text-align:center">PITCH</div>
       <div class="abs neonV" id="balV" style="text-align:center;color:#b14cff"></div><div class="abs neonL" id="balL" style="text-align:center">BALANCE</div>
@@ -742,10 +742,12 @@ function layout() {
   halfW = rootW / 2;
   footS = halfW * 0.46;
   pitchS = halfW * 0.85;
-  hudRowH = Math.max(footS + 1.5 * u, pitchS);
+  const hs = P.hudStats || 0;  // rf238: extras added back (1 amps, 2 pitch/balance, 4 wh/mi)
+  hudRowH = Math.max(footS + (hs & 4 ? 1.5 : 0.5) * u, hs & 2 ? pitchS : 0);
+  const pwrH = (hs & 1 ? 0.75 : 0.3) * u;
   const midH = 0.8 * u, tiltH = 0.85 * u, hornH = 1.75 * u;
   // same budget as the package: (0.8 + 1.1 + 0.12 + 1.1 + 0.85 + 0.1 + 1.75 + 0.5 + 1.0) units + the stats row
-  const fixed = 7.02 * u + Math.max(footS + 1.5 * u, pitchS);
+  const fixed = 7.02 * u + hudRowH + pwrH;
   const airRes = 0.45 * u;  // rf210: room above the ticks for the SPEED CAP note (rf222: MAX AIR sits in the name row)
   speedoH = clamp(hudH - fixed - airRes + 0.75 * u, 1.8 * u, 7 * u);  // rf210: + 0.75 unit (the budget left that unused)
   speedoW = rootW;
@@ -771,13 +773,16 @@ function layout() {
   css($('roll'), { left: px(halfW - sidePad - footS + 0.3 * u), top: px(0) });  // rf237: more centered
   css($('consumption'), { left: 0, bottom: px(0.1 * u), width: px(1.3 * u) });
   const bcW = halfW - 1.3 * u;
-  css($('battCur'), { left: px(1.3 * u), bottom: 0, width: px(bcW) });
-  ctxBc = sizeCanvas($('bcBar'), 2.8 * u, 0.14 * u);
-  css($('bcBar'), { margin: px(0.06 * u) + ' auto' });
+  css($('powerRow'), { height: px(pwrH), width: px(rootW), display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', alignItems: 'center' });
+  css($('bcNum'), { display: hs & 1 ? '' : 'none' });
+  ctxBc = sizeCanvas($('bcBar'), 5.2 * u, 0.22 * u);
+  css($('bcBar'), { margin: '0 auto ' + px(0.04 * u) });
+  $('consumption').style.display = hs & 4 ? '' : 'none';
+  for (const id of ['pitchV', 'pitchL', 'balV', 'balL']) $(id).style.display = hs & 2 ? '' : 'none';
   for (const id of ['whmiL', 'bcL', 'bcU', 'pitchL', 'balL']) css($(id), { fontSize: px(0.27 * u) });
   for (const id of ['whmiV', 'bcV', 'pitchV', 'balV']) css($(id), { fontSize: px(0.4 * u) });
   ctxPitch = sizeCanvas($('pitch'), pitchS, pitchS);
-  const pTop = (hudRowH - pitchS) / 2;
+  const pTop = 0;  // rf238: top-aligned (the row is shorter without PITCH / BALANCE)
   css($('pitch'), { left: px(halfW + (halfW - pitchS) / 2), top: px(pTop - 0.6 * u) });
   const tw = 1.4 * u;
   css($('pitchL'), { left: px(halfW), width: px(tw), top: px(pTop + pitchS - 0.38 * u) });
@@ -897,7 +902,7 @@ $('btnEdit').onclick = () => {
 // rf87: Neon Future tour (SETTINGS > PREFERENCES > SHOW TIPS & TRICKS), same pages as rinkTour in ui.qml.in
 const TOUR = [
   ["✦", "REFLOAT GLOW", "WELCOME", "Built on Refloat 1.2.3 by Lukáš Hrázký (lukash) and the Refloat community, reimagined with a Neon Future style theme and a bunch of extra features. Swipe through what's new; it takes a minute."],
-  ["◔", "HOME SCREEN", "MAIN VIEW", "Speed, duty and current on the neon speedo. The side and front views tilt with your board, the battery bar shows your real charge. TILT slider and TOP SPEED / MAX DUTY right there (plus MAX AIR). The H/C gauges show how close the motor and ESC are to their heat limits. ALL, HEAD/TAIL and STATUS switch the lights; pick which show (or MAX AIR) in Settings › PREFERENCES. POSI and DMF under the footpad switch Refloat's Treat Both Sensors as One and Disable Moving Faults."],
+  ["◔", "HOME SCREEN", "MAIN VIEW", "Speed, duty and current on the neon speedo. The side and front views tilt with your board, the battery bar shows your real charge. TILT slider and TOP SPEED / MAX DUTY right there (plus MAX AIR). The H/C gauges show how close the motor and ESC are to their heat limits. ALL, HEAD/TAIL and STATUS switch the lights; pick which show (and add back MAX AIR, battery amps, pitch / balance or WH/MI) in Settings › PREFERENCES. POSI and DMF under the footpad switch Refloat's Treat Both Sensors as One and Disable Moving Faults."],
   ["≡", "PULL-UP SHEET", "SWIPE UP", "Drag the sheet up for TUNES, CONTROL, MIXER, DATA, BOARD STYLE and LEDS. Tap anywhere on the main view (except HORN) to put it away."],
   ["♫", "HORN", "HOME + CONTROL", "Hold HORN to beep through the motor (low, safe current). Sound, volume: CONTROL › HORN SETTINGS. HANDS-FREE: kick the tail down 3 times fast while riding."],
   ["⚙", "RIDE SETTINGS", "SETTINGS › RIDE", "Tap the gear, then RIDE. HAPTIC FEEDBACK: the warning tone at your duty or speed. PUSHBACK: when and how much the nose lifts (duty, speed, battery voltage). Both are Refloat's own settings and only save while the board is stopped.", "ride"],
@@ -3478,11 +3483,13 @@ function updateDom() {
   // stats
   $('whmiV').textContent = fx1(S.whmi); $('whmiL').textContent = 'WH/MI';
   $('bcV').textContent = fx1(S.battA);
-  const bc = ctxBc, bw = 2.8 * u, bh = 0.14 * u; bc.clearRect(0, 0, bw, bh);
-  bc.fillStyle = '#24123f'; bc.fillRect(0, 0, bw, bh);
-  const f = clamp(Math.abs(S.battA) / 60, 0, 1);
-  bc.fillStyle = GREEN; if (S.battA >= 0) bc.fillRect(bw / 2, 0, f * bw / 2, bh); else bc.fillRect(bw / 2 - f * bw / 2, 0, f * bw / 2, bh);
-  bc.fillStyle = '#d6ffe4'; bc.fillRect(bw / 2 - 0.5, 0, 1, bh);
+  { // rf238: Tesla-style: usage right (light), regen left (green)
+    const bc = ctxBc, bw = 5.2 * u, bh = 0.22 * u, th = 0.12 * u, ty = (bh - th) / 2; bc.clearRect(0, 0, bw, bh);
+    const rr = (x, w, c) => { if (w <= 0) return; bc.fillStyle = c; bc.beginPath(); bc.roundRect(x, ty, w, th, th / 2); bc.fill(); };
+    rr(0, bw, '#241640');
+    const f = clamp(Math.abs(S.battA) / 60, 0, 1);
+    if (S.battA >= 0) rr(bw / 2, f * bw / 2, '#ead6ff'); else rr(bw / 2 - f * bw / 2, f * bw / 2, GREEN);
+    bc.fillStyle = '#c98bff'; bc.fillRect(bw / 2 - 1, 0, 2, bh); }
   $('pitchV').textContent = fx1(S.pitch) + '°'; $('balV').textContent = fx1(S.balance) + '°';
   const ro = running() ? 1 : 0;
   $('spL').style.opacity = ro; $('spV').style.opacity = ro; $('spV').textContent = fx1(S.setpoint) + '°';
@@ -3896,14 +3903,16 @@ renderDmf();
     const prefs = () => {
       const recs = [P.air.cur.jumps ? Object.assign({ now: true }, P.air.cur) : null, ...P.air.trips].filter(Boolean).slice(0, 20)
         .map(r => '<div style="display:flex;justify-content:space-between;font-size:11px;border-top:1px solid #3a2266;padding:3px 0"><span>' + (r.now ? 'This trip' : new Date(r.start).toLocaleDateString([], { month: 'short', day: 'numeric' })) + '</span><span>max ' + r.max.toFixed(2) + 's</span><span>total ' + r.total.toFixed(2) + 's</span><span>' + r.jumps + ' jumps</span></div>').join('');
-      const hl = P.homeLights === undefined ? 7 : P.homeLights;
-      card.innerHTML = '<b>HOME LIGHT BUTTONS</b><div class="pills">' + ['ALL', 'HEAD/TAIL', 'STATUS'].map((t, i) => '<div class="pill' + (hl & (1 << i) ? ' on' : '') + '" data-hl="' + i + '">' + t + '</div>').join('') + '</div><p>Lit = shown on the home screen. They work like LEDS › Lights; SLCM head and tail lights switch together.</p>'
+      const hl = P.homeLights === undefined ? 7 : P.homeLights, hx = P.hudStats || 0;
+      card.innerHTML = '<b>HOME SCREEN EXTRAS</b><div class="pills">' + ['BATTERY AMPS', 'PITCH / BAL', 'WH/MI'].map((t, i) => '<div class="pill' + (hx & (1 << i) ? ' on' : '') + '" data-hx="' + i + '">' + t + '</div>').join('') + '</div><p>Lit = shown. Off, the home screen is simpler and the dial gets the room.</p>'
+        + '<b>HOME LIGHT BUTTONS</b><div class="pills">' + ['ALL', 'HEAD/TAIL', 'STATUS'].map((t, i) => '<div class="pill' + (hl & (1 << i) ? ' on' : '') + '" data-hl="' + i + '">' + t + '</div>').join('') + '</div><p>Lit = shown on the home screen. They work like LEDS › Lights; SLCM head and tail lights switch together.</p>'
         + '<b>MAX AIR</b><div class="row"><div class="l">Show MAX AIR on the home screen</div><div class="sw' + (P.airShow ? ' on' : '') + '" id="airSw"></div></div>'
         + '<p>Air time off jumps, counted by the board itself: free fall on its motion sensor while balancing, then a landing. 0.25 s and up, even with the phone away (shown when you reconnect, until the board is turned off). Just for fun.</p>'
         + '<b style="margin-top:6px">AIR RECORDS · BEST ' + (P.air.best || 0).toFixed(2) + 's</b>' + (recs || '<p>No jumps yet.</p>')
         + '<div style="text-align:center;margin-top:6px"><span class="nb" id="airClr">CLEAR RECORDS</span></div>'
         + (P.dmfNoWarn || P.posiNoWarn ? '<div style="text-align:center;margin-top:10px"><span class="nb" id="noWarnReset">SHOW DMF / POSI WARNINGS AGAIN</span></div>' : '');  // rf212
       card2.innerHTML = '<b>UI</b><div class="row"><div class="l">Swipe-up window overlaps the home screen<small>' + (P.sheetOverlap ? 'ON: slides over it, the home screen keeps its size' : 'OFF: the home screen shrinks to make room') + '</small></div><div class="sw' + (P.sheetOverlap ? ' on' : '') + '" id="uiOver"></div></div>';
+      card.querySelectorAll('[data-hx]').forEach(x => x.onclick = () => { P.hudStats = (P.hudStats || 0) ^ (1 << x.dataset.hx); save(); prefs(); layout(); });
       card.querySelectorAll('[data-hl]').forEach(x => x.onclick = () => { P.homeLights = (P.homeLights === undefined ? 7 : P.homeLights) ^ (1 << x.dataset.hl); save(); prefs(); renderLedsSoft(); airDraw(); });
       card.querySelector('#airSw').onclick = () => { P.airShow = !P.airShow; save(); prefs(); layout(); airDraw(); };
       { const r = card.querySelector('#noWarnReset'); if (r) r.onclick = () => { P.dmfNoWarn = P.posiNoWarn = false; save(); prefs(); toast('DMF / POSI warnings will show again'); }; }

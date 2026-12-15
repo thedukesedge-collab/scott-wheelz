@@ -2862,3 +2862,15 @@ UI only (ui.qml.in + simulator); no firmware change.
 - ROLL view 0.3 unit toward the middle (user: more centered).
 - Simulator the same. Onboarding Tour checked: no change needed. NOT
   VERIFIED on a phone.
+
+### Simpler home screen: Tesla-style power bar (v1.2.3-rf238)
+- User: clean up the home screen. Battery current is now a centered,
+  Tesla-style power bar just under the dial: usage to the right (light),
+  regen to the left (green), no text. PITCH / BALANCE and WH/MI are off by
+  default. Settings › PREFERENCES › HOME SCREEN EXTRAS adds back BATTERY
+  AMPS (the number over the bar), PITCH / BAL and WH/MI; the layout
+  follows (the row under the footpad / roll / side view shrinks without
+  them, the dial and spacing get the room). The side view keeps its size
+  and place (top-aligned now). Setpoint (while riding) unchanged.
+- Onboarding Tour HOME SCREEN page mentions the extras. Simulator the same.
+  NOT VERIFIED on a phone.

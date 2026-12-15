@@ -3102,6 +3102,7 @@ Item {
         property string wdData: "{}"      // per board: warning history, daily resting volts, emergency originals
         property bool devUpdates: false   // rf231: UPDATES also offers DEV builds (bench testing)
         property int homeLights: 7        // rf235: home light buttons shown: 1 ALL, 2 HEAD/TAIL, 4 STATUS
+        property int hudStats: 0          // rf238: home extras added back: 1 BATTERY AMPS, 2 PITCH / BALANCE, 4 WH/MI
     }
 
     Settings {
@@ -8289,6 +8290,26 @@ Item {
                                 }
                             }
                             SetupDescription { text: "Lit = shown on the home screen. They work like LEDS › Lights; SLCM head and tail lights switch together." }
+                        }
+
+                        // rf238: extras the home screen can show again
+                        SettingsCard {
+                            title: "HOME SCREEN EXTRAS"
+                            Row {
+                                Layout.alignment: Qt.AlignHCenter
+                                spacing: 0.15 * unit
+                                Repeater {
+                                    model: ["BATTERY AMPS", "PITCH / BAL", "WH/MI"]
+                                    SwPill {
+                                        minWidth: 1.5 * unit
+                                        labelSize: 0.2 * unit
+                                        label: modelData
+                                        lit: swSettings.hudStats & (1 << index)
+                                        onClicked: swSettings.hudStats ^= 1 << index
+                                    }
+                                }
+                            }
+                            SetupDescription { text: "Lit = shown. Off, the home screen is simpler and the dial gets the room." }
                         }
 
                         // rf182: MAX AIR (ported from FloPilot)
@@ -14615,7 +14636,7 @@ Item {
         // quiet attribution line); nothing in the tour touches the board
         readonly property var pages: [
             ["✦", "REFLOAT GLOW", "WELCOME", "Built on Refloat 1.2.3 by Lukáš Hrázký (lukash) and the Refloat community, reimagined with a Neon Future style theme and a bunch of extra features. Swipe through what's new; it takes a minute."],
-            ["◔", "HOME SCREEN", "MAIN VIEW", "Speed, duty and current on the neon speedo. The side and front views tilt with your board, the battery bar shows your real charge. TILT slider and TOP SPEED / MAX DUTY right there (plus MAX AIR). The H/C gauges show how close the motor and ESC are to their heat limits. ALL, HEAD/TAIL and STATUS switch the lights; pick which show (or MAX AIR) in Settings › PREFERENCES. POSI and DMF under the footpad switch Refloat's Treat Both Sensors as One and Disable Moving Faults."],
+            ["◔", "HOME SCREEN", "MAIN VIEW", "Speed, duty and current on the neon speedo. The side and front views tilt with your board, the battery bar shows your real charge. TILT slider and TOP SPEED / MAX DUTY right there (plus MAX AIR). The H/C gauges show how close the motor and ESC are to their heat limits. ALL, HEAD/TAIL and STATUS switch the lights; pick which show (and add back MAX AIR, battery amps, pitch / balance or WH/MI) in Settings › PREFERENCES. POSI and DMF under the footpad switch Refloat's Treat Both Sensors as One and Disable Moving Faults."],
             ["≡", "PULL-UP SHEET", "SWIPE UP", "Drag the sheet up for TUNES, CONTROL, MIXER, DATA, BOARD STYLE and LEDS. Tap anywhere on the main view (except HORN) to put it away."],
             ["♫", "HORN", "HOME + CONTROL", "Hold HORN to beep through the motor (low, safe current). Sound, volume: CONTROL › HORN SETTINGS. HANDS-FREE: kick the tail down 3 times fast while riding."],
             ["⚙", "RIDE SETTINGS", "SETTINGS › RIDE", "Tap the gear, then RIDE. HAPTIC FEEDBACK: the warning tone at your duty or speed. PUSHBACK: when and how much the nose lifts (duty, speed, battery voltage). Both are Refloat's own settings and only save while the board is stopped.", "ride"],
@@ -15892,12 +15913,47 @@ Item {
                 }
             }
 
+            // rf238 (user): Tesla-style power bar under the dial: usage right
+            // (light), regen left (green), from battery current; the amps
+            // number only if added back (Settings › PREFERENCES)
+            Item {
+                id: powerBar
+                Layout.fillWidth: true
+                Layout.preferredHeight: (swSettings.hudStats & 1 ? 0.75 : 0.3) * unit
+                property real value: state.rtData["motor.batt_current"] || 0
+                Behavior on value { NumberAnimation { easing.type: Easing.OutCirc; duration: 100 } }
+                readonly property real side: 2.6 * unit
+                function part(v, m) { return Math.min(1, preferences.battCurrentLog ? Math.log(v + 1) / Math.log(m + 1) : v / Math.max(1, m)); }
+                readonly property real pos: value > 0 ? part(value, motorConfig.inCurrentMax) : 0
+                readonly property real neg: value < 0 ? part(-value, -motorConfig.inCurrentMin) : 0
+                Rectangle {
+                    id: pbTrack
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    anchors.bottom: parent.bottom
+                    anchors.bottomMargin: 0.08 * unit
+                    width: 2 * powerBar.side
+                    height: 0.12 * unit
+                    radius: height / 2
+                    color: "#241640"
+                    Rectangle { x: parent.width / 2; width: powerBar.pos * powerBar.side; height: parent.height; radius: parent.radius; color: "#ead6ff" }
+                    Rectangle { x: parent.width / 2 - width; width: powerBar.neg * powerBar.side; height: parent.height; radius: parent.radius; color: swTheme.neonGreen }
+                    Rectangle { x: parent.width / 2 - 1; anchors.verticalCenter: parent.verticalCenter; width: 2; height: parent.height * 1.8; color: "#c98bff" }
+                }
+                SwNeonValue {
+                    visible: swSettings.hudStats & 1
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    anchors.bottom: pbTrack.top
+                    anchors.bottomMargin: 0.04 * unit
+                    text: toFixed1Zero(powerBar.value) + " A"
+                }
+            }
+
             Item {Layout.fillHeight: true}
 
             Item {
                 id: hud
                 Layout.fillWidth: true
-                Layout.preferredHeight: Math.max(hudLeft.contentHeight, pitch.height)
+                Layout.preferredHeight: Math.max(hudLeft.contentHeight, swSettings.hudStats & 2 ? pitch.fullH : 0)  // rf238
                 Layout.bottomMargin: parent.centralMargin
 
                 Item {
@@ -15911,7 +15967,7 @@ Item {
 
                     // Refloat Glow: footpad + roll on top, then the small dials and
                     // battery current; the side view gets the whole right column
-                    property real contentHeight: hudRightTop.height + 1.5 * unit
+                    property real contentHeight: hudRightTop.height + (swSettings.hudStats & 4 ? 1.5 : 0.5) * unit  // rf238
 
                     Item {
                         id: hudRightTop
@@ -16370,6 +16426,7 @@ Item {
 
                     Item {
                         id: consumption
+                        visible: swSettings.hudStats & 4  // rf238: off by default
                         anchors.left: parent.left
                         anchors.bottom: parent.bottom
                         anchors.bottomMargin: 0.1 * unit
@@ -16399,96 +16456,6 @@ Item {
                         }
                     }
 
-                    Item {
-                        id: batteryCurrent
-
-                        property var value: state.rtData["motor.batt_current"]
-                        property var minValue: preferences.battCurrentLog ? -Math.log(-motorConfig.inCurrentMin + 1) : motorConfig.inCurrentMin
-                        property var maxValue: preferences.battCurrentLog ? Math.log(motorConfig.inCurrentMax + 1) : motorConfig.inCurrentMax
-
-                        property var positiveWidth: value > 0 ? (preferences.battCurrentLog ? Math.log(value + 1) : value) / maxValue : 0
-                        property var negativeWidth: value < 0 ? (preferences.battCurrentLog ? -Math.log(-value + 1) : value) / minValue : 0
-
-                        Behavior on value {
-                            NumberAnimation {
-                                easing.type: Easing.OutCirc
-                                duration: 100
-                            }
-                        }
-
-                        anchors.bottom: parent.bottom
-                        anchors.right: parent.right
-                        width: parent.width - consumption.width
-
-                        SwNeonLabel {
-                            id: batteryCurrentLabel
-                            anchors.bottom: parent.bottom
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            width: parent.width
-                            horizontalAlignment: Text.AlignHCenter
-
-                            text: "BATTERY AMPS"
-                        }
-
-                        Rectangle {
-                            id: batteryCurrentBar
-                            anchors.bottom: batteryCurrentLabel.top
-                            anchors.bottomMargin: 0.06 * unit
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            width: sideWidth * 2
-                            height: hudLeft.barThicknessSmall
-
-                            property var sideWidth: 1.4 * unit
-
-                            color: swTheme.color("lightBackground")
-
-                            Rectangle {
-                                anchors.bottom: parent.bottom
-                                anchors.horizontalCenter: parent.horizontalCenter
-                                width: 1
-                                height: hudLeft.barThicknessSmall * 1.2
-                                z: 2
-
-                                color: swTheme.color("lightText")
-                            }
-
-                            Rectangle {
-                                anchors.left: parent.horizontalCenter
-                                width: batteryCurrent.positiveWidth * parent.sideWidth
-                                height: hudLeft.barThicknessSmall
-                                z: 1
-
-                                color: swTheme.color("lightAccent")
-                            }
-
-                            Rectangle {
-                                anchors.right: parent.horizontalCenter
-                                width: batteryCurrent.negativeWidth * parent.sideWidth
-                                height: hudLeft.barThicknessSmall
-                                z: 1
-
-                                color: swTheme.color("green")
-                            }
-                        }
-
-                        SwNeonValue {
-                            id: batteryCurrentValue
-                            anchors.bottom: batteryCurrentBar.top
-                            anchors.bottomMargin: 0.06 * unit
-                            anchors.horizontalCenter: parent.horizontalCenter
-
-                            text: toFixed1Zero(parent.value)
-                        }
-
-                        SwNeonLabel {
-                            id: batteryCurrentValueUnit
-                            anchors.left: batteryCurrentValue.right
-                            anchors.baseline: batteryCurrentValue.baseline
-                            anchors.leftMargin: 0.04 * unit
-
-                            text: "A"
-                        }
-                    }
                 }
 
                 Item {
@@ -16500,9 +16467,12 @@ Item {
 
                     Item {
                         id: pitch
-                        anchors.verticalCenter: parent.verticalCenter
+                        // rf238: top-aligned, as tall as the row (shorter without
+                        // PITCH / BALANCE); the side view keeps its size and place
+                        anchors.top: parent.top
                         width: parent.width
-                        height: width * 0.85
+                        height: parent.height
+                        readonly property real fullH: width * 0.85
 
                         property real textWidth: 1.4 * unit
 
@@ -16556,10 +16526,10 @@ Item {
 
                         Canvas {
                             id: pitchCanvas
-                            anchors.centerIn: parent
-                            anchors.verticalCenterOffset: -0.6 * unit  // Refloat Glow: sit level with the footpad / roll views
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            y: -0.6 * unit  // Refloat Glow: sit level with the footpad / roll views
                             width: height
-                            height: parent.height
+                            height: parent.fullH
                             contextType: "2d"
 
                             property real scale: width * 0.88 / pitchBoardPath.width
@@ -16964,6 +16934,7 @@ Item {
 
                         SwNeonLabel {
                             id: pitchPitchLabel
+                            visible: swSettings.hudStats & 2  // rf238: off by default
                             anchors.bottom: parent.bottom
                             anchors.left: parent.left
                             width: parent.textWidth
@@ -16974,6 +16945,7 @@ Item {
 
                         SwNeonValue {
                             id: pitchPitchValue
+                            visible: swSettings.hudStats & 2  // rf238: off by default
                             anchors.bottom: pitchPitchLabel.top
                             width: parent.textWidth
 
@@ -16987,6 +16959,7 @@ Item {
 
                         SwNeonLabel {
                             id: pitchBalancePitchLabel
+                            visible: swSettings.hudStats & 2  // rf238: off by default
                             anchors.bottom: parent.bottom
                             x: parent.balanceX
                             width: parent.textWidth
@@ -16997,6 +16970,7 @@ Item {
 
                         SwNeonValue {
                             id: pitchBalancePitchValue
+                            visible: swSettings.hudStats & 2  // rf238: off by default
                             anchors.bottom: pitchBalancePitchLabel.top
                             x: parent.balanceX
                             width: parent.textWidth
@@ -17513,7 +17487,7 @@ Item {
         property real openMinHeight: handleHeight + bottomStackTabs.implicitHeight + bottomLine.implicitHeight + 2
         // Fixed (unit-based) height of everything on the main view except the
         // speedo, which takes what's left. Never read from layout results.
-        property real hudFixedHeight: (0.8 + 1.1 + 0.12 + 0.8 + 0.85 + 0.1 + 1.75 + 0.5 + 1.0 + (ledSender.homeBtns ? 0.5 : 0)) * unit + Math.max(hudLeft.contentHeight, pitch.height)
+        property real hudFixedHeight: (0.8 + 1.1 + 0.12 + 0.8 + 0.85 + 0.1 + 1.75 + 0.5 + 1.0 + (ledSender.homeBtns ? 0.5 : 0)) * unit + hud.Layout.preferredHeight + powerBar.Layout.preferredHeight
         property real maxHeight: Math.max(openMinHeight, bottomStackTabs.currentIndex === 2 && mixerFull ? root.height
             : root.height * (bottomStackTabs.currentIndex === 2 ? 0.5 : 0.4))  // up to 2/5 of the screen (1/2 on MIXER, all of it in full screen)
         // rf221: MIXER full screen (the button next to the sharp); ends when
