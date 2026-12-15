@@ -14680,7 +14680,7 @@ Item {
         // quiet attribution line); nothing in the tour touches the board
         readonly property var pages: [
             ["✦", "REFLOAT GLOW", "WELCOME", "Built on Refloat 1.2.3 by Lukáš Hrázký (lukash) and the Refloat community, reimagined with a Neon Future style theme and a bunch of extra features. Swipe through what's new; it takes a minute."],
-            ["◔", "HOME SCREEN", "MAIN VIEW", "Speed, duty and current on the neon speedo. The side and front views tilt with your board, the battery bar shows your real charge. TOP SPEED / MAX DUTY right there (plus MAX AIR). The corner button (top right) switches full screen: VESC Tool's bars get small and neon. The H/C gauges show how close the motor and ESC are to their heat limits. The bulb (next to the gear) switches the head / tail lights; hold it for LIGHT CONTROL (ALL, HEAD/TAIL, STATUS); pick which show (and add back MAX AIR, battery amps, pitch / balance, WH/MI, TILT or PUSHBACK) in Settings › PREFERENCES. POSI and DMF under the footpad switch Refloat's Treat Both Sensors as One and Disable Moving Faults."],
+            ["◔", "HOME SCREEN", "MAIN VIEW", "Speed, duty and current on the neon speedo. The side and front views tilt with your board, the battery bar shows your real charge. TOP SPEED / MAX DUTY right there (plus MAX AIR). The corner button (top right) switches full screen: VESC Tool's bars get small and neon. The H/C gauges show how close the motor and ESC are to their heat limits. The bulb (next to the gear) switches the head / tail lights; hold it for LIGHT CONTROL (ALL, HEAD/TAIL, STATUS, brightness); pick which show (and add back MAX AIR, battery amps, pitch / balance, WH/MI, TILT or PUSHBACK) in Settings › PREFERENCES. POSI and DMF under the footpad switch Refloat's Treat Both Sensors as One and Disable Moving Faults."],
             ["≡", "PULL-UP SHEET", "SWIPE UP", "Drag the sheet up for TUNES, CONTROL, MIXER, DATA, BOARD STYLE and LEDS. Tap anywhere on the main view (except HORN) to put it away."],
             ["♫", "HORN", "HOME + CONTROL", "Hold HORN to beep through the motor (low, safe current). Sound, volume: CONTROL › HORN SETTINGS. HANDS-FREE: kick the tail down 3 times fast while riding."],
             ["⚙", "RIDE SETTINGS", "SETTINGS › RIDE", "Tap the gear, then RIDE. HAPTIC FEEDBACK: the warning tone at your duty or speed. PUSHBACK: when and how much the nose lifts (duty, speed, battery voltage). Both are Refloat's own settings and only save while the board is stopped.", "ride"],
@@ -15375,8 +15375,13 @@ Item {
                     iconPath: Path {
                         PathSvg {path: "M 25 5 A 14 14 0 0 1 33 30 L 33 36 L 17 36 L 17 30 A 14 14 0 0 1 25 5 M 19 41 L 31 41 M 21 46 L 29 46"}
                     }
-                    onClicked: ledSender.setHead(!lit)
-                    onPressAndHold: swSettings.lightPanel = !swSettings.lightPanel
+                    // rf251: a MouseArea so the hold is seen on every phone
+                    MouseArea {
+                        anchors.fill: parent
+                        pressAndHoldInterval: 500
+                        onClicked: ledSender.setHead(!parent.lit)
+                        onPressAndHold: swSettings.lightPanel = !swSettings.lightPanel
+                    }
                 }
 
                 NeonToolButton {
@@ -15416,9 +15421,9 @@ Item {
             // rf244: LIGHT CONTROL panel (bulb button): the light pills that are
             // ticked in Settings › PREFERENCES › HOME LIGHT BUTTONS
             Rectangle {
-                visible: ledSender.homeBtns !== 0
+                visible: ledSender.quickAvailable && swSettings.lightPanel
                 Layout.fillWidth: true
-                Layout.preferredHeight: 1.2 * unit
+                Layout.preferredHeight: (ledSender.homeBtns ? 1.95 : 1.2) * unit  // rf251: + brightness slider
                 Layout.leftMargin: 0.2 * unit
                 Layout.rightMargin: 0.2 * unit
                 radius: 0.12 * unit
@@ -15460,6 +15465,22 @@ Item {
                         label: "STATUS"
                         lit: swSettings.ledStatusBar && (!lights.enabled || lights.on)
                         onClicked: ledSender.setStatus(!lit)
+                    }
+                }
+                // rf251: head / tail riding brightness (Refloat's Headlight
+                // Brightness / the SLCM's), saved when the slider is let go
+                RowLayout {
+                    x: 0.25 * unit
+                    width: parent.width - 0.5 * unit
+                    y: (ledSender.homeBtns ? 1.15 : 0.35) * unit
+                    Text { text: "HEAD/TAIL " + hbSl.value + "%"; color: swTheme.neonGreen; font.family: "Exan"; font.pixelSize: 0.2 * unit }
+                    Slider {
+                        id: hbSl
+                        Layout.fillWidth: true
+                        from: 5; to: 100; stepSize: 5
+                        value: swSettings.ledHeadlightPct
+                        onMoved: swSettings.ledHeadlightPct = value
+                        onPressedChanged: if (!pressed) { ledSender.changed(); if (!ledSender.autoApply) ledSender.apply(); }
                     }
                 }
             }
@@ -17431,7 +17452,7 @@ Item {
         property real openMinHeight: handleHeight + bottomStackTabs.implicitHeight + bottomLine.implicitHeight + 2
         // Fixed (unit-based) height of everything on the main view except the
         // speedo, which takes what's left. Never read from layout results.
-        property real hudFixedHeight: (0.8 + 1.1 + 0.12 + 0.8 + 0.85 + 0.1 + 1.75 + 0.5 + 1.0 + (ledSender.homeBtns ? 1.3 : 0)) * unit + hud.Layout.preferredHeight + powerBar.Layout.preferredHeight
+        property real hudFixedHeight: (0.8 + 1.1 + 0.12 + 0.8 + 0.85 + 0.1 + 1.75 + 0.5 + 1.0 + (ledSender.quickAvailable && swSettings.lightPanel ? (ledSender.homeBtns ? 2.05 : 1.3) : 0)) * unit + hud.Layout.preferredHeight + powerBar.Layout.preferredHeight
         property real maxHeight: Math.max(openMinHeight, bottomStackTabs.currentIndex === 2 && mixerFull ? root.height
             : root.height * (bottomStackTabs.currentIndex === 2 ? 0.5 : 0.4))  // up to 2/5 of the screen (1/2 on MIXER, all of it in full screen)
         // rf221: MIXER full screen (the button next to the sharp); ends when

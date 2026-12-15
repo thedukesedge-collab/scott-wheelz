@@ -3045,3 +3045,15 @@ UI only (ui.qml.in + simulator); no firmware change.
   upload (QML write acknowledgements, first ~60 %) and the board code
   upload (Lisp upload progress, the rest). Install path unchanged.
 - UI only. No board code changed.
+
+### Bulb hold fixed, head / tail brightness slider (v1.2.3-rf251)
+- User: holding the bulb did nothing. The hold now comes from a MouseArea
+  on the bulb (0.5 s), the same way on every phone; tap still switches the
+  head / tail lights.
+- User: LIGHT CONTROL (bulb hold) now also has a HEAD/TAIL brightness
+  slider (5-100 %): the riding brightness, the same setting as LEDS
+  (SLCM light module or Refloat's Headlight Brightness). Saved when the
+  slider is let go (lights always apply, as the light switches do). The
+  panel opens even when no HOME LIGHT BUTTONS are ticked (slider only).
+- Onboarding Tour HOME SCREEN text: mentions brightness.
+- UI only. No board code changed.
