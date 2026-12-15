@@ -152,7 +152,7 @@ mkdir -p /tmp/shots
 # shots: 0 home, 1-3 MIXER (BLANK / NOTES / 123), 4 LEDS > HEAD/TAIL LIGHTS
 # SIMPLE, 5 the same ADVANCED, 6 LEDS > STATUS BAR (Refloat LED view)
 for c in "$@"; do
-  for shot in 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22; do
+  for shot in ${QMLTEST_SHOTS:-0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22}; do
     echo "=================== $c (shot $shot)"
     mkdir -p ~/.config/QtProject
     printf "[uiHints]\nstatusText=true\nplotCursor=true\ndrGeneral=true\ndrStartStop=true\ndrDownload=true\n" > ~/.config/QtProject/qmlscene.conf
@@ -188,10 +188,10 @@ s = sys.stdin.read()
 i = s.rstrip().rfind('}')
 t = '    Timer { interval: 400; repeat: true; running: true; onTriggered: { try { if (typeof mainItem.startNoticeDone !== \"undefined\") mainItem.startNoticeDone = true; if (typeof disclaimerDialog !== \"undefined\") disclaimerDialog.close(); ' + ('' if 'rinkTour' in os.environ['ACT'] else 'if (typeof rinkTour !== \"undefined\" && rinkTour.visible) rinkTour.close(); ') + '} catch (e) {} ' + os.environ['ACT'] + ' } }\n'
 sys.stdout.write(s[:i] + t + s[i:])" \
-      | python3 rjsmin.py > /tmp/ui.qml
+      | python3 rjsmin.py | ${QMLTEST_SHORT:-python3 tools/qml_short_ids.py} > /tmp/ui.qml
     QML2_IMPORT_PATH=$stubs QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software timeout 30 \
       /usr/lib/qt5/bin/qmlscene /tmp/wrapper.qml 2>&1 \
-      | grep -v "Cannot read property\|is not a function\|of null\|of undefined\|Unable to assign \[undefined\]\|is not defined" | head -120
+      | if [ -n "${QMLTEST_REFS:-}" ]; then grep -o "[A-Za-z_][A-Za-z0-9_]* is not defined"; else grep -v "Cannot read property\|is not a function\|of null\|of undefined\|Unable to assign \[undefined\]\|is not defined" | head -120; fi
     mv /tmp/shot.png /tmp/shots/${c}_sheet$shot.png 2>/dev/null || echo "no screenshot"
   done
 done

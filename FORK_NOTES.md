@@ -3057,3 +3057,22 @@ UI only (ui.qml.in + simulator); no firmware change.
   panel opens even when no HOME LIGHT BUTTONS are ticked (slider only).
 - Onboarding Tour HOME SCREEN text: mentions brightness.
 - UI only. No board code changed.
+
+### Room in the screen code: short ids, dead code out (v1.2.3-rf252)
+- User: go over the code for ways to save space. Compressed screen code
+  122,737 -> 119,263 bytes (limit 122,880): about 3.6 KB free now.
+- New build step tools/qml_short_ids.py (after rjsmin, so ui.qml.in stays
+  readable): QML ids get 3-letter names in the shipped ui.qml (382 of 419
+  ids; ~2.8 KB). Only ids it can prove safe: defined once, never assigned
+  as a property, never read as a member, never declared as a property /
+  function / signal, not in any string, no onX handler. CI checks it: the
+  stub load test runs with and without it and must show no new
+  "X is not defined" names; QML lint and the load test use the same file.
+- Dead code removed (~0.8 KB): the phone-side MAX AIR guess (the board
+  counts the jumps since rf205), the hidden "Show Welcome dialog" switch
+  (the dialog went in rf244), unused functions (customField,
+  setCustomField, slotEmpty, hideCursor) and unused properties / settings
+  (rgbBarNames, nonRgbHeadTail, fs_Both, c_FREESPIN_LIMIT, fontSizeBig,
+  barThicknessSmall, fontSizeBars, verticalValueItemWidth / Height,
+  freespinOn, hideDisclaimer, freespinLimitKmh, showWelcomeDialog).
+- No behavior change intended. No board code changed.
