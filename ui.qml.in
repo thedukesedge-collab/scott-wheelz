@@ -589,7 +589,8 @@ Item {
         // an SLCM via the VP flags.
         readonly property bool quickAvailable: lights.enabled || slcmDetect.present || swSettings.ledConfigured
         // rf235: the home screen's light buttons (Settings › PREFERENCES)
-        readonly property int homeBtns: quickAvailable ? swSettings.homeLights & 7 : 0
+        // rf244: shown in the LIGHT CONTROL panel (bulb button) when it's open
+        readonly property int homeBtns: quickAvailable && swSettings.lightPanel ? swSettings.homeLights & 7 : 0
         readonly property bool allOn: swSettings.ledHeadlights && swSettings.ledStatusBar && (!lights.enabled || lights.on)
         readonly property string overrideText: !quickAvailable ? ""
             : (!swSettings.ledHeadlights && !swSettings.ledStatusBar) || (lights.enabled && !lights.on) ? "ALL LIGHTS OFF"
@@ -3170,7 +3171,8 @@ Item {
         property bool fullScreen: true    // rf242: cover VESC Tool's tab and connection bars
         property string justUpdated: ""  // rf243: version being installed from UPDATES
         property int homeLights: 7        // rf235: home light buttons shown: 1 ALL, 2 HEAD/TAIL, 4 STATUS
-        property int hudStats: 0          // rf238: home extras added back: 1 BATTERY AMPS, 2 PITCH / BALANCE, 4 WH/MI, 8 TILT
+        property bool lightPanel: false   // rf244: LIGHT CONTROL panel open
+        property int hudStats: 0          // rf238: home extras added back: 1 BATTERY AMPS, 2 PITCH / BALANCE, 4 WH/MI, 8 TILT, 16 PUSHBACK
     }
 
     Settings {
@@ -8338,7 +8340,7 @@ Item {
                                 Layout.alignment: Qt.AlignHCenter
                                 spacing: 0.15 * unit
                                 Repeater {
-                                    model: ["BATTERY AMPS", "PITCH / BAL", "WH/MI", "TILT"]
+                                    model: ["BATTERY AMPS", "PITCH / BAL", "WH/MI", "TILT", "PUSHBACK"]
                                     SwPill {
                                         minWidth: 1.2 * unit
                                         labelSize: 0.17 * unit
@@ -9189,11 +9191,13 @@ Item {
         property bool ok: false
         property string text: ""
         property var onDone: null  // rf182: called with ok after the read-back (or timeout)
+        property bool retried: false  // rf244: one more read-back before giving up
         function finish(r) { if (onDone) { var f = onDone; onDone = null; f(r); } }
         function start(map, done) {
             expected = map;
             onDone = done || null;
             phase = 1;
+            retried = false;
             ok = false;
             text = "Saving to the board\u2026";
             cfgVerifyTimeout.restart();
@@ -9222,7 +9226,8 @@ Item {
                 }
             }
             function onCustomConfigRx(confInd, data) {
-                if (cfgVerify.phase === 2 && confInd === 0) Qt.callLater(cfgVerify.check);
+                // rf244: a read-back counts even if the ACK went missing
+                if (cfgVerify.phase >= 1 && confInd === 0) { cfgVerify.phase = 2; Qt.callLater(cfgVerify.check); }
             }
         }
         property Timer timeout: Timer {
@@ -9230,6 +9235,14 @@ Item {
             interval: 5000
             onTriggered: {
                 if (cfgVerify.phase === 0) return;
+                // rf244: slow link or a lost ACK: ask the board once more
+                if (!cfgVerify.retried) {
+                    cfgVerify.retried = true;
+                    cfgVerify.phase = 2;
+                    vescCommands.customConfigGet(0, false);
+                    cfgVerifyTimeout.restart();
+                    return;
+                }
                 cfgVerify.phase = 0;
                 cfgVerify.ok = false;
                 cfgVerify.text = "\u26A0 Couldn't confirm the save. Check Refloat Cfg in VESC Tool.";
@@ -9275,7 +9288,7 @@ Item {
         function refresh() {
             var c = packageConfig.pkgConfig;
             known = !!c && VescIf.isPortConnected() && state.pkgState !== state.s_Connecting;
-            if (known) bootT.mark("cfg");  // rf243
+            if (known) { bootT.mark("cfg"); if (!pushbackCfg.loaded) pushbackCfg.load(); }  // rf243, rf244
             if (!c) return;
             // duty / speed pushback (the nose lift): Refloat lifts to
             // tiltback_duty_angle at either threshold; 0 = no lift (Refloat
@@ -14466,70 +14479,6 @@ Item {
         }
     }
 
-    Rectangle {
-        id: welcomeDialog
-        anchors.fill: parent
-        z: 100
-        visible: false
-
-        color: "#AA000000"
-
-        function show() {
-            visible = true;
-        }
-
-        Page {
-            title: "Welcome to {{PACKAGE_NAME}}"
-            anchors.centerIn: parent
-            width: parent.width - 20
-            padding: 10
-
-            Material.background: Utility.getAppHexColor("normalBackground")
-
-            header: Label {
-                text: parent.title
-                visible: parent.title
-                font.bold: true
-                padding: 12
-            }
-
-            footer: DialogButtonBox {
-                standardButtons: Dialog.Yes | Dialog.No
-
-                onAccepted: {
-                    welcomeDialog.visible = false;
-                    settingsDialog.show(1);
-                }
-
-                onRejected: {
-                    welcomeDialog.visible = false;
-                }
-            }
-
-            ColumnLayout {
-                id: welcomeDialogContent
-                anchors.fill: parent
-
-                LText {
-                    id: welcomeMessage
-                    Layout.fillWidth: true
-                    wrapMode: Text.WordWrap
-                    text: "If you haven't configured your board yet, make sure to configure your motor and IMU before you try to ride the board.\n\nTo run the motor wizard, you need to disable the {{PACKAGE_NAME}} package first. You can do so in {{PACKAGE_NAME}} Settings > Setup, which you can access using the cog button in the top right corner of the main {{PACKAGE_NAME}} screen.\n\nAfter the setup, you can safely verify your board balances correctly using the Handtest mode.\n\nTo configure {{PACKAGE_NAME}}, you need to set the High and Low Voltage Thresholds in Refloat Cfg > Specs according to your battery voltage. The rest of the configuration options has defaults that should provide you with a well-behaving, rideable board.\n\nHappy shredding!\n\nGo to Settings > Setup now?"
-                }
-
-                CheckBox {
-                    id: welcomeShowAgain
-
-                    checked: !preferences.showWelcomeDialog
-                    text: "Don't show again"
-
-                    onCheckedChanged: {
-                        preferences.showWelcomeDialog = !checked
-                    }
-                }
-            }
-        }
-    }
 
 
     // rf87: Neon Future tour of the Refloat Glow features (SETTINGS >
@@ -14687,7 +14636,7 @@ Item {
         // quiet attribution line); nothing in the tour touches the board
         readonly property var pages: [
             ["✦", "REFLOAT GLOW", "WELCOME", "Built on Refloat 1.2.3 by Lukáš Hrázký (lukash) and the Refloat community, reimagined with a Neon Future style theme and a bunch of extra features. Swipe through what's new; it takes a minute."],
-            ["◔", "HOME SCREEN", "MAIN VIEW", "Speed, duty and current on the neon speedo. The side and front views tilt with your board, the battery bar shows your real charge. TOP SPEED / MAX DUTY right there (plus MAX AIR). The corner button (top right) switches full screen over VESC Tool. The H/C gauges show how close the motor and ESC are to their heat limits. ALL, HEAD/TAIL and STATUS switch the lights; pick which show (and add back MAX AIR, battery amps, pitch / balance, WH/MI or TILT) in Settings › PREFERENCES. POSI and DMF under the footpad switch Refloat's Treat Both Sensors as One and Disable Moving Faults."],
+            ["◔", "HOME SCREEN", "MAIN VIEW", "Speed, duty and current on the neon speedo. The side and front views tilt with your board, the battery bar shows your real charge. TOP SPEED / MAX DUTY right there (plus MAX AIR). The corner button (top right) switches full screen over VESC Tool. The H/C gauges show how close the motor and ESC are to their heat limits. The bulb button opens LIGHT CONTROL (ALL, HEAD/TAIL, STATUS); pick which show (and add back MAX AIR, battery amps, pitch / balance, WH/MI, TILT or PUSHBACK) in Settings › PREFERENCES. POSI and DMF under the footpad switch Refloat's Treat Both Sensors as One and Disable Moving Faults."],
             ["≡", "PULL-UP SHEET", "SWIPE UP", "Drag the sheet up for TUNES, CONTROL, MIXER, DATA, BOARD STYLE and LEDS. Tap anywhere on the main view (except HORN) to put it away."],
             ["♫", "HORN", "HOME + CONTROL", "Hold HORN to beep through the motor (low, safe current). Sound, volume: CONTROL › HORN SETTINGS. HANDS-FREE: kick the tail down 3 times fast while riding."],
             ["⚙", "RIDE SETTINGS", "SETTINGS › RIDE", "Tap the gear, then RIDE. HAPTIC FEEDBACK: the warning tone at your duty or speed. PUSHBACK: when and how much the nose lifts (duty, speed, battery voltage). Both are Refloat's own settings and only save while the board is stopped.", "ride"],
@@ -14921,160 +14870,7 @@ Item {
                                 lineHeight: 1.15
                             }
 
-                            // rf165: UPDATES - a picture of the real section, nothing pressable.
-                            // Same names as the LEDS tab; the real one keeps every check.
-                            Column {
-                                visible: tourPage.demo === "updates" && !(tourPage.current && rinkTour.realTarget)
-                                width: parent.width
-                                spacing: 0.15 * unit
-                                Text {
-                                    width: parent.width
-                                    horizontalAlignment: Text.AlignHCenter
-                                    text: "SWIPE UP  ›  LEDS  ›  UPDATES"
-                                    color: swTheme.neonPurple
-                                    font.family: "Exan"
-                                    font.pixelSize: 0.2 * unit
-                                }
-                                Item {
-                                    anchors.horizontalCenter: parent.horizontalCenter
-                                    width: Math.min(parent.width, 6.5 * unit)
-                                    height: 0.75 * unit
-                                    Rectangle {
-                                        id: tourUpdPill
-                                        anchors.centerIn: parent
-                                        width: parent.width - 0.3 * unit
-                                        height: 0.55 * unit
-                                        radius: height / 2
-                                        color: "#0d2a12"
-                                        border.color: swTheme.neonGreen
-                                        border.width: 2
-                                        Text {
-                                            anchors.centerIn: parent
-                                            text: "↻  CHECK FOR UPDATES"
-                                            color: swTheme.neonGreen
-                                            font.family: "Exan"
-                                            font.pixelSize: 0.22 * unit
-                                        }
-                                    }
-                                    Rectangle {  // the "look here" ring
-                                        anchors.fill: parent
-                                        radius: height / 2
-                                        color: "transparent"
-                                        border.color: "#FFB300"
-                                        border.width: 2
-                                        SequentialAnimation on opacity {
-                                            running: tourPage.current && tourPage.demo === "updates"
-                                            loops: Animation.Infinite
-                                            NumberAnimation { from: 1.0; to: 0.15; duration: 700 }
-                                            NumberAnimation { from: 0.15; to: 1.0; duration: 700 }
-                                        }
-                                    }
-                                }
-                                Row {
-                                    anchors.horizontalCenter: parent.horizontalCenter
-                                    spacing: 0.15 * unit
-                                    Repeater {
-                                        model: [["PACKAGE", "UPDATE PACKAGE", "downloads and installs it after you OK it, board at rest"],
-                                                ["LIGHT MODULE", "FLASH UPDATE", "SLCM over Bluetooth, board at rest"]]
-                                        Rectangle {
-                                            width: (tourPageCol.width - 0.15 * unit) / 2
-                                            height: laneCol.implicitHeight + 0.2 * unit
-                                            radius: 0.12 * unit
-                                            color: "#140a26"
-                                            border.color: index === 0 ? swTheme.neonGreen : swTheme.neonPurple
-                                            border.width: 1
-                                            Column {
-                                                id: laneCol
-                                                anchors.centerIn: parent
-                                                width: parent.width - 0.2 * unit
-                                                spacing: 0.05 * unit
-                                                Text {
-                                                    width: parent.width
-                                                    horizontalAlignment: Text.AlignHCenter
-                                                    text: modelData[0]
-                                                    color: index === 0 ? swTheme.neonGreen : swTheme.neonPurple
-                                                    font.family: "Exan"
-                                                    font.pixelSize: 0.18 * unit
-                                                }
-                                                Text {
-                                                    width: parent.width
-                                                    horizontalAlignment: Text.AlignHCenter
-                                                    fontSizeMode: Text.HorizontalFit
-                                                    minimumPixelSize: 0.1 * unit
-                                                    text: modelData[1]
-                                                    color: "#d6ffe4"
-                                                    font.family: "Exan"
-                                                    font.pixelSize: 0.16 * unit
-                                                }
-                                                Text {
-                                                    width: parent.width
-                                                    horizontalAlignment: Text.AlignHCenter
-                                                    wrapMode: Text.WordWrap
-                                                    text: modelData[2]
-                                                    color: "#ead6ff"
-                                                    font.pixelSize: 0.19 * unit
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                                Text {
-                                    width: parent.width
-                                    horizontalAlignment: Text.AlignHCenter
-                                    wrapMode: Text.WordWrap
-                                    text: "Shown when an SLCM light module is connected. Tagged releases (DEV builds too with DEV BUILDS on); the tour never downloads or installs anything."
-                                    color: "#9a86b8"
-                                    font.pixelSize: 0.18 * unit
-                                }
-                            }
 
-                            // rf167: RIDE SETTINGS - a picture of Settings › RIDE (nothing pressable)
-                            Column {
-                                visible: tourPage.demo === "ride"
-                                width: parent.width
-                                spacing: 0.12 * unit
-                                Row {
-                                    anchors.horizontalCenter: parent.horizontalCenter
-                                    spacing: 0.12 * unit
-                                    Repeater {
-                                        model: ["SETUP", "PREFERENCES", "RIDE", "WATCHDOG"]  // rf182
-                                        Rectangle {
-                                            width: 1.6 * unit
-                                            height: 0.45 * unit
-                                            radius: height / 2
-                                            color: index === 2 ? swTheme.neonGreen : "transparent"
-                                            border.color: index === 2 ? swTheme.neonGreen : swTheme.neonPurple
-                                            border.width: 1
-                                            Text {
-                                                anchors.centerIn: parent
-                                                text: modelData
-                                                color: index === 2 ? swTheme.background : "#c98bff"
-                                                font.family: "Exan"
-                                                font.pixelSize: 0.15 * unit
-                                            }
-                                        }
-                                    }
-                                }
-                                Repeater {
-                                    model: ["HAPTIC FEEDBACK", "PUSHBACK"]
-                                    Rectangle {
-                                        anchors.horizontalCenter: parent.horizontalCenter
-                                        width: Math.min(parent.width, 6 * unit)
-                                        height: 0.5 * unit
-                                        radius: 0.12 * unit
-                                        color: "#100a24"
-                                        border.color: "#FFB300"
-                                        border.width: 2
-                                        Text {
-                                            anchors.centerIn: parent
-                                            text: modelData + "  \u203A"
-                                            color: swTheme.neonGreen
-                                            font.family: "Exan"
-                                            font.pixelSize: 0.18 * unit
-                                        }
-                                    }
-                                }
-                            }
 
                             // rf165: CREDIT - a quiet attribution line
                             Text {
@@ -15468,18 +15264,6 @@ Item {
                 }
             }
 
-            // rf235: with the light buttons the board name sits on its own line
-            Text {
-                visible: ledSender.homeBtns !== 0
-                Layout.fillWidth: true
-                Layout.leftMargin: 0.25 * unit
-                Layout.topMargin: 0.06 * unit
-                color: boardNameText.color
-                font.family: "Exan"
-                font.pixelSize: 0.4 * unit
-                elide: Text.ElideRight
-                text: boardNameText.text
-            }
 
             RowLayout {
                 id: boardNameRow
@@ -15489,21 +15273,9 @@ Item {
                 Layout.topMargin: 0.06 * unit
                 Layout.bottomMargin: 0.06 * unit
 
-                // rf235: ALL lights (home light buttons)
-                SwPill {
-                    visible: ledSender.homeBtns & 1
-                    Layout.alignment: Qt.AlignVCenter
-                    minWidth: 1.35 * unit
-                    implicitHeight: 0.85 * unit
-                    labelSize: 0.3 * unit
-                    label: "ALL"
-                    lit: ledSender.allOn
-                    onClicked: ledSender.setAll(!ledSender.allOn)
-                }
 
                 Text {
                     id: boardNameText
-                    visible: !ledSender.homeBtns
                     Layout.fillWidth: true
                     // rf222: MAX AIR sits in the middle of this row
                     Layout.maximumWidth: swSettings.airShow ? boardNameRow.width / 2 - peakAirStat.width / 2 - 0.15 * unit : -1
@@ -15536,7 +15308,7 @@ Item {
                 Text {
                     Layout.alignment: Qt.AlignVCenter
                     Layout.maximumWidth: 3.2 * unit
-                    visible: ledSender.overrideText !== "" && !ledSender.homeBtns
+                    visible: ledSender.overrideText !== "" && !ledSender.homeBtns && !swSettings.airShow
                     horizontalAlignment: Text.AlignRight
                     wrapMode: Text.WordWrap
                     maximumLineCount: 2
@@ -15547,6 +15319,20 @@ Item {
                     font.letterSpacing: 0.02 * unit
                     layer.enabled: true
                     layer.effect: Glow { radius: 6; samples: 13; color: "#ff8a1f"; spread: 0.15 }
+                }
+
+                // rf244: LIGHT CONTROL panel open / closed
+                NeonToolButton {
+                    visible: ledSender.quickAvailable
+                    Layout.alignment: Qt.AlignVCenter
+                    Layout.preferredWidth: 1.1 * unit
+                    Layout.preferredHeight: 1.1 * unit
+                    height: 1.1 * unit
+                    opacity: swSettings.lightPanel ? 1 : 0.65
+                    iconPath: Path {
+                        PathSvg {path: "M 25 5 A 14 14 0 0 1 33 30 L 33 36 L 17 36 L 17 30 A 14 14 0 0 1 25 5 M 19 41 L 31 41 M 21 46 L 29 46"}
+                    }
+                    onClicked: swSettings.lightPanel = !swSettings.lightPanel
                 }
 
                 NeonToolButton {
@@ -15579,6 +15365,57 @@ Item {
 
                     onClicked: {
                         settingsDialog.show();
+                    }
+                }
+            }
+
+            // rf244: LIGHT CONTROL panel (bulb button): the light pills that are
+            // ticked in Settings › PREFERENCES › HOME LIGHT BUTTONS
+            Rectangle {
+                visible: ledSender.homeBtns !== 0
+                Layout.fillWidth: true
+                Layout.preferredHeight: 1.2 * unit
+                Layout.leftMargin: 0.2 * unit
+                Layout.rightMargin: 0.2 * unit
+                radius: 0.12 * unit
+                color: "#0b0718"
+                border.color: swTheme.neonPurple
+                border.width: 2
+                Text {
+                    x: 0.15 * unit
+                    y: 0.06 * unit
+                    text: "LIGHT CONTROL"
+                    color: swTheme.neonPurple
+                    font.family: "Exan"
+                    font.pixelSize: 0.17 * unit
+                }
+                Row {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    y: 0.3 * unit
+                    spacing: 0.2 * unit
+                    SwPill {
+                        visible: ledSender.homeBtns & 1
+                        minWidth: 1.4 * unit
+                        labelSize: 0.24 * unit
+                        label: "ALL"
+                        lit: ledSender.allOn
+                        onClicked: ledSender.setAll(!ledSender.allOn)
+                    }
+                    SwPill {
+                        visible: ledSender.homeBtns & 2
+                        minWidth: 1.8 * unit
+                        labelSize: 0.2 * unit
+                        label: "HEAD/TAIL"
+                        lit: swSettings.ledHeadlights && (!lights.enabled || lights.on)
+                        onClicked: ledSender.setHead(!lit)
+                    }
+                    SwPill {
+                        visible: ledSender.homeBtns & 4
+                        minWidth: 1.6 * unit
+                        labelSize: 0.2 * unit
+                        label: "STATUS"
+                        lit: swSettings.ledStatusBar && (!lights.enabled || lights.on)
+                        onClicked: ledSender.setStatus(!lit)
                     }
                 }
             }
@@ -15818,28 +15655,6 @@ Item {
                     }
                 }
 
-                // rf235: home light buttons either side of MAX AIR (its spot
-                // even when MAX AIR is hidden): HEAD/TAIL left, STATUS right
-                SwPill {
-                    visible: ledSender.homeBtns & 2
-                    x: parent.width / 2 - 1.1 * unit - width
-                    y: peakAirStat.y + (peakAirStat.height - height) / 2
-                    minWidth: 1.6 * unit
-                    labelSize: 0.17 * unit
-                    label: "HEAD/TAIL"
-                    lit: swSettings.ledHeadlights && (!lights.enabled || lights.on)
-                    onClicked: ledSender.setHead(!lit)
-                }
-                SwPill {
-                    visible: ledSender.homeBtns & 4
-                    x: parent.width / 2 + 1.1 * unit
-                    y: peakAirStat.y + (peakAirStat.height - height) / 2
-                    minWidth: 1.4 * unit
-                    labelSize: 0.17 * unit
-                    label: "STATUS"
-                    lit: swSettings.ledStatusBar && (!lights.enabled || lights.on)
-                    onClicked: ledSender.setStatus(!lit)
-                }
 
                 // rf169: no max speed limit: a small purple note in the same spot
                 // (the original rf96 badge shape); amber + big when a limit is set
@@ -15975,7 +15790,7 @@ Item {
             Item {
                 id: powerBar
                 Layout.fillWidth: true
-                Layout.preferredHeight: (swSettings.hudStats & 1 ? 0.75 : 0.3) * unit
+                Layout.preferredHeight: ((swSettings.hudStats & 1 ? 0.75 : 0.3) + (swSettings.hudStats & 16 ? 0.6 : 0)) * unit
                 property real value: state.rtData["motor.batt_current"] || 0
                 Behavior on value { NumberAnimation { easing.type: Easing.OutCirc; duration: 100 } }
                 readonly property real side: 2.6 * unit
@@ -15994,6 +15809,24 @@ Item {
                     Rectangle { x: parent.width / 2; width: powerBar.pos * powerBar.side; height: parent.height; radius: parent.radius; color: "#ead6ff" }
                     Rectangle { x: parent.width / 2 - width; width: powerBar.neg * powerBar.side; height: parent.height; radius: parent.radius; color: swTheme.neonGreen }
                     Rectangle { x: parent.width / 2 - 1; anchors.verticalCenter: parent.verticalCenter; width: 2; height: parent.height * 1.8; color: "#c98bff" }
+                }
+                // rf244: PUSHBACK speed on the home screen (extra, off by default);
+                // tap to type it (Refloat's tiltback_speed, written when stopped)
+                SwPill {
+                    id: pbChip
+                    visible: swSettings.hudStats & 16
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    minWidth: 2.6 * unit
+                    labelSize: 0.2 * unit
+                    readonly property real f: vescConfig.imperialFactor > 0 ? vescConfig.imperialFactor : 1
+                    readonly property int v: Math.round(pushbackCfg.val("tiltback_speed") * f)
+                    label: "PUSHBACK " + (v ? v + " " + vescConfig.speedUnit : "OFF")
+                    onClicked: {
+                        if (!pushbackCfg.load()) return VescIf.emitStatusMessage("Refloat's settings aren't loaded yet", false);
+                        var f = pbChip.f;
+                        numPad.edit("PUSHBACK AT (0 = OFF)", pbChip.v, 0, Math.round(100 * f), vescConfig.speedUnit,
+                            function (x) { pushbackCfg.set("tiltback_speed", Math.round(x / f)); });
+                    }
                 }
                 SwNeonValue {
                     visible: swSettings.hudStats & 1
@@ -17554,7 +17387,7 @@ Item {
         property real openMinHeight: handleHeight + bottomStackTabs.implicitHeight + bottomLine.implicitHeight + 2
         // Fixed (unit-based) height of everything on the main view except the
         // speedo, which takes what's left. Never read from layout results.
-        property real hudFixedHeight: (0.8 + 1.1 + 0.12 + 0.8 + 0.85 + 0.1 + 1.75 + 0.5 + 1.0 + (ledSender.homeBtns ? 0.5 : 0)) * unit + hud.Layout.preferredHeight + powerBar.Layout.preferredHeight
+        property real hudFixedHeight: (0.8 + 1.1 + 0.12 + 0.8 + 0.85 + 0.1 + 1.75 + 0.5 + 1.0 + (ledSender.homeBtns ? 1.3 : 0)) * unit + hud.Layout.preferredHeight + powerBar.Layout.preferredHeight
         property real maxHeight: Math.max(openMinHeight, bottomStackTabs.currentIndex === 2 && mixerFull ? root.height
             : root.height * (bottomStackTabs.currentIndex === 2 ? 0.5 : 0.4))  // up to 2/5 of the screen (1/2 on MIXER, all of it in full screen)
         // rf221: MIXER full screen (the button next to the sharp); ends when

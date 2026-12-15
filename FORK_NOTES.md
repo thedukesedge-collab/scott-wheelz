@@ -2945,3 +2945,22 @@ UI only (ui.qml.in + simulator); no firmware change.
   QML 122,729 of 122,880 bytes (screen image 122,759).
 - Simulator: layout the same; pretend install says UPDATE SUCCESSFUL.
   NOT VERIFIED on a phone.
+
+### LIGHT CONTROL panel, PUSHBACK on the home screen, save check fix (v1.2.3-rf244)
+- Fix (user, PUSHBACK window: "Couldn't confirm the save"): the save check
+  gave up 5 s after a write when the board's ACK or read-back didn't
+  arrive in time. It now asks the board once more (another 5 s) and also
+  accepts a read-back when the ACK went missing. The write itself is
+  unchanged (Refloat's own config, only while stopped).
+- LIGHT CONTROL (user): a bulb button next to edit / gear opens a box
+  under the board name with ALL, HEAD/TAIL and STATUS (those ticked in
+  HOME LIGHT BUTTONS). Closed by default; the board name is back in its
+  row, MAX AIR stays centered there.
+- PUSHBACK (user): new HOME SCREEN EXTRAS choice (off by default): a
+  "PUSHBACK 25 MPH" chip over the power bar; tap to type Refloat's
+  pushback speed (tiltback_speed, written only while stopped, checked).
+- Room: the Onboarding Tour's UPDATES / RIDE SETTINGS mock-up pictures
+  removed (user OK'd; pages and texts stay); an unused upstream welcome
+  window removed. QML 122,0xx of 122,880 bytes.
+- Onboarding Tour HOME SCREEN text updated. Simulator the same. NOT
+  VERIFIED on a phone.
