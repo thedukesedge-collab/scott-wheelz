@@ -3096,3 +3096,10 @@ UI only (ui.qml.in + simulator); no firmware change.
   of the phone's home-bar space under it, so the home screen and the
   Swipe-Up Window reach further down. Smaller gear / CAN / text to match.
 - UI only. No board code changed.
+
+### POSI tap opened Alerts (v1.2.3-rf255)
+- User (Thor): tapping POSI opened the Alerts window about half the time.
+  The READY status line's tap area (opens Alerts) spanned the whole row and
+  on smaller screens lay over the POSI / DMF pills, drawn above them. It now
+  covers only the middle 3.6 unit (the status word).
+- UI only. No board code changed.

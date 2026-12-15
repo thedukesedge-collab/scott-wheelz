@@ -7418,8 +7418,12 @@ Item {
     component StatusText : Item {
         property var globState
 
+        // rf255: only the middle (the status word), not the whole row: on small
+        // screens the row reached over POSI / DMF and a tap opened Alerts (user)
         MouseArea {
-            anchors.fill: parent
+            anchors.centerIn: parent
+            width: Math.min(parent.width, 3.6 * unit)
+            height: parent.height
             onClicked: alertsDialog.show()
         }
 
