@@ -7,3 +7,8 @@
   - Wing raised 3 mm with a straight band at its base to win distance back from the tire.
   - Wing ends trimmed back so they stop before the screw slots (clear access for the screws from above).
 - Print file: `XR_Growler_XRwing_v1_print.stl`
+
+## v2
+- Removed the lip at the base of the wing on the footpad side; the outside face now continues down from the wing and tapers smoothly inward to the bottom edge (about 1.5 mm in). Cut only, inside and everything above ~14 mm unchanged.
+- With the lip gone the wing no longer reaches past the old footpad-side edge.
+- Print file: `XR_Growler_XRwing_v2_print.stl` (replaces v1)
