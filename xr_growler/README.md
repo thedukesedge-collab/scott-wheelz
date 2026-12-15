@@ -12,3 +12,9 @@
 - Removed the lip at the base of the wing on the footpad side; the outside face now continues down from the wing and tapers smoothly inward to the bottom edge (about 1.5 mm in). Cut only, inside and everything above ~14 mm unchanged.
 - With the lip gone the wing no longer reaches past the old footpad-side edge.
 - Print file: `XR_Growler_XRwing_v2_print.stl` (replaces v1)
+
+## v3
+- Height split: base raised 1.5 mm (was 3 mm), and the wing's lower straight section (below the pocket corner) stretched 1.5 mm. Wing tip ends up at the same height as v2.
+- Everything from the pocket corner up is the unchanged XR wing; faces stay smooth (no step).
+- Keeps the v2 outside lip removal and inward taper.
+- Print file: `XR_Growler_XRwing_v3_print.stl` (v2 kept for comparison)
