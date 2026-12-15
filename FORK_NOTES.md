@@ -2926,3 +2926,22 @@ UI only (ui.qml.in + simulator); no firmware change.
   the button and a pretend screen-only install with progress.
 - NOT VERIFIED on a phone: full screen in VESC Tool, the screen-only write,
   the progress bar.
+
+### Stay on the screen after an update, startup timing, layout (v1.2.3-rf243)
+- User: after an install from UPDATES the new screen opens on this tab
+  (selected again once found), shows "UPDATE SUCCESSFUL: <version>" for
+  5 s and skips the start notice / Onboarding Tour for that version
+  (swSettings.justUpdated, set at INSTALL, cleared on failure and on
+  load). Installs made elsewhere show them as before.
+- Startup: Settings › PREFERENCES shows STARTUP times (screen built,
+  first data, Refloat settings, from the screen's creation) to see where
+  the wait is. Quick wins: the 100 Hz TILT spring timer runs only while
+  TILT is shown; upstream's Package Store check starts after 20 s (was
+  10 ms after start).
+- Layout: motor / ESC gauges longer (1.3 unit, was 1.0); TOP SPEED / MAX
+  DUTY 0.45 unit higher, centered between the light buttons and the temps
+  (the temps stay where they were).
+- Room: SLCM WHAT'S NEW notes before r32 dropped; a few texts shortened.
+  QML 122,729 of 122,880 bytes (screen image 122,759).
+- Simulator: layout the same; pretend install says UPDATE SUCCESSFUL.
+  NOT VERIFIED on a phone.

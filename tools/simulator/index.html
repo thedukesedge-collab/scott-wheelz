@@ -559,7 +559,7 @@
         <p class="ledHint" id="fwOnlySlcm" style="text-align:center;color:#FFB300">This only applies to Floatwheel, XRV, Pint V and GTV light modules with the SLCM firmware installed.</p>
         <div class="fwFit" id="fwFit"></div>
         <div id="fwCheckBtn" class="bigBeep" style="border-color:#FFB300;color:#FFB300">&#10004;&nbsp; CHECK LCM</div>
-        <p class="ledHint" id="fwCheckHint" style="text-align:center">Board on and connected. CHECK LCM finds the light module firmware; FLASH LCM appears only with the bootloader.</p>
+        <p class="ledHint" id="fwCheckHint" style="text-align:center">Board on and connected. CHECK LCM finds the light module firmware; FLASH LCM needs the bootloader.</p>
         <p class="ledHint" style="text-align:center;opacity:.7">Simulator only - pretend the LCM is:</p>
         <div class="pills" id="fwSimLcm"><div class="pill" data-k="vpbl">VP+BL CURRENT</div><div class="pill" data-k="vpbl_old">VP+BL OLDER</div><div class="pill" data-k="vpbl_new">VP+BL NEWER</div><div class="pill" data-k="vp">VP, NO BL</div><div class="pill" data-k="other">STOCK</div><div class="pill" data-k="noname">OLDER SLCM</div><div class="pill" data-k="recovery">RECOVERY</div></div>
         <div id="fwCan">
@@ -759,7 +759,7 @@ function layout() {
     css($(id).querySelector('.v'), { fontSize: px(0.4 * u), lineHeight: px(0.55 * u) }); delete $(id).querySelector('.v').dataset.fs; delete $(id).querySelector('.v').dataset.w;
     css($(id).querySelector('.l'), { fontSize: px(0.18 * u) });
   }
-  css($('pkSpeed'), { left: px(0.1 * u) }); css($('pkDuty'), { right: px(0.1 * u) });
+  css($('pkSpeed'), { left: px(0.1 * u), top: px(-0.45 * u) }); css($('pkDuty'), { right: px(0.1 * u), top: px(-0.45 * u) });  // rf243: up, centered between the light buttons and the temps
 
   // hud row
   css($('hudRow'), { height: px(hudRowH), marginBottom: px(0.08 * u) });
@@ -797,15 +797,15 @@ function layout() {
   // middle row
   css($('midRow'), { minHeight: 0, marginTop: 0 });
   // rf237: MOTOR under TOP SPEED, ESC under MAX DUTY (gauge on the outside)
-  const tTop = 0.95 * u + 0.23 * u;  // rf241: a little lower
+  const tTop = 0.95 * u + 0.23 * u;  // rf241: a little lower (rf243: the boxes moved up, the temps stayed)
   for (const id of ['motorStat', 'escStat']) css($(id), { width: px(1.7 * u), top: px(tTop), zIndex: 3 });
   css($('motorStat'), { left: px(0.1 * u + 0.45 * u) }); css($('escStat'), { right: px(0.1 * u + 0.45 * u) });
   css($('motorV'), { fontSize: px(0.4 * u) }); css($('escV'), { fontSize: px(0.4 * u) });
   css($('escStat').lastChild, { fontSize: px(0.3 * u) });
   css($('engine'), { width: px(0.75 * u), height: px(0.55 * u), filter: 'drop-shadow(0 0 3px #b14cff)' });
   css($('status'), { fontSize: px(0.42 * u), left: px(0.5 * u), right: px(0.5 * u) });
-  css($('tgM'), { left: px(0.1 * u), top: px(tTop + 0.475 * u - 0.5 * u), width: px(0.5 * u), height: px(1.0 * u), zIndex: 3 });
-  css($('tgE'), { right: px(0.1 * u), top: px(tTop + 0.475 * u - 0.5 * u), width: px(0.5 * u), height: px(1.0 * u), zIndex: 3 });
+  css($('tgM'), { left: px(0.1 * u), top: px(tTop + 0.475 * u - 0.65 * u), width: px(0.5 * u), height: px(1.3 * u), zIndex: 3 });  // rf243: longer
+  css($('tgE'), { right: px(0.1 * u), top: px(tTop + 0.475 * u - 0.65 * u), width: px(0.5 * u), height: px(1.3 * u), zIndex: 3 });
 
   // tilt
   css($('tiltRow'), { height: px(tiltH), marginTop: px(0.1 * u), padding: '0 ' + px(0.2 * u), gap: px(0.2 * u), display: hs & 8 ? '' : 'none' });
@@ -914,7 +914,7 @@ const TOUR = [
   ["♥", "MY MELODIES", "CONTROL › MY MELODIES", "All your saved tunes in one place. Tap one to make it your boot melody, ✎ to edit it on the tiles, ⧉ to copy, ✕ to delete. DEFAULT MELODY brings the original back; MELODY VOLUME sets how loud."],
   ["◢", "BOARD STYLE", "BOARD STYLE TAB", "Pick rails, tire and colors so the board on screen looks like yours."],
   ["◉", "LIGHTS", "LEDS TAB", "HEAD/TAIL LIGHTS: effects, colors, brightness (RGB LEDs like Thor), SNOOZE. STATUS BAR: idle and riding animations. Linked with Refloat's settings."],
-  ["▮", "BATTERY GAUGE", "LEDS › BATTERY GAUGE", "Pick cells and pack, then APPLY, for a battery % you can trust. Saved per board; the P count comes from VESC Tool."],
+  ["▮", "BATTERY GAUGE", "LEDS › BATTERY GAUGE", "Pick cells and pack, then APPLY, for a battery % you can trust. Saved per board."],
   ["♬", "BEEPER", "SETTINGS › RIDE › BEEPER", "Controller beeper, TEST BEEP and PERSISTENT FATAL BEEP: Settings › RIDE. The light module's beeper: LEDS › BEEPER."],
   ["↻", "UPDATES", "LEDS › UPDATES", "NEW: update your light module (LCM) right from Refloat Glow over Bluetooth. No laptop, no cables, just a few taps. New Refloat Glow releases show up here too and install with one OK. (Your LCM needs the SLCM base firmware for Bluetooth updates.)", "updates"],
   ["⛨", "GHOSTING PROTECTION", "SETTINGS › WATCHDOG", "Refloat Glow watches both footpad sensors while your board is parked on its tail. A pad that keeps reading high with nobody on it gets a warning; both pads stuck = ghosting alert. One failed pad? WATCHDOG's emergency setting can switch it off until you replace the sensor."],
@@ -2160,7 +2160,7 @@ function renderLeds() {
   $('barDutySteps').innerHTML = '';
   cuStep('barDutySteps', 'DUTY BAR FROM', () => P.slcmDuty > 0 ? P.slcmDuty : 70, 15, 85, 5, v => v + '%', v => { P.slcmDuty = v; P.ledCfg = true; save(); renderLeds(); });
   $('slcmAnimHint').textContent = adv
-    ? 'COLOR: one-color animations; COLOR 1 to COLOR 2: the color range of the others (rainbows: that part of the rainbow). SPEED 1.0x = normal. Needs SLCM r41 or newer.'
+    ? 'COLOR: one-color animations; COLOR 1 to COLOR 2: the range of the others (rainbows: that part). SPEED 1.0x = normal. Needs SLCM r41 or newer.'
     : 'OFF = nothing (riding still warns on low battery). STANDARD = battery, footpad sensors when stepped on. BATTERY LEVEL: the battery gauge (live when riding). COLOR: for CLASSIC, COLOR SCAN, PULSE and WAVE.';
   renderRf();
   renderBattery();
@@ -2925,7 +2925,7 @@ function pkgPrompt(of) {
       // rf242: progress bar (the real one follows VESC Tool's upload)
       $('updProg').style.display = ''; let pr = 0;
       const tk = setInterval(() => { pr = Math.min(1, pr + 0.04); $('updProgF').style.width = (pr * 100) + '%';
-        if (pr >= 1) { clearInterval(tk); $('updProg').style.display = 'none'; UPD.pk = 4; UPD.pkMsg = 'Screen updated (pretend). VESC Tool reloads it in a moment.'; updPaint(); } }, 120);
+        if (pr >= 1) { clearInterval(tk); $('updProg').style.display = 'none'; UPD.pk = 4; UPD.pkMsg = 'Screen updated (pretend). VESC Tool reloads it in a moment.'; updPaint(); toast('\u2714 UPDATE SUCCESSFUL (the new screen opens on this tab, no start notice / tour)'); } }, 120);
     });
 }
 function fsDraw() { const on = P.fullScreen !== false;

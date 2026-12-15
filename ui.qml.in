@@ -1139,7 +1139,7 @@ Item {
         readonly property var refVer: relTag !== "" && picked.slcm ? parseVer(picked.slcm) : pkgVer
         // rf219: short SLCM change log, shown before an update (keep current:
         // one line per SLCM revision that matters to riders)
-        readonly property var notes: ({43: "Playing sounds (MIXER, melodies, horn) keeps the board awake.", 42: "Fixed: the power button could stop powering off until a restart.", 41: "Status bar: own colors and speed per animation.", 40: "App updates find the bootloader on more LCMs.", 39: "Diagnostic beep when an update hands over.", 38: "Room for every timer.", 37: "Full speed on every chip with the bootloader.", 36: "Power button works like Dado's firmware.", 34: "One firmware for every controller setup.", 32: "Hard power off: hold 3 s.", 31: "Power button works even when the VESC never answers.", 26: "Works properly with stock Refloat.", 22: "POWER OFF BOARD from the app.", 21: "Fixed: power button hold-to-off."})
+        readonly property var notes: ({43: "Playing sounds (MIXER, melodies, horn) keeps the board awake.", 42: "Fixed: the power button could stop powering off until a restart.", 41: "Status bar: own colors and speed per animation.", 40: "App updates find the bootloader on more LCMs.", 39: "Diagnostic beep when an update hands over.", 38: "Room for every timer.", 37: "Full speed on every chip with the bootloader.", 36: "Power button works like Dado's firmware.", 34: "One firmware for every controller setup.", 32: "Hard power off: hold 3 s."})
         function whatsNew(from, to) {
             var out = [];
             if (from > 0 && to > from)
@@ -1665,6 +1665,7 @@ Item {
             }
             pkgSt = 3;
             pkgProg = 0;
+            swSettings.justUpdated = pkgPrompt.ver;  // rf243: the new screen says so
             pkgMsg = (pkgUi ? "Updating the screen (the board code keeps running)" : "Installing") + "... keep the phone next to the board and VESC Tool open.";
             pkgGo.start();  // lets the screen show the message first
         }
@@ -1684,6 +1685,7 @@ Item {
             pkgData = null;
             pkgSt = ok ? 4 : 5;
             pkgProg = ok ? 1 : pkgProg;
+            if (!ok) swSettings.justUpdated = "";
             pkgMsg = ok ? "Screen updated. VESC Tool reloads it in a moment (reconnect if it doesn't)."
                 : "The screen update didn't finish (the board code is untouched). UPDATE PACKAGE again, or use VESC Packages.";
             if (ok) uiReload.start();
@@ -1721,6 +1723,7 @@ Item {
                 var ok = packageLoader.installVescPackage(updater.pkgData);
                 updater.pkgData = null;
                 updater.pkgSt = ok ? 4 : 5;
+                if (!ok) swSettings.justUpdated = "";
                 updater.pkgMsg = ok ? "Installed. VESC Tool reloads the package in a moment (reconnect if it doesn't)."
                     : "The install didn't finish. The board may have no package now: UPDATE PACKAGE again, or install from VESC Tool › VESC Packages.";
             }
@@ -2174,9 +2177,9 @@ Item {
         }
     }
 
-    // 100hz for for UI updates
+    // 100hz for for UI updates (rf243: only while the TILT slider is shown)
     Timer {
-        running: true
+        running: swTiltRow.visible
         repeat: true
         interval: 10
         onTriggered: {
@@ -3035,6 +3038,7 @@ Item {
             }
 
             packageConnectionWatchdog.restart();
+            bootT.mark("data");  // rf243
         }
     }
 
@@ -3164,6 +3168,7 @@ Item {
         property string wdData: "{}"      // per board: warning history, daily resting volts, emergency originals
         property bool devUpdates: false   // rf231: UPDATES also offers DEV builds (bench testing)
         property bool fullScreen: true    // rf242: cover VESC Tool's tab and connection bars
+        property string justUpdated: ""  // rf243: version being installed from UPDATES
         property int homeLights: 7        // rf235: home light buttons shown: 1 ALL, 2 HEAD/TAIL, 4 STATUS
         property int hudStats: 0          // rf238: home extras added back: 1 BATTERY AMPS, 2 PITCH / BALANCE, 4 WH/MI, 8 TILT
     }
@@ -7603,7 +7608,7 @@ Item {
 
     Timer {
         id: onStartupTimer
-        interval: 10
+        interval: 20000  // rf243: was 10 ms; not in the way of startup
 
         onTriggered: {
             updateChecker.check();
@@ -7633,6 +7638,18 @@ Item {
         if (swSettings.ledSnoozeMin === 255) swSettings.ledSnoozeMin = 5;  // rf100: old AUTO
         // rf97: SNOOZE BREATHING OFF from before -> DARK snooze style
         if (!swSettings.ledDozeBreath && swSettings.ledSnoozeStyle === 0) swSettings.ledSnoozeStyle = 2;
+        // rf243: back from an install from UPDATES: this tab, a success note,
+        // no start notice / tour for that version
+        if (swSettings.justUpdated !== "") {
+            if (swSettings.justUpdated === "{{VERSION}}") {
+                swSettings.hideDisclaimerVer = swSettings.tourSeenVer = "{{VERSION}}";
+                mainItem.selectMe = true;
+                updBanner.opacity = 1;
+                updBannerT.start();
+            }
+            swSettings.justUpdated = "";
+        }
+        Qt.callLater(function() { bootT.mark("built"); });
         // rf150: the notice waits until this package's tab is on screen
         // (startNoticeTimer), then the tour as before
         if (swSettings.hideDisclaimerVer !== "{{VERSION}}") startNoticeTimer.start();  // rf104: again after every update
@@ -7681,6 +7698,7 @@ Item {
                 for (var i = 0; i < pages.length && mine < 0; i++)
                     for (var it = mainItem.parent; it; it = it.parent) if (it === pages[i]) { mine = i; break; }
             }
+            if (mine >= 0 && mainItem.selectMe) { mainItem.selectMe = false; sv.currentIndex = mine; }  // rf243
             if (mine >= 0) sv.interactive = sv.currentIndex !== mine;
         }
         property Connections watch: Connections {
@@ -7724,6 +7742,18 @@ Item {
     // connection bar (footer) hide while this is the selected tab, as VESC
     // Tool does for full-screen packages; the corner button (X) gives them
     // back, the same button brings full screen back (saved)
+    property bool selectMe: false  // rf243: select this tab once found
+    // rf243: startup timing (from this screen's creation), PREFERENCES
+    QtObject {
+        id: bootT
+        readonly property real t0: Date.now()
+        property real built: 0
+        property real data: 0
+        property real cfg: 0
+        function mark(k) { if (!bootT[k]) bootT[k] = Date.now() - t0; }
+        function f(v) { return v ? (v / 1000).toFixed(1) + " s" : "-"; }
+        readonly property string text: "STARTUP: screen %1 · first data %2 · Refloat settings %3".arg(f(built)).arg(f(data)).arg(f(cfg))
+    }
     readonly property var appWin: ApplicationWindow.window
     readonly property bool fsOn: swSettings.fullScreen && !!appWin && !!swipeLock.sv && swipeLock.mine >= 0 && swipeLock.sv.currentIndex === swipeLock.mine
     function fsApply(on) {
@@ -8319,6 +8349,7 @@ Item {
                                 }
                             }
                             SetupDescription { text: "Lit = shown. Off, the home screen is simpler and the dial gets the room." }
+                            SetupDescription { text: bootT.text }  // rf243
                         }
 
                         // rf182: MAX AIR (ported from FloPilot)
@@ -9244,6 +9275,7 @@ Item {
         function refresh() {
             var c = packageConfig.pkgConfig;
             known = !!c && VescIf.isPortConnected() && state.pkgState !== state.s_Connecting;
+            if (known) bootT.mark("cfg");  // rf243
             if (!c) return;
             // duty / speed pushback (the nose lift): Refloat lifts to
             // tiltback_duty_angle at either threshold; 0 = no lift (Refloat
@@ -10402,7 +10434,7 @@ Item {
                     horizontalAlignment: Text.AlignHCenter
                     wrapMode: Text.WordWrap
                     font.pixelSize: fontSizeSmall
-                    text: "Pushback lifts the nose to slow you down. Refloat's own settings; changes save while the board is stopped."
+                    text: "Pushback lifts the nose to slow you down. Refloat's settings; saved while the board is stopped."
                 }
                 SwLText {
                     visible: mainItem.boardRunning
@@ -11938,7 +11970,7 @@ Item {
                             wrapMode: Text.WordWrap
                             font.pixelSize: fontSizeSmall
                             text: swSettings.slcmAdvanced
-                                ? "COLOR: one-color animations; COLOR 1 to COLOR 2: the color range of the others (rainbows: that part of the rainbow). "
+                                ? "COLOR: one-color animations; COLOR 1 to COLOR 2: the range of the others (rainbows: that part). "
                                     + "SPEED 1.0x = normal. Needs SLCM r41 or newer."
                                 : "OFF = nothing (riding still warns on low battery). STANDARD = battery, footpad sensors when stepped on. "
                                     + "BATTERY LEVEL: the battery gauge (live when riding). COLOR: for CLASSIC, COLOR SCAN, PULSE and WAVE."
@@ -12222,7 +12254,7 @@ Item {
                             font.pixelSize: fontSizeSmall
                             color: updater.phase === 3 ? "#FFB300" : swTheme.neonGreen
                             text: updater.message !== "" ? updater.message
-                                : "Checks GitHub for the latest rider release (DEV builds too if DEV BUILDS is on) and this package's own SLCM. Needs internet."
+                                : "Checks GitHub for the latest release (DEV builds if on) and this package's SLCM. Needs internet."
                         }
 
                         // package
@@ -12464,7 +12496,7 @@ Item {
                             horizontalAlignment: Text.AlignHCenter
                             wrapMode: Text.WordWrap
                             font.pixelSize: fontSizeSmall
-                            text: "Board on and connected. CHECK LCM finds the light module firmware; FLASH LCM appears only with the bootloader."
+                            text: "Board on and connected. CHECK LCM finds the light module firmware; FLASH LCM needs the bootloader."
                         }
 
                         LedHeading { visible: lcmFw.canFlash; text: "Firmware to flash" }
@@ -12811,7 +12843,7 @@ Item {
                             + " \u00F7 " + batteryCurve.parallel + " \u2248 " + (2 * batteryCurve.autoRes) + " m\u03A9"
                             + (batteryCurve.current.irEst ? " (cell resistance estimated)" : "") + ". "
                             + "Adds back the voltage drop under load. Raise it if the gauge drops when you accelerate, lower it if it jumps up.\n\n"
-                            + "The curve turns voltage into a % for the SLCM status bar. Series cells come from the motor config (Additional Info)."
+                            + "The curve turns voltage into % for the SLCM status bar. Series cells: motor config (Additional Info)."
                     }
                 }
             }
@@ -13316,7 +13348,7 @@ Item {
                 Layout.fillWidth: true
                 wrapMode: Text.WordWrap
                 font.pixelSize: fontSizeSmall
-                text: "Tap a melody to play it at bootup. \u29C9 copies it as text, \u270E re-records it, \u2715 (tap twice) deletes it."
+                text: "Tap a melody for bootup. \u29C9 copies it as text, \u270E re-records, \u2715 (twice) deletes."
             }
 
             // clipboard helper for \u29C9
@@ -14665,7 +14697,7 @@ Item {
             ["♥", "MY MELODIES", "CONTROL › MY MELODIES", "All your saved tunes in one place. Tap one to make it your boot melody, ✎ to edit it on the tiles, ⧉ to copy, ✕ to delete. DEFAULT MELODY brings the original back; MELODY VOLUME sets how loud."],
             ["◢", "BOARD STYLE", "BOARD STYLE TAB", "Pick rails, tire and colors so the board on screen looks like yours."],
             ["◉", "LIGHTS", "LEDS TAB", "HEAD/TAIL LIGHTS: effects, colors, brightness (RGB LEDs like Thor), SNOOZE. STATUS BAR: idle and riding animations. Linked with Refloat's settings."],
-            ["▮", "BATTERY GAUGE", "LEDS › BATTERY GAUGE", "Pick cells and pack, then APPLY, for a battery % you can trust. Saved per board; the P count comes from VESC Tool."],
+            ["▮", "BATTERY GAUGE", "LEDS › BATTERY GAUGE", "Pick cells and pack, then APPLY, for a battery % you can trust. Saved per board."],
             ["♬", "BEEPER", "SETTINGS › RIDE › BEEPER", "Controller beeper, TEST BEEP and PERSISTENT FATAL BEEP: Settings › RIDE. The light module's beeper: LEDS › BEEPER."],
             ["↻", "UPDATES", "LEDS › UPDATES", "NEW: update your light module (LCM) right from Refloat Glow over Bluetooth. No laptop, no cables, just a few taps. New Refloat Glow releases show up here too and install with one OK. (Your LCM needs the SLCM base firmware for Bluetooth updates.)", "updates"],
             ["⛨", "GHOSTING PROTECTION", "SETTINGS › WATCHDOG", "Refloat Glow watches both footpad sensors while your board is parked on its tail. A pad that keeps reading high with nobody on it gets a warning; both pads stuck = ghosting alert. One failed pad? WATCHDOG's emergency setting can switch it off until you replace the sensor."],
@@ -15678,6 +15710,7 @@ Item {
                 PeakBox {
                     id: peakSpeedStat
                     anchors.top: parent.top
+                    anchors.topMargin: -0.45 * unit  // rf243: centered between the light buttons and the temps
                     anchors.left: parent.left
                     anchors.leftMargin: 0.1 * unit
                     labelText: "TOP SPEED"
@@ -15687,6 +15720,7 @@ Item {
                 PeakBox {
                     id: peakDutyStat
                     anchors.top: parent.top
+                    anchors.topMargin: -0.45 * unit  // rf243
                     anchors.right: parent.right
                     anchors.rightMargin: 0.1 * unit
                     labelText: "MAX DUTY"
@@ -15700,7 +15734,7 @@ Item {
                     anchors.left: peakSpeedStat.left
                     anchors.verticalCenter: motorTemp.verticalCenter
                     width: 0.5 * unit
-                    height: 1.0 * unit
+                    height: 1.3 * unit  // rf243: a little longer
                     temp: state.rtData["motor.motor_temp"] || 0
                     start: motorConfig.tempMotorStart
                     end: motorConfig.tempMotorEnd
@@ -15708,7 +15742,7 @@ Item {
                 SwStat {
                     id: motorTemp
                     anchors.top: peakSpeedStat.bottom
-                    anchors.topMargin: 0.23 * unit  // rf241: a little lower
+                    anchors.topMargin: 0.68 * unit  // rf241 / rf243: same place, the box moved up
                     anchors.left: peakSpeedStat.left
                     anchors.leftMargin: 0.45 * unit
                     engineIcon: true
@@ -15727,7 +15761,7 @@ Item {
                     anchors.right: peakDutyStat.right
                     anchors.verticalCenter: escTemp.verticalCenter
                     width: 0.5 * unit
-                    height: 1.0 * unit
+                    height: 1.3 * unit  // rf243: a little longer
                     mirror: true
                     temp: state.rtData["motor.mosfet_temp"] || 0
                     start: motorConfig.tempFetStart
@@ -15736,7 +15770,7 @@ Item {
                 SwStat {
                     id: escTemp
                     anchors.top: peakDutyStat.bottom
-                    anchors.topMargin: 0.23 * unit  // rf241: a little lower
+                    anchors.topMargin: 0.68 * unit  // rf241 / rf243: same place, the box moved up
                     anchors.right: peakDutyStat.right
                     anchors.rightMargin: 0.45 * unit
                     labelText: "ESC"
@@ -19915,5 +19949,31 @@ Item {
             }
         }
         MouseArea { anchors.fill: parent; anchors.margins: -0.15 * unit; onClicked: swSettings.fullScreen = !swSettings.fullScreen }
+    }
+
+    // rf243: after an install from UPDATES
+    Rectangle {
+        id: updBanner
+        z: 70
+        opacity: 0
+        visible: opacity > 0
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: root.y + 0.9 * unit
+        width: updBannerText.implicitWidth + 0.6 * unit
+        height: 0.7 * unit
+        radius: height / 2
+        color: "#0d2a12"
+        border.color: swTheme.neonGreen
+        border.width: 2
+        Behavior on opacity { NumberAnimation { duration: 600 } }
+        Text {
+            id: updBannerText
+            anchors.centerIn: parent
+            color: swTheme.neonGreen
+            font.family: "Exan"
+            font.pixelSize: 0.26 * unit
+            text: "\u2714 UPDATE SUCCESSFUL: {{VERSION}}"
+        }
+        Timer { id: updBannerT; interval: 5000; onTriggered: updBanner.opacity = 0 }
     }
 }
