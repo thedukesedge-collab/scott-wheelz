@@ -36,3 +36,9 @@
 - Tire-side cleanup: the small sharp ledges and steps left on the inside (tire-facing) lower wing near each end are rounded off and smoothed out, between the wing ends and the center-fender ribs.
 - Center-fender ribs, the center pocket, the wing top and lip, and the v5 light bar notch are unchanged. Built on v5 (v5 kept). Watertight.
 - Print file: `XR_Growler_XRwing_v6_print.stl`
+
+## v7
+- Tire-side end blend: the wing's inner bottom edge near each end no longer juts past the rail web. The pocket under it is filled, and the inner face sweeps down into the web and rail feet in one continuous molded surface. The crease where the web meets the wing is gone.
+- Screw slots restored to the original v7 file's shape (5.07 x 9.82 mm slot, same countersink). v4-v6 smoothing had enlarged them slightly; the bottom edge keeps a small chamfer.
+- Bottom face flat. Wing top, lip, ribs, the area between the ribs and the light bar notch unchanged. Near the ends (80-98 mm from center) the inner wing face below the pocket corner is filled up to ~1 mm.
+- Watertight. Print file: `XR_Growler_XRwing_v7_print.stl` (v6 kept)
