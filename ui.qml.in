@@ -15626,7 +15626,7 @@ Item {
                     // rf254 (user): down between TOP SPEED and MAX DUTY, so the board
                     // name gets the whole row
                     anchors.top: parent.top
-                    anchors.topMargin: -0.45 * unit
+                    anchors.topMargin: -0.65 * unit  // rf257: a little higher than TOP SPEED / MAX DUTY (user)
                     labelText: "MAX AIR"
                     valueText: airTime.cur.max.toFixed(2) + "s"
                     MouseArea {

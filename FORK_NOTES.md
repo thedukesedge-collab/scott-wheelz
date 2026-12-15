@@ -3119,3 +3119,6 @@ UI only (ui.qml.in + simulator); no firmware change.
 - HORN 0.3 unit shorter (2.0 unit, 1.6 with TILT); the dial gets the room,
   so everything above moves down evenly.
 - Board code changed (command routing only): hardware NOT VERIFIED.
+
+### MAX AIR a little higher (v1.2.3-rf257)
+- User: MAX AIR box 0.2 unit higher than TOP SPEED / MAX DUTY. UI only.

@@ -3695,7 +3695,7 @@ renderDmf();
     const cap = [$('msBadge'), $('msOffBadge')].find(m => m && m.style.display !== 'none');
     const capH = cap ? cap.offsetHeight + 2 : 0;
     // rf222: the SPEED CAP note always sits just above the dial; MAX AIR in the middle of the name row
-    const airBot = P.airShow ? $('pkSpeed').offsetTop + $('pkSpeed').offsetHeight + 2 : -1e9;  // rf254: MAX AIR in the TOP SPEED row
+    const airBot = P.airShow ? $('pkSpeed').offsetTop + $('pkSpeed').offsetHeight - 0.2 * u + 2 : -1e9;  // rf254: MAX AIR in the TOP SPEED row
     for (const id of ['msBadge', 'msOffBadge']) { const m = $(id); if (m) m.style.top = Math.round(Math.max(capTop - m.offsetHeight, airBot)) + 'px'; }
     $('boardName').style.maxWidth = '';  // rf254: the whole row for the name
     if (!P.airShow) return;
@@ -3704,7 +3704,7 @@ renderDmf();
     for (const k of ['.v', '.l']) { const s = getComputedStyle(ref.querySelector(k)); badge.querySelector(k).style.fontSize = s.fontSize; badge.querySelector(k).style.lineHeight = s.lineHeight; }
     const h = ref.offsetHeight, wt = wrap.offsetTop, nb = name.offsetTop + name.offsetHeight;
     badge.style.left = '50%'; badge.style.transform = 'translateX(-50%)';
-    badge.style.top = ref.offsetTop + 'px';  // rf254 (user): between TOP SPEED and MAX DUTY
+    badge.style.top = (ref.offsetTop - 0.2 * u) + 'px';  // rf254 (user): between TOP SPEED and MAX DUTY; rf257: a little higher
     badge.querySelector('.v').textContent = P.air.cur.max.toFixed(2) + 's';
   }
   window.airDraw = airDraw;
