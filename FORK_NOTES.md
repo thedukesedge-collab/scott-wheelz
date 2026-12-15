@@ -3122,3 +3122,10 @@ UI only (ui.qml.in + simulator); no firmware change.
 
 ### MAX AIR a little higher (v1.2.3-rf257)
 - User: MAX AIR box 0.2 unit higher than TOP SPEED / MAX DUTY. UI only.
+
+### PITCH view fits steep angles, ROLL lower, MAX AIR higher (v1.2.3-rf258)
+- User: at steep pitch (e.g. 71 deg with the board picked up) the side view
+  ran into the PITCH text. Past ~24 deg the board is drawn smaller so its
+  ends stay inside the same height (the angle shown is still the real one).
+- ROLL view 0.22 unit lower, same left / right place (user).
+- MAX AIR 0.25 unit higher again (user). UI only.
