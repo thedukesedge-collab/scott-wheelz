@@ -24,3 +24,9 @@
 - Smoothed everything below the wing's pocket corner as one molded piece: rail feet, slot and countersink edges, wing-root seams, the v2 outside taper, and the tire-side end details. Sharp edges are rounded and seams are blended.
 - Above the pocket corner, the wing faces are unchanged except at the rounded ends, so the center fender seats the same.
 - Watertight. Print file: `XR_Growler_XRwing_v4_print.stl` (v3 kept)
+
+## v5
+- Light bar relief: rounded notch in the footpad side of the wing at the base, centered, 95 mm across the flat (93 mm bar + 1 mm each side) with smooth rounded ends.
+- About 2.5 mm deep at the bottom edge, tapering to nothing about 20 mm up; at least ~3.3 mm of wall is left.
+- Wing top and center-fender lip untouched. Built on v4 (v4 kept).
+- Print file: `XR_Growler_XRwing_v5_print.stl`
