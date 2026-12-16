@@ -4,6 +4,7 @@
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { addRideModes } from './ridemodes.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, '..');
@@ -19,6 +20,7 @@ const app = '<script>window.RF_APP = true;</script>\n<script src="app.js"></scri
 const safe = '<style>#phone { margin-top: env(safe-area-inset-top, 0px); ' +
   'height: calc(100% - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); }</style>\n';
 let html = sim.slice(0, at) + safe + app + sim.slice(at);
+html = addRideModes(html);  // RIDE MODES (app only for now)
 const vp = 'user-scalable=no">';
 if (!html.includes(vp)) throw new Error('viewport meta not found');
 html = html.replace(vp, 'user-scalable=no, viewport-fit=cover">');
@@ -33,11 +35,12 @@ html = html.split(BRAND_OLD).join(BRAND_NEW)
   .replace('<title>Refloat Glow Simulator</title>', '<title>FloPilot</title>')
   .replace(/"REFLOAT GLOW"/g, '"FLOPILOT"')
   .replace('try the Refloat Glow screen without VESC Tool', 'try the FloPilot screen without a board')
-  .replace('New Refloat Glow releases show up here too.', 'New RF Glow releases: gear icon › PACKAGE.')
+  .replace('"New Refloat Glow releases show up here and install with one OK. SLCM light modules update here too, over Bluetooth (needs the SLCM base firmware)."', '"SLCM light modules update here, over Bluetooth (needs the SLCM base firmware). New RF Glow releases: gear icon › PACKAGE."')
   // the package: "RF Glow", so package and app are easy to tell apart
   // the app keeps DATA in the gear icon, not in the swipe-up window
   .replace('Drag the sheet up for TUNES, CONTROL, MIXER, DATA, BOARD STYLE and LEDS.', 'Drag the sheet up for TUNES, CONTROL, MIXER, BOARD STYLE and LEDS. DATA is in Settings (gear).')
   .replace(/Refloat Glow/g, 'RF Glow');
+if (!html.includes('New RF Glow releases: gear icon › PACKAGE.')) throw new Error('app naming: the UPDATES tour page was not changed');
 if (html === before || /Refloat Glow|REFLOAT GLOW|>GLOW</.test(html)) throw new Error('app naming: something was not renamed');
 
 mkdirSync(join(root, 'www'), { recursive: true });

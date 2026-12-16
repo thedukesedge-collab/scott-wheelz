@@ -1,0 +1,365 @@
+(() => {
+const SV = id => document.getElementById(id);
+const ic = {
+  stiff:'<path d="M4 12h24"/><path d="M8 16l3 4 3-4 3 4 3-4 3 4"/><circle cx="16" cy="12" r="2"/>',
+  aggr:'<path d="M5 18h16"/><path d="M3 13h8M2 22h7"/><path d="M22 6l-4 8h5l-4 9"/>',
+  up:'<path d="M3 26L29 12"/><path d="M10 18l12-6"/><path d="M24 4v7M21 7l3-3 3 3"/>',
+  down:'<path d="M3 12L29 26"/><path d="M10 15l12 6"/><path d="M24 4v7M21 8l3 3 3-3"/>',
+  carve:'<path d="M5 26C9 12 23 20 27 6"/><path d="M11 14l7 4"/>',
+  brake:'<path d="M6 18h16"/><path d="M26 10v16"/><path d="M4 23l4-3"/>',
+  torque:'<circle cx="11" cy="20" r="5"/><path d="M11 17v3l2 1"/><path d="M14 13l12-6"/><path d="M24 4l2 3-3 1"/>',
+  stance:'<path d="M4 20h24"/><path d="M4 20L28 14" stroke-dasharray="2 3"/><circle cx="16" cy="20" r="3"/>',
+  btilt:'<path d="M4 16h24"/><path d="M6 12L26 20"/><path d="M27 7v6"/>',
+  wave:'<path d="M3 18c4-6 8 6 13 0s9 6 13 0"/>', cruise:'<path d="M3 20h22"/><path d="M20 14l6 6-6 6"/><path d="M3 13h10"/>', trail:'<path d="M3 26l7-10 5 6 6-12 8 16"/>', star:'<path d="M16 4l3.5 8 8.5.7-6.5 5.6 2 8.3L16 22l-7.5 4.6 2-8.3L4 12.7l8.5-.7z"/>'
+};
+const svg = k => '<svg class="ic" viewBox="0 0 32 32">' + ic[k] + '</svg>';
+// SAFETY RULE: every slider is a whole step from -15 to +15. 0 = the baseline (center).
+// Each setting = center + steps x step, so the lowest and highest values (shown under the slider)
+// are fixed, checked safe limits inside Refloat's own ranges. No step can go past them.
+// key, name, left, right, Refloat label, [[setting, center, step]], decimals
+const S = [
+  ['stiff','STIFFNESS','Soft','Firm','Angle P',[['kp',20,0.3]],1],
+  ['aggr','AGGRESSIVENESS','Smooth','Snappy','Rate P',[['kp2',0.6,0.01]],2],
+  ['up','UPHILL','Soft','Strong','ATR Uphill Strength',[['atr_strength_up',1,0.05]],2],
+  ['down','DOWNHILL','Soft','Strong','ATR Downhill Strength',[['atr_strength_down',0.5,0.03]],2],
+  ['carve','CARVE','Loose','Tight','Turn Tilt Strength',[['turntilt_strength',4,0.25]],2],
+  ['brake','BRAKING','Floaty','Planted','Angle P / Rate P (Braking)',[['kp_brake',1,0.015],['kp2_brake',1,0.015]],3],
+  ['torque','TORQUE TILT','Less','More','Torque Tilt Strength',[['torquetilt_strength',0.1,0.006]],3],
+  ['stance','STANCE ANGLE','Nose down','Nose up','Constant Tiltback (°)',[['tiltback_constant',0,0.1]],1],
+  ['btilt','BRAKE TILT','Less','More','Brake Tilt Strength',[['braketilt_strength',2,0.13]],2]
+];
+const LIM = 15, real = (p, v) => +(p[1] + v * p[2]).toFixed(4), rng = s => s[5].map(p => p[0] + ' ' + fmtD(real(p, -LIM), s[6]) + '–' + fmtD(real(p, LIM), s[6]))[0];
+const fmtD = (x, d) => (+x.toFixed(d)).toString();
+// shown numbers: 0..30 with the stock value at 15 (no negatives); only STANCE ANGLE keeps -15..+15 around level
+const dsp = (k, v) => k === 'stance' ? sg(v) : String(v + LIM);
+const sg = v => v > 0 ? '+' + v : v < 0 ? '−' + (-v) : '0';
+const TG = [
+  ['QUICKSTOP','Tilt the tail down at very low speed to stop','enable_quickstop',''],
+  ['REVERSE STOP','Roll backward a little to stop (Onewheel style)','fault_reversestop_enabled','Changes how you stop'],
+  ['SIMPLE START','Engages without leveling the board first','startup_simplestart_enabled','Changes how it engages'],
+  ['PUSH START','Start by rolling the board','startup_pushstart_enabled',''],
+  ['DIRTY LANDINGS','More forgiving right after hard landings','startup_dirtylandings_enabled','']
+];
+const mk = (v, t, pb) => ({ v, t, pb });
+const REF = { stiff:0, aggr:0, up:0, down:0, carve:0, brake:0, torque:0, stance:0, btilt:0 };
+const st9 = a => { const o = {}; S.forEach((s, i) => o[s[0]] = a[i]); return o; };  // stiff aggr up down carve brake torque stance btilt
+const PRESET = {
+  CHILL:  ['wave',   'Soft and easy',    mk(st9([-5,-8,-4,-3,-6,-6,-8,0,-8]), [1,0,0,0,0], 1)],
+  CRUISE: ['cruise', 'Everyday balance', mk(st9([0,0,0,0,0,0,0,0,0]), [1,0,0,0,0], 1)],
+  CARVE:  ['carve',  'Locked-in turns',  mk(st9([0,3,0,0,12,0,0,3,0]), [1,0,0,0,0], 1)],
+  SEND:   ['aggr',   'Stiff and punchy', mk(st9([10,12,6,3,4,10,8,6,8]), [1,0,0,0,1], 1)],
+  TRAIL:  ['trail',  'Hills and dirt',   mk(st9([5,0,15,12,-4,6,15,10,0]), [1,0,0,0,1], 1)]
+};
+const clone = o => JSON.parse(JSON.stringify(o));
+let st = { modes: {}, user: {}, active: 'CRUISE' };
+try { st = Object.assign(st, JSON.parse(localStorage.getItem('rgModes2') || '{}')); } catch (e) {}
+Object.keys(PRESET).forEach(n => { if (!st.modes[n]) st.modes[n] = clone(PRESET[n][2]); });
+delete st.modes['MY MODE'];
+const SIM = () => window.__rm;
+// FloPilot with a board: RF_MODES (control.js) writes Refloat's own settings,
+// board stopped only; RF_TUNES keeps MY TUNES. No board / DEMO: the simulator.
+const live = () => !!(window.RF_MODES && window.RF_MODES.live());
+const clampStep = v => Math.max(-LIM, Math.min(LIM, Math.round(v)));
+// a ride mode / tune as Refloat settings (every value inside its slider's safe limits)
+function modeVals(m) {
+  const o = {};
+  S.forEach(s => s[5].forEach(p => { o[p[0]] = real(p, clampStep(m.v[s[0]])); }));
+  TG.forEach((t, i) => { o[t[2]] = !!m.t[i]; });
+  o.parking_brake_mode = Math.max(0, Math.min(2, m.pb | 0));
+  return o;
+}
+// a saved tune's Refloat settings as slider steps (shown pinned at the ends if outside)
+function fromSettings(o) {
+  const v = {};
+  S.forEach(s => { const p = s[5][0]; v[s[0]] = typeof o[p[0]] === 'number' ? clampStep((o[p[0]] - p[1]) / p[2]) : 0; });
+  return mk(v, TG.map(t => (o[t[2]] === undefined ? 0 : o[t[2]] ? 1 : 0)), typeof o.parking_brake_mode === 'number' ? o.parking_brake_mode : 1);
+}
+// only what the rider changed (a saved tune keeps everything else exactly)
+function changedVals(m, d) {
+  const o = {}, a = modeVals(m);
+  S.forEach(s => { if (m.v[s[0]] !== d.v[s[0]]) s[5].forEach(p => { o[p[0]] = a[p[0]]; }); });
+  TG.forEach((t, i) => { if (m.t[i] !== d.t[i]) o[t[2]] = a[t[2]]; });
+  if (m.pb !== d.pb) o.parking_brake_mode = a.parking_brake_mode;
+  return o;
+}
+const uName = s => SIM().P.tunes[s];
+const uBase = s => {  // a saved tune = the board's settings when it was saved
+  const t = live() && window.RF_TUNES && window.RF_TUNES.get ? window.RF_TUNES.get(s) : null;
+  if (t && t.settings) return fromSettings(t.settings);
+  return st.user[s] || (st.user[s] = mk(Object.assign({}, REF), [1,0,0,0,0], 1));
+};
+const items = () => { const a = Object.keys(PRESET).map(n => ({ k: n, n, pre: 1 }));
+  st.tiles = (st.tiles || []).filter(s => uName(s));
+  st.tiles.forEach(s => a.push({ k: 'u' + s, n: uName(s).toUpperCase(), slot: s }));
+  a.push({ k: 'my', my: 1 }); return a; };
+const cfg = k => k[0] === 'u' ? uBase(+k.slice(1)) : st.modes[k];
+const base = k => k[0] === 'u' ? uBase(+k.slice(1)) : PRESET[k][2];
+const persist = () => { try { localStorage.setItem('rgModes2', JSON.stringify(st)); } catch (e) {} };
+const eq = (a, b) => Math.abs(a - b) < 1e-6;
+const modded = n => { if (!PRESET[n]) return false; const m = st.modes[n], d = PRESET[n][2]; return S.some(s => !eq(m.v[s[0]], d.v[s[0]])) || m.t.some((x, i) => x !== d.t[i]) || m.pb !== d.pb; };
+const fmt = x => (Math.round(x * 100) / 100).toString();
+const say = m => { if (window.toast) window.toast(m); };
+
+// ---- scene thumbnails (your BOARD STYLE drawn into each) ----
+const TH = { CHILL: ['#00f0ff', 0], CRUISE: ['#39ff7a', 0], CARVE: ['#ff2bd6', 6], SEND: ['#ff8a1f', 18], TRAIL: ['#f5ff3b', -12] };
+function board(g, x, y, ang, sz) {
+  if (!window.__drawBoard) return; const o = document.createElement('canvas'); o.width = o.height = 240;
+  window.__noLbl = 1; window.__drawBoard(o.getContext('2d'), 240, ang); window.__noLbl = 0;
+  g.drawImage(o, x - sz / 2, y - sz / 2, sz, sz);
+}
+// CARVE: the board seen from behind, leaning into a right-hand turn on a road that curves away
+function carve(g, W, H, hz, col, rnd) {
+  const vx = W * .63, gnd = H - 4;                       // where the road meets the horizon
+  const edge = (s, t) => { const x0 = W / 2 + s * W * .62, x1 = vx + s * 10; const u = 1 - t; return [x1 + (x0 - x1) * u * u + 90 * t * u * (s < 0 ? 1 : .6), hz + (gnd - hz) * u]; };
+  g.fillStyle = '#0d0820'; g.beginPath(); for (let t = 0; t <= 1.001; t += .05) g.lineTo(...edge(-1, t)); for (let t = 1; t >= -.001; t -= .05) g.lineTo(...edge(1, t)); g.fill();
+  g.shadowColor = col; g.shadowBlur = 12; g.strokeStyle = col; g.lineWidth = 3;
+  [-1, 1].forEach(s => { g.beginPath(); for (let t = 0; t <= 1.001; t += .05) g.lineTo(...edge(s, t)); g.stroke(); });
+  g.setLineDash([16, 16]); g.lineWidth = 2; g.globalAlpha = .6; g.beginPath(); for (let t = 0; t <= 1.001; t += .05) g.lineTo(...edge(0, t)); g.stroke(); g.setLineDash([]); g.globalAlpha = 1;
+  // board size and contact point
+  const cy = hz + (gnd - hz) * .36, sc = Math.max(.6, Math.min(1.1, (cy - 14) / 112)), cx = edge(0, 1 - (cy - hz) / (gnd - hz))[0] - 6, lean = 24 * Math.PI / 180;
+  // carve trail: arcs back from the tire to the bottom-left
+  g.lineWidth = 6 * sc; g.lineCap = 'round'; g.globalAlpha = .9; g.beginPath(); g.moveTo(cx - 4, cy); g.quadraticCurveTo(cx - 70 * sc, cy + 6, cx - 150 * sc, H + 10); g.stroke();
+  g.lineWidth = 2; g.globalAlpha = .4; g.beginPath(); g.moveTo(cx - 14, cy - 2); g.quadraticCurveTo(cx - 95 * sc, cy, cx - 190 * sc, H + 10); g.stroke(); g.globalAlpha = 1;
+  g.shadowBlur = 6; for (let n = 0; n < 26; n++) { const a = Math.PI * (1.05 + rnd() * .5), r = (12 + rnd() * 60) * sc; g.globalAlpha = .4 + rnd() * .6; g.fillStyle = n % 3 ? col : '#ffffff';
+    g.fillRect(Math.round(cx - 10 + Math.cos(a) * r), Math.round(cy - 4 + Math.sin(a) * r * .45), 4, 4); }    // spray off the outside
+  g.globalAlpha = 1;
+  // speed streaks
+  g.lineWidth = 2; g.shadowBlur = 8; for (let n = 0; n < 5; n++) { const y = cy - (30 + n * 14) * sc; g.globalAlpha = .7 - n * .1; g.beginPath(); g.moveTo(cx - (90 + n * 12) * sc, y); g.lineTo(cx - (50 + n * 8) * sc, y + 8); g.stroke(); }
+  g.globalAlpha = 1;
+  // the board from behind, rolled toward the turn
+  g.save(); g.translate(cx, cy); g.rotate(lean); g.scale(sc, sc);
+  const rr = (x, y, w, h, r) => { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); };
+  g.shadowColor = '#000'; g.shadowBlur = 0;
+  // tire (tall, chunky tread)
+  rr(-27, -104, 54, 104, 22); g.fillStyle = '#15121f'; g.fill(); g.lineWidth = 3; g.strokeStyle = '#4a4560'; g.stroke();
+  g.strokeStyle = '#2c2840'; g.lineWidth = 3; for (let y = -94; y < -6; y += 11) { g.beginPath(); g.moveTo(-20, y); g.lineTo(0, y + 5); g.lineTo(20, y); g.stroke(); }
+  // rails and footpad end, wider than the tire
+  rr(-62, -62, 124, 16, 4); g.fillStyle = '#26213a'; g.fill(); g.lineWidth = 2.5; g.strokeStyle = col; g.shadowColor = col; g.shadowBlur = 10; g.stroke();
+  rr(-58, -72, 116, 10, 3); g.fillStyle = '#0b0a12'; g.fill(); g.shadowBlur = 0; g.strokeStyle = '#3a3550'; g.lineWidth = 1.5; g.stroke();   // grip tape
+  rr(-46, -46, 92, 12, 4); g.fillStyle = '#1b1829'; g.fill();                                                                             // tail bumper
+  g.fillStyle = '#ff2bd6'; g.shadowColor = '#ff2bd6'; g.shadowBlur = 16; g.fillRect(-40, -58, 80, 5);                                     // tail light strip
+  g.restore(); g.shadowBlur = 0;
+}
+// SEND: clean big air. A neon kicker, one arc, your board at the top with two fading ghosts.
+function send(g, W, H, hz, col, rnd) {
+  const gy = hz + 56, SZ = Math.max(140, Math.min(230, gy * 1.05));
+  const lipX = W * .26, lipY = gy - 46, top = { x: W * .55, y: Math.max(SZ * .3, gy - 120) }, land = { x: W * .9, y: gy };
+  const arc = t => { const u = 1 - t, cx = (lipX + land.x) / 2, cy = 2 * top.y - (lipY + land.y) / 2;   // quadratic through the apex
+    return [u * u * lipX + 2 * u * t * cx + t * t * land.x, u * u * lipY + 2 * u * t * cy + t * t * land.y]; };
+  // ground line
+  g.shadowColor = col; g.shadowBlur = 12; g.strokeStyle = col; g.lineWidth = 3;
+  g.beginPath(); g.moveTo(0, gy); g.lineTo(W, gy); g.stroke();
+  // kicker: a curved ramp, filled, neon edge
+  const x0 = W * .06, qx = W * .2, qy = gy - 4, bk = lipX + 22;              // ramp start, curve control, back of the deck
+  const curve = t => { const u = 1 - t; return [u * u * x0 + 2 * u * t * qx + t * t * lipX, u * u * gy + 2 * u * t * qy + t * t * lipY]; };
+  // side panel (filled), plus a small flat deck behind the lip
+  g.beginPath(); g.moveTo(x0, gy); g.quadraticCurveTo(qx, qy, lipX, lipY); g.lineTo(bk, lipY); g.lineTo(bk, gy); g.closePath();
+  const kg = g.createLinearGradient(0, lipY, 0, gy); kg.addColorStop(0, col + '55'); kg.addColorStop(1, '#0b0718'); g.fillStyle = kg; g.fill();
+  // frame inside the side panel: posts and cross braces
+  g.save(); g.clip(); g.shadowBlur = 0; g.strokeStyle = col + '88'; g.lineWidth = 2;
+  const posts = [.45, .7, .9].map(t => curve(t)[0]).concat([lipX, bk]);
+  posts.forEach(x => { g.beginPath(); g.moveTo(x, gy); g.lineTo(x, lipY - 4); g.stroke(); });
+  g.lineWidth = 1.5; g.strokeStyle = col + '55';
+  for (let i = 0; i < posts.length - 1; i++) { const a = posts[i], b = posts[i + 1]; g.beginPath(); g.moveTo(a, gy); g.lineTo(b, lipY); g.moveTo(a, lipY); g.lineTo(b, gy); g.stroke(); }
+  g.restore();
+  // riding surface: thick neon edge with plank seams across it
+  g.shadowColor = col; g.shadowBlur = 12; g.strokeStyle = col; g.lineWidth = 4;
+  g.beginPath(); g.moveTo(x0, gy); g.quadraticCurveTo(qx, qy, lipX, lipY); g.lineTo(bk, lipY); g.stroke();
+  g.lineWidth = 3; g.beginPath(); g.moveTo(bk, lipY); g.lineTo(bk, gy); g.stroke();
+  g.shadowBlur = 0; g.strokeStyle = '#05060d'; g.lineWidth = 1.5;
+  for (let t = .3; t < .98; t += .1) { const [x, y] = curve(t), [x2, y2] = curve(t + .01), a = Math.atan2(y2 - y, x2 - x) + Math.PI / 2; g.beginPath(); g.moveTo(x - Math.cos(a) * 2, y - Math.sin(a) * 2); g.lineTo(x + Math.cos(a) * 3, y + Math.sin(a) * 3); g.stroke(); }
+  // bright metal lip + bolts
+  g.shadowColor = '#fff'; g.shadowBlur = 10; g.strokeStyle = '#ffffff'; g.lineWidth = 3;
+  const [lx1, ly1] = curve(.93); g.beginPath(); g.moveTo(lx1, ly1); g.lineTo(lipX, lipY); g.stroke();
+  g.shadowBlur = 0; g.fillStyle = '#05060d'; g.fillRect(Math.round(lipX) - 4, Math.round(lipY) + 3, 2, 2); g.fillRect(Math.round(bk) - 6, Math.round(lipY) + 3, 2, 2);
+  g.shadowColor = col; g.shadowBlur = 12; g.strokeStyle = col; g.lineWidth = 3;
+  // flight path: fine dotted arc
+  g.shadowBlur = 6; g.fillStyle = col; for (let t = .04; t < .97; t += .045) { const [x, y] = arc(t); g.globalAlpha = .35 + .5 * Math.sin(t * Math.PI); g.fillRect(Math.round(x) - 2, Math.round(y) - 2, 4, 4); }
+  g.globalAlpha = 1;
+  // pixel burst at the lip and landing marks
+  for (let n = 0; n < 12; n++) { const a = -Math.PI * (.15 + rnd() * .7), r = 8 + rnd() * 26; g.globalAlpha = .4 + rnd() * .6; g.fillStyle = n % 3 ? col : '#fff'; g.fillRect(Math.round(lipX + Math.cos(a) * r), Math.round(lipY + Math.sin(a) * r), 3, 3); }
+  g.globalAlpha = .7; g.lineWidth = 2; [[-1, 0], [1, 0]].forEach(([s]) => { g.beginPath(); g.moveTo(land.x + s * 12, gy - 6); g.lineTo(land.x + s * 26, gy - 16); g.stroke(); });
+  g.globalAlpha = 1; g.shadowBlur = 0;
+  // ghosts on the way up, then the board at the apex (nose slightly up)
+  [[.22, .16, 26], [.36, .3, 18]].forEach(([t, al, an]) => { const [x, y] = arc(t); g.globalAlpha = al; board(g, x, y, an, SZ * .9); });
+  g.globalAlpha = 1; const [ax, ay] = arc(.5); board(g, ax, ay, 8, SZ);
+}
+function thumb(c, k, col) {
+  const g = c.getContext('2d'), W = c.width, H = c.height, hz = H - Math.min(H * .55, 150) - Math.min(70, H * .25); g.clearRect(0, 0, W, H);
+  let gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, '#1a0b3a'); gr.addColorStop(.58, '#2a0d4a'); gr.addColorStop(.585, '#05060d'); gr.addColorStop(1, '#0b0718'); g.fillStyle = gr; g.fillRect(0, 0, W, H);
+  let s = 7 + k.length * 13; const rnd = () => (s = (s * 9301 + 49297) % 233280) / 233280;
+  for (let i = 0; i < 40; i++) { g.fillStyle = 'rgba(255,255,255,' + (0.25 + rnd() * 0.6) + ')'; const z = rnd() < .15 ? 3 : 2; g.fillRect(Math.floor(rnd() * W), Math.floor(rnd() * hz * .9), z, z); }  // pixel stars
+  g.save(); g.beginPath(); g.arc(W * .78, hz, 46, Math.PI, 0); g.clip(); gr = g.createLinearGradient(0, hz - 46, 0, hz); gr.addColorStop(0, col); gr.addColorStop(1, '#ff2bd6'); g.fillStyle = gr; g.globalAlpha = .55; g.fillRect(W * .78 - 46, hz - 46, 92, 46);
+  g.globalAlpha = 1; g.fillStyle = '#2a0d4a'; for (let i = 0; i < 5; i++) g.fillRect(W * .78 - 46, hz - 8 - i * 8, 92, 2 + i * .4); g.restore();  // retro sun
+  g.strokeStyle = col + '55'; g.lineWidth = 1.5; g.beginPath();  // perspective grid
+  for (let i = -12; i <= 12; i++) { g.moveTo(W / 2 + i * 14, hz); g.lineTo(W / 2 + i * 90, H); }
+  for (let i = 1; i < 7; i++) { const y = hz + (H - hz) * Math.pow(i / 7, 1.8); g.moveTo(0, y); g.lineTo(W, y); } g.stroke();
+  g.shadowColor = col; g.shadowBlur = 14; g.strokeStyle = col; g.lineWidth = 4; g.lineCap = 'round';
+  const ln = pts => { g.beginPath(); pts.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.stroke(); };
+  let bx = W * .5, by = hz + 22, ang = TH[k] ? TH[k][1] : 0, gy = null; const SZ = Math.min(300, H * 1.1), RR = SZ * 0.148;
+  if (k === 'CHILL') { const p = []; for (let x = 0; x <= W; x += 10) p.push([x, by + 30 + 8 * Math.sin(x / 45)]); ln(p); g.lineWidth = 2; g.globalAlpha = .5; const q = []; for (let x = 0; x <= W; x += 10) q.push([x, by + 46 + 6 * Math.sin(x / 40 + 1)]); ln(q); g.globalAlpha = 1; gy = by + 30 + 8 * Math.sin(bx / 45); }
+  else if (k === 'CRUISE') { ln([[0, by + 32], [W, by + 32]]); g.setLineDash([22, 18]); g.lineWidth = 2; g.lineDashOffset = 0; ln([[0, by + 48], [W, by + 48]]); g.setLineDash([]); for (let i = 0; i < 4; i++) { g.globalAlpha = .7 - i * .15; ln([[bx - 190 - i * 28, by - 26 + i * 11], [bx - 160 - i * 28, by - 26 + i * 11]]); } g.globalAlpha = 1; gy = by + 32; }
+  else if (k === 'CARVE') { carve(g, W, H, hz, col, rnd); return; }
+  else if (k === 'SEND') { send(g, W, H, hz, col, rnd); return; }
+  else if (k === 'TRAIL') { g.fillStyle = '#12082a'; g.beginPath(); g.moveTo(0, hz); [[60, hz - 50], [130, hz - 20], [210, hz - 80], [300, hz - 30], [380, hz - 64], [470, hz - 18], [W, hz - 40], [W, hz]].forEach(p => g.lineTo(p[0], p[1])); g.fill(); g.lineWidth = 2; g.stroke(); g.lineWidth = 4; ln([[0, H - 6], [W, hz + 8]]); bx = W * .44; gy = H - 6 - (H - 6 - hz - 8) * bx / W; ang = -Math.atan((H - 14 - hz) / W) * 180 / Math.PI; }
+  else if (k === 'new') { g.setLineDash([10, 10]); ln([[40, by + 32], [W - 40, by + 32]]); g.setLineDash([]); g.font = 'bold 60px Orbitron, monospace'; g.fillStyle = col; g.textAlign = 'center'; g.fillText('+', W / 2, by + 10); g.shadowBlur = 0; return; }
+  else { g.lineWidth = 3; for (let i = 0; i < 26; i++) { const x = 20 + i * 22, h = 10 + 40 * Math.abs(Math.sin(i * .7 + s)); ln([[x, by + 40], [x, by + 40 - h]]); } gy = by + 40; }  // your tune: equalizer
+  g.shadowBlur = 0; board(g, bx, gy === null ? by : gy - RR, ang, SZ);
+}
+let pg = -1, holdT = 0, moved = false, drag = null, pickT = 0, its = [];
+const SLOTV = SV('slotView'), TAO = SV('taOpen');  // kept as nodes: moved into the MY TUNES tile on every redraw
+const RL = SV('rail'), TK = SV('track'), step = () => RL.clientWidth + 12;
+const place = (px, anim) => { TK.style.transition = anim ? 'transform .45s cubic-bezier(.22,1.35,.36,1)' : 'none'; TK.style.transform = 'translate3d(' + px + 'px,0,0)'; };
+const dot = () => SV('dots').querySelectorAll('i').forEach((e, i) => { e.classList.toggle('on', i === pg); const t = TK.children[i]; if (t) e.style.setProperty('--dc', t.style.getPropertyValue('--c') || '#b14cff'); });
+const nm = k => PRESET[k] ? k : uName(+k.slice(1));
+function setActive(k) { const P = SIM().P; st.active = k; P.activeTune = k[0] === 'u' ? +k.slice(1) : 0; st.pat = P.activeTune; SIM().save(); persist(); list(); }
+function ride(k) {
+  if (st.active === k) return;
+  if (live()) {
+    // a saved tune: MY TUNES' own apply (the whole tune); a ride mode: only its settings
+    if (k[0] === 'u') { window.RF_TUNES.apply(+k.slice(1), nm(k)); return; }
+    const e = window.RF_MODES.apply(modeVals(cfg(k)), k, ok => { if (ok) setActive(k); });
+    if (e) say(e);
+    return;
+  }
+  setActive(k); say(nm(k) + ' active');
+}
+// swiping onto a tile picks it once it settles (MY TUNES picks nothing; tap a slot in it)
+const go = (i, anim = true, pick = anim) => { pg = Math.max(0, Math.min(TK.children.length - 1, i)); place(-pg * step(), anim); dot();
+  clearTimeout(pickT); if (pick && its[pg] && !its[pg].my) { const want = pg; pickT = setTimeout(() => { if (pg === want && !drag) ride(its[want].k); }, 550); } };
+// magnet pager: the tile follows your finger sideways only, then snaps fully centered.
+RL.addEventListener('pointerdown', ev => { moved = false; clearTimeout(pickT); drag = { x: ev.clientX, y: ev.clientY, t: performance.now(), dx: 0, h: null }; });
+window.addEventListener('pointermove', ev => { if (!drag) return; const dx = ev.clientX - drag.x, dy = ev.clientY - drag.y;
+  if (drag.h === null && Math.abs(dx) + Math.abs(dy) > 8) { drag.h = Math.abs(dx) >= Math.abs(dy); moved = true; clearTimeout(holdT); }
+  if (drag.h) { drag.dx = dx; const last = TK.children.length - 1, off = (pg === 0 && dx > 0) || (pg === last && dx < 0) ? dx / 3 : dx; place(-pg * step() + off, false); } });
+const end = () => { if (!drag) return; const d = drag; drag = null; if (!d.h) return;
+  const v = d.dx / Math.max(1, performance.now() - d.t); let i = pg;
+  if (d.dx < -step() * 0.18 || v < -0.5) i++; else if (d.dx > step() * 0.18 || v > 0.5) i--; go(i); };
+window.addEventListener('pointerup', end, true); window.addEventListener('pointercancel', end, true);
+window.addEventListener('resize', () => { if (SV('shList').offsetParent) list(); });
+let lastH = 0; setInterval(() => { const h = RL.clientHeight; if (h && h !== lastH) { lastH = h; if (SV('shList').offsetParent) list(); } }, 400);  // tile size follows the SUW height
+function stamp() {  // small stamp by the board name on the Home Screen: the tune you are on
+  const e = document.getElementById('tuneStamp'); if (!e) return;
+  const k = st.active, col = k[0] === 'u' ? SIM().NEON[SIM().tuneColorIdx(+k.slice(1))] : TH[k][0];
+  e.textContent = nm(k).toUpperCase(); e.style.setProperty('--c', col); e.classList.toggle('md', modded(k));
+}
+function newTile() {
+  const free = []; for (let s = 1; s <= 4; s++) if (uName(s) && !st.tiles.includes(s)) free.push(s);
+  const close = SIM().modal('<h3>NEW TILE</h3><div style="font-size:13px;margin-bottom:10px">' + (free.length ? 'Pick one of your tunes to give it its own tile:' : 'All your saved tunes have a tile. Hold an empty slot in MY TUNES to save another tune first.') + '</div><div class="pills" style="flex-wrap:wrap;gap:8px">'
+    + free.map(s => '<div class="pill" data-s="' + s + '" style="border-color:' + SIM().NEON[SIM().tuneColorIdx(s)] + ';color:' + SIM().NEON[SIM().tuneColorIdx(s)] + '">' + uName(s).toUpperCase() + '</div>').join('') + '</div><div class="btns"><button data-close>CLOSE</button></div>', () => {});
+  document.querySelectorAll('#modalBox [data-s]').forEach(e => e.onclick = () => { const s = +e.dataset.s; st.tiles.push(s); persist(); close(); list(); go(items().findIndex(x => x.k === 'u' + s), true, false); say(uName(s) + ' tile added'); });
+}
+function list() {
+  const P = SIM().P; its = items();
+  if (st.pat === undefined) st.pat = P.activeTune;
+  if (P.activeTune !== st.pat) { st.pat = P.activeTune; if (P.activeTune) { st.active = 'u' + P.activeTune; persist(); } }  // a tune slot tapped in MY TUNES
+  if (st.active[0] === 'u' && !uName(+st.active.slice(1))) st.active = 'CRUISE';
+  TK.innerHTML = its.map(it => {
+    if (it.my) return '<div class="rm my" data-k="my" style="--c:#b14cff"><div class="myh"><b>MY TUNES</b><span class="pill newT">+ NEW TILE</span><span class="mySlot"></span></div><div class="myBox"></div></div>';
+    const m = cfg(it.k), on = st.active === it.k, col = it.pre ? '' : SIM().NEON[SIM().tuneColorIdx(it.slot)];
+    const bars = ['stiff','aggr','up','carve','brake'].map(k => '<div><em><i style="height:' + Math.round(8 + 92 * (m.v[k] + LIM) / (2 * LIM)) + '%"></i></em></div>').join('');
+    return '<div class="rm' + (on ? ' on' : '') + '" data-k="' + it.k + '" style="--c:' + (col || TH[it.k][0]) + '"><span class="kind">' + (it.pre ? 'RIDE MODE' : 'YOUR TUNE') + '</span>' + (modded(it.k) ? '<span class="mod">MODDED</span>' : '')
+      + '<canvas class="th"></canvas><div class="ov"><div class="n">' + it.n + '</div>'
+      + (on ? '<div class="act">ACTIVE</div>' : '') + '</div></div>';
+  }).join('');
+  const my = TK.querySelector('.rm.my'); my.querySelector('.myBox').appendChild(SLOTV); SLOTV.style.display = ''; my.querySelector('.mySlot').appendChild(TAO);
+  my.querySelector('.myBox').addEventListener('pointerup', ev => { if (moved) ev.stopPropagation(); }, true);  // a swipe over the slots never taps one
+  my.querySelector('.newT').onclick = () => { if (!moved) newTile(); };
+  SV('dots').innerHTML = its.map(it => '<i class="' + (it.pre ? '' : 'u') + '"></i>').join('');
+  SV('dots').querySelectorAll('i').forEach((e, i) => e.onclick = () => go(i));
+  TK.querySelectorAll('.rm:not(.my)').forEach(e => {
+    let held = false; const it = its.find(x => x.k === e.dataset.k);
+    const c = e.querySelector('.th'), wd = Math.max(1, e.clientWidth), ht = Math.max(1, e.clientHeight); c.width = 600; c.height = Math.round(600 * ht / wd);
+    thumb(c, it.pre ? it.k : 'u', e.style.getPropertyValue('--c'));
+    e.onpointerdown = () => { held = false; clearTimeout(holdT); holdT = setTimeout(() => { if (!moved) { held = true; clearTimeout(pickT); edit(it.k); } }, 500); };
+    e.onpointerup = e.onpointerleave = () => clearTimeout(holdT);
+    e.onclick = () => { if (!held && !moved) ride(it.k); };
+    e.oncontextmenu = ev => ev.preventDefault(); e.ondragstart = ev => ev.preventDefault();
+  });
+  const at = its.findIndex(x => x.k === st.active);
+  go(pg < 0 ? (at < 0 ? its.length - 1 : at) : pg, false, false); stamp();
+}
+SV('pvL').onclick = () => go(pg - 1); SV('pvR').onclick = () => go(pg + 1);
+window.__rmList = () => list();
+let lastRail = -1; setInterval(() => { const P = SIM().P, r = P.rail + '/' + P.tire + '/' + P.flip; if (r !== lastRail) { lastRail = r; if (SV('shList').offsetParent) list(); } }, 800);
+let cur = '', w = null;
+function edit(n) { SV('pgTunes').classList.remove('rmList'); cur = n; w = clone(cfg(n)); SV('shList').style.display = 'none'; SV('shEdit').style.display = ''; draw(); }
+function back() { SV('pgTunes').classList.add('rmList'); SV('shEdit').style.display = 'none'; SV('shList').style.display = ''; list(); }
+// RFG segmented slider: 31 LED cells (one per step), lit like the speedometer segments.
+// The real <input type=range> sits on top, invisible, so dragging is native and smooth.
+function cells(k, val, dv) {
+  let h = '';
+  for (let v = -LIM; v <= LIM; v++) {
+    const lit = k === 'stance' ? (val >= 0 ? v >= 0 && v <= val : v <= 0 && v >= val) : v <= val;
+    h += '<b class="' + (lit ? 'l' : '') + (v === val ? ' cur' : '') + (v === 0 ? ' mid' : '') + (v === dv && dv !== val ? ' gh' : '') + '"></b>';
+  }
+  return h;
+}
+function rowHTML(s, pre, d) {
+  const k = s[0], val = w.v[k], dv = d.v[k];
+  return '<div class="ico">' + svg(k) + '</div><div class="bd"><div class="nm"><span>' + s[1] + '</span>'
+    + (val === dv ? '' : '<u>' + (pre ? 'DEFAULT ' : 'SAVED ') + dsp(k, dv) + '</u>') + '<i>' + dsp(k, val) + '</i></div>'
+    + '<div class="rsl"><div class="cells">' + cells(k, val, dv) + '</div><input type="range" min="' + -LIM + '" max="' + LIM + '" step="1" value="' + val + '" data-k="' + k + '"></div>'
+    + '<div class="ends"><span>' + s[2] + '</span><span>' + (k === 'stance' ? 'LEVEL' : 'STOCK') + '</span><span>' + s[3] + '</span></div>'
+    + '<div class="lim">' + s[4] + ' · ' + rng(s).replace(/^\S+ /, '') + ' · now <em>' + fmtD(real(s[5][0], val), s[6]) + '</em></div>'
+    + (k === 'stance' ? '<canvas id="stC" width="240" height="120"></canvas>' : '') + '</div>';
+}
+function bindRows(pre, d) {
+  SV('sliders').querySelectorAll('input').forEach(e => {
+    e.oninput = () => {  // update this row in place while dragging (no full redraw)
+      const k = e.dataset.k, s = S.find(x => x[0] === k), row = e.closest('.row'); w.v[k] = +e.value;
+      row.querySelector('.cells').innerHTML = cells(k, w.v[k], d.v[k]);
+      const nm = row.querySelector('.nm'); nm.querySelector('i').textContent = dsp(k, w.v[k]);
+      let u = nm.querySelector('u'); if (w.v[k] === d.v[k]) { if (u) u.remove(); } else { if (!u) { u = document.createElement('u'); nm.insertBefore(u, nm.querySelector('i')); } u.textContent = (pre ? 'DEFAULT ' : 'SAVED ') + dsp(k, d.v[k]); }
+      row.querySelector('.lim em').textContent = fmtD(real(s[5][0], w.v[k]), s[6]);
+      if (k === 'stance') preview();
+    };
+    e.onchange = () => draw();
+  });
+}
+function draw() {
+  const pre = !!PRESET[cur], d = base(cur), isMod = pre && (S.some(s => !eq(w.v[s[0]], d.v[s[0]])) || w.t.some((x, i) => x !== d.t[i]) || w.pb !== d.pb);
+  SV('shTtl').innerHTML = (pre ? cur : uName(+cur.slice(1)).toUpperCase()) + (isMod ? '<span class="mod">MODDED</span>' : '');
+  SV('sliders').innerHTML = S.map(s => '<div class="row" data-k="' + s[0] + '">' + rowHTML(s, pre, d) + '</div>').join('');
+  bindRows(pre, d);
+  SV('toggles').innerHTML = TG.map((t, i) => '<div class="tg"><div>' + t[0] + (t[3] ? '<span class="tag">' + t[3] + '</span>' : '') + '<small>' + t[1] + ' · ' + t[2] + (w.t[i] !== d.t[i] ? ' · <span style="color:#b14cff">' + (pre ? 'default ' : 'saved ') + (d.t[i] ? 'on' : 'off') + '</span>' : '') + '</small></div><div class="sw' + (w.t[i] ? ' on' : '') + '" data-i="' + i + '"></div></div>').join('');
+  SV('toggles').querySelectorAll('.sw').forEach(e => e.onclick = () => { w.t[e.dataset.i] = w.t[e.dataset.i] ? 0 : 1; draw(); });
+  document.querySelectorAll('#shapeView #pb span').forEach(e => { e.classList.toggle('on', +e.dataset.v === w.pb); e.style.outline = +e.dataset.v === d.pb && w.pb !== d.pb ? '1px dashed #c9a6ff66' : ''; e.onclick = () => { w.pb = +e.dataset.v; draw(); }; });
+  const out = [];
+  S.forEach(s => { if (w.v[s[0]] !== d.v[s[0]]) s[5].forEach(p => out.push('<span class="k">' + p[0] + '</span> ' + fmtD(real(p, d.v[s[0]]), s[6]) + ' → <span class="n">' + fmtD(real(p, w.v[s[0]]), s[6]) + '</span>')); });
+  TG.forEach((t, i) => { if (w.t[i] !== d.t[i]) out.push('<span class="k">' + t[2] + '</span> ' + (d.t[i] ? 'on' : 'off') + ' → <span class="n">' + (w.t[i] ? 'on' : 'off') + '</span>'); });
+  if (w.pb !== d.pb) out.push('<span class="k">parking_brake_mode</span> ' + ['Always','Idle','Never'][d.pb] + ' → <span class="n">' + ['Always','Idle','Never'][w.pb] + '</span>');
+  SV('diff').innerHTML = out.length ? out.join('<br>') : '<span class="k">' + (pre ? 'Same as the default ' + cur : 'No changes yet') + '</span>';
+  SV('diffT').textContent = pre ? 'CHANGED FROM DEFAULT' : 'CHANGES';
+  SV('shDef').style.display = pre ? '' : 'none'; SV('shNm').style.display = SV('shRm').style.display = pre ? 'none' : '';
+  SV('shNote').textContent = pre ? 'DEFAULT puts this mode back to how it came · saved only when the board is stopped' : 'Your own tune: faint dot = how it was saved · saved only when the board is stopped';
+  preview();
+}
+function preview() {  // small side view for STANCE ANGLE only: your BOARD STYLE, nose / tail labeled
+  const c = SV('stC'); if (!c || !w || !window.__drawBoard) return;
+  const o = document.createElement('canvas'); o.width = o.height = 240;
+  window.__drawBoard(o.getContext('2d'), 240, real(S[7][5][0], w.v.stance) * 4);  // angle shown 4x so a 1-2 deg change is visible
+  const g = c.getContext('2d'); g.clearRect(0, 0, 240, 120); g.drawImage(o, 0, 60, 240, 120, 0, 0, 240, 120);
+  g.beginPath(); g.moveTo(10, 100); g.lineTo(230, 100); g.strokeStyle = '#b14cff66'; g.lineWidth = 2; g.stroke();
+}
+SV('shBack').onclick = () => { back(); };
+SV('shNm').onclick = () => SIM().editTune(+cur.slice(1));
+SV('shRm').onclick = () => { const s = +cur.slice(1); st.tiles = st.tiles.filter(x => x !== s); persist(); say(uName(s) + ' tile removed (tune kept in MY TUNES)'); back(); };
+SV('shDef').onclick = () => { w = clone(PRESET[cur][2]); draw(); say(cur + ' back to default (SAVE to keep)'); };
+SV('shSave').onclick = () => {
+  setTimeout(stamp);
+  if (live()) {
+    const pre = !!PRESET[cur], d = pre ? st.modes[cur] : base(cur), vals = pre ? modeVals(w) : changedVals(w, d), on = st.active === cur;
+    const keep = () => { if (pre) st.modes[cur] = clone(w); else if (window.RF_TUNES.patch) window.RF_TUNES.patch(+cur.slice(1), vals); persist(); draw(); };
+    if (!on) { keep(); say((pre ? cur : nm(cur)) + ' saved'); return; }
+    const e = window.RF_MODES.apply(vals, (pre ? cur : nm(cur)) + ' saved', ok => { if (ok) keep(); });  // the tune you're on: to the board too (stopped only)
+    if (e) say(e);
+    return;
+  }
+  if (PRESET[cur]) st.modes[cur] = clone(w); else st.user[+cur.slice(1)] = clone(w); persist(); say((PRESET[cur] ? cur : uName(+cur.slice(1))) + ' saved'); draw(); };
+setInterval(() => { if (SV('shEdit').offsetParent) preview(); }, 600);  // follows BOARD STYLE changes
+SV('shapeView').style.display = ''; 
+setInterval(() => { if (cur && SV('shEdit').offsetParent && !PRESET[cur] && !uName(+cur.slice(1))) back(); }, 500);
+SV('pgTunes').classList.add('rmList'); SV('pgTunes').addEventListener('scroll', e => { if (SV('pgTunes').classList.contains('rmList')) SV('pgTunes').scrollTop = 0; });  // tune erased while open
+list();
+})();

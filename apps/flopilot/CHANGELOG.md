@@ -415,3 +415,55 @@ the board's own settings and features the way RF Glow's screen does.
   connects. Profile test covers it.
 - The app's preview of DEFAULT MELODY is now "Charge!", matching the
   package's stock boot melody since RF Glow rf223 (was Jingle Bells).
+
+## 2026-12-16 (Wed)
+
+**Caught up with RF Glow 1.2.3-rf262** (merged the package's screen, rf182 to rf262)
+- Home Screen as in the package: full screen look, H/C heat gauges, the bulb
+  by the gear (tap = head / tail, hold = LIGHT CONTROL with ALL / HEAD-TAIL /
+  STATUS and a brightness slider), MAX AIR in the TOP SPEED row, shorter HORN,
+  PITCH / roll views, EDIT LAYOUT (hold the pencil: drag, remove, ADD), HOME
+  SCREEN EXTRAS, the neon bottom bar.
+- MIXER: full screen button; the keys go into one row when the phone is
+  turned sideways (replaces the HORIZONTAL button, as in the package rf230).
+- Settings: UPDATES tab (with a board it opens the real light module
+  update; RF Glow releases stay under PACKAGE). One WATCHDOG tab: the app's
+  real one (the simulator's is hidden).
+- MAX AIR: the box, its switch and AIR RECORDS are now the package's own
+  (Settings › PREFERENCES); the app still counts the jumps (from the board's
+  count on RF Glow rf205+, else from live data) and keeps them per board.
+  With a board, the screen's own jump guess is off so nothing counts twice.
+  RF Glow rf256+ answers MAX AIR (131) and hands-free horn (132); older
+  packages ignored them.
+- The swipe-up overlap switch is the package's (Settings › PREFERENCES › UI);
+  the app's old setting carries over once.
+- HORN is back inside the Home Screen column (the package's layout); the
+  app still lays the screen out again when the iPhone's safe area arrives late.
+- Kept: mph / km/h, the board hooks (tunes, lights, LEDs, sounds, CHOIR,
+  speed cap, battery gauge, watchdog, POSI / DMF), the Floatwheel LCM view.
+- Removed a doubled DMF block (in CONTROL twice).
+
+**RIDE MODES (app first; the package gets them when there's room)**
+- TUNES is now swipeable tiles that snap into place: CHILL, CRUISE, CARVE,
+  SEND, TRAIL, then your own tune tiles, then MY TUNES (the old tune page with
+  TUNE ARCHIVE and + NEW TILE). Each tile has a neon picture with your BOARD
+  STYLE board; a dot bar shows where you are.
+- Stopping on a tile rides it: it writes that mode's Refloat settings (Angle P,
+  Rate P, ATR up / down, turn tilt, braking Angle / Rate P, torque tilt,
+  constant tiltback, brake tilt, Quickstop / Reverse Stop / Simple Start /
+  Push Start / Dirty Landings, Parking Brake). Board stopped only ("Stop the
+  board first" otherwise); nothing else changes. A small stamp by the board
+  name shows the tune you're on.
+- Hold a tile for its settings: LED-bar sliders 0-30 with stock at 15
+  (STANCE ANGLE -15 to +15, 0 = level), each step a fixed amount, the ends
+  checked safe limits inside Refloat's ranges; a dashed cell marks the
+  default; the stance view shows your board nose up / down; CHANGED FROM
+  DEFAULT lists the real values; DEFAULT puts it back; a changed mode gets a
+  purple MODDED stamp. SAVE on the tune you're on writes it to the board
+  (stopped only). Your own tune tiles change only the settings you moved.
+- Onboarding Tour: new RIDE MODES page (TUNES tab, spotlights the tiles);
+  UPDATES page points to Settings › UPDATES for the light module and to
+  PACKAGE for RF Glow releases. Other pages checked: unchanged.
+- Tests: app test suite passes; screen checked in a desktop browser (demo
+  board, and a stand-in board for the writes: right values, refused while
+  riding). Not tested on a phone or a real board yet.

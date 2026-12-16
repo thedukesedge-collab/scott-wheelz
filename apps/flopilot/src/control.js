@@ -164,10 +164,38 @@ export function initControl(link, ledSync, toast) {
       return true;
     },
     erase(slot) { const all = stored(); delete all[slot]; store(all); },
+    // RIDE MODES (ridemodes/rm.js): a saved tune's settings, and changing
+    // some of them (its tile's sliders) while keeping the rest exactly
+    get(slot) { return link.live ? stored()[slot] || null : null; },
+    patch(slot, vals) {
+      const all = stored(), t = all[slot];
+      if (!t) return;
+      for (const [k, v] of Object.entries(vals)) if (isTune(k)) t.settings[k] = v;
+      store(all);
+    },
     archive() {
       if (!link.live) return false;
       openArchive();
       return true;
+    },
+  };
+
+  // ---------- RIDE MODES (ridemodes/rm.js) ----------
+  // CHILL / CRUISE / CARVE / SEND / TRAIL: a handful of Refloat's own tune
+  // settings (Angle P, Rate P, ATR, turn / torque / brake tilt, constant
+  // tiltback, start / stop switches, parking brake), each kept inside its
+  // slider's checked safe limits by rm.js. Same write as a tune: only these
+  // settings, board stopped only (ledsync.js writeValues), protected footpad
+  // settings never touched.
+  window.RF_MODES = {
+    live: () => !!(link.live && link.board && ledSync.cfg),
+    apply(vals, label, done) {
+      const v = {};
+      for (const [k, x] of Object.entries(vals)) if (isTune(k)) v[k] = x;
+      return ledSync.writeValues(v, label + ' applied', ok => {
+        if (!ok) toast(label + ': the board didn\'t confirm, check it in VESC Tool');
+        if (done) done(ok);
+      });
     },
   };
 
