@@ -2633,3 +2633,9 @@ rider releases are tags `v1.3.x-rfN`, never marked "latest".
 - Also fixed: UPDATE PACKAGE's "board stopped" check read a 1.2.3 data
   name (motor.speed) that 1.3 doesn't send; now speed.
 - Simulator: the same merge. Hardware NOT VERIFIED.
+
+### EDIT LAYOUT (v1.3.1-rf32)
+- Same as 1.2.3-rf259: hold the pencil (or Settings › PREFERENCES › HOME
+  LAYOUT) to drag MAX AIR, TOP SPEED, MAX DUTY, MOTOR / ESC temps, the
+  footpad, ROLL and PITCH; DONE saves, RESET clears. 121,786 of 122,880
+  bytes. UI only.
