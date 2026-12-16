@@ -436,12 +436,6 @@ Item {
             } catch (e) {}
             return [0x24, 1, 0, 150, 39, 29, 60, 0];
         }
-        function setCustom(i, v) {
-            var c = custom();
-            c[i] = Math.max(0, Math.min(255, Math.round(v)));
-            swSettings.ledCustom = JSON.stringify(c);
-            changed();
-        }
         // field helpers: engine, colors, pattern
         // what 0 does depends on where it's used: idle / boot / shutdown show the
         // standard battery + footpad display, riding and snooze show nothing
@@ -6510,20 +6504,7 @@ Item {
             menu.deselectSeries();
         }
 
-        function selectSeries(seriesId) {
-            for (var i = 0; i < plotData.series.length; i++) {
-                var s = plotData.series[i];
-                if (s.id === seriesId) {
-                    menu.selectedSeries = s;
-                    menu.selectedIndex = s.dataOrder;
-                    return;
-                }
-            }
-        }
 
-        function getMenuFrame() {
-            return menu;
-        }
 
         onVisibleChanged: {
             if (!visible) {
@@ -8170,6 +8151,8 @@ Item {
     function layPut(k, v) { var o = {}; for (var n in layOff) o[n] = layOff[n]; o[k] = v; layOff = o; }
     function laySet(k, x, y) { layPut(k, [Math.max(-8, Math.min(8, x)), Math.max(-8, Math.min(8, y))]); }
     // rf260: trash / add back: [key, name, bit] bit -1 = hidden list, 0 = MAX AIR, else HOME SCREEN EXTRAS bit
+    // rf261: RESET = the default home screen: no moves, nothing removed, no extras, MAX AIR on
+    function layReset() { layOff = {}; swSettings.hudStats = 0; swSettings.airShow = true; }
     function layHid(k) { return (layOff._h || []).indexOf(k) >= 0; }
     function layOn(g) { return g[2] < 0 ? !layHid(g[0]) : g[2] ? swSettings.hudStats & g[2] : swSettings.airShow; }
     function layShow(g, on) {
@@ -8177,7 +8160,8 @@ Item {
         else if (!g[2]) swSettings.airShow = on;
         else layPut("_h", (layOff._h || []).filter(function (x) { return x !== g[0]; }).concat(on ? [] : [g[0]]));
     }
-    readonly property var layG: [["air", "MAX AIR", 0], ["top", "TOP SPEED", -1], ["duty", "MAX DUTY", -1], ["mt", "MOTOR TEMP", -1], ["et", "ESC TEMP", -1], ["foot", "FOOTPAD", -1], ["roll", "ROLL", -1], ["pitch", "PITCH", -1], ["amps", "BATTERY AMPS", 1], ["bal", "PITCH / BAL", 2], ["whmi", "WH/MI", 4], ["tilt", "TILT", 8], ["pb", "PUSHBACK", 16]]
+    // rf261: + an example of how it looks and what it is (ADD list)
+    readonly property var layG: [["air", "MAX AIR", 0, "0.62s", "Longest jump"], ["top", "TOP SPEED", -1, "24.6", "Highest speed"], ["duty", "MAX DUTY", -1, "71%", "Highest duty"], ["mt", "MOTOR TEMP", -1, "41°", "Motor heat"], ["et", "ESC TEMP", -1, "38°", "Controller heat"], ["foot", "FOOTPAD", -1, "ADC1|ADC2", "Sensors, POSI / DMF"], ["roll", "ROLL", -1, "ROLL 2°", "Side-to-side lean"], ["pitch", "PITCH", -1, "PITCH 9°", "Nose / tail angle"], ["amps", "BATTERY AMPS", 1, "12.4 A", "Battery amps"], ["bal", "PITCH / BAL", 2, "1.2°", "Pitch / balance"], ["whmi", "WH/MI", 4, "28 Wh/mi", "Energy per mile"], ["tilt", "TILT", 8, "TILT ±4°", "Remote tilt"], ["pb", "PUSHBACK", 16, "PB 20", "Pushback speed"]]
     property var fsSaved: []
     property var fsCol: ["#ffffff", "#ff6a00"]
     property Component fsGlow: Glow { radius: 5; samples: 11; color: swTheme.neonPurple; spread: 0.1 }
@@ -8863,11 +8847,12 @@ Item {
                             title: "HOME LAYOUT"
                             Row {
                                 Layout.alignment: Qt.AlignHCenter
+                                Layout.preferredHeight: 0.9 * unit  // rf261: the text sat under the pills
                                 spacing: 0.2 * unit
-                                SwPill { label: "EDIT LAYOUT"; onClicked: { settingsDialog.close(); mainItem.layEdit = true; } }
-                                SwPill { label: "RESET"; onClicked: { mainItem.layOff = {}; swSettings.layoutJson = "{}"; } }
+                                SwPill { minWidth: 1.6 * unit; labelSize: 0.2 * unit; label: "EDIT LAYOUT"; onClicked: { settingsDialog.close(); mainItem.layEdit = true; } }
+                                SwPill { minWidth: 1.6 * unit; labelSize: 0.2 * unit; label: "RESET"; onClicked: { mainItem.layReset(); swSettings.layoutJson = "{}"; } }
                             }
-                            SetupDescription { text: "Drag the boxes, temps, footpad, roll and pitch where you like. Or hold the pencil on the home screen." }
+                            SetupDescription { text: "Move, remove or add home screen parts. Or hold the pencil on the home screen. RESET = the default home screen." }
                         }
 
                         // rf182: MAX AIR (ported from FloPilot)
@@ -11325,7 +11310,7 @@ Item {
                     width: parent.width
                     SwCardHead {
                         title: "VARIABLE TILTBACK"
-                        helpText: "Above START ERPM the nose moves toward TARGET (can be negative) at RATE \u00B0/1000 ERPM, on top of Constant Tiltback.\n\n11\" tire + Hypercore: 1000 ERPM \u2248 2.2 mph."
+                        helpText: "Above START ERPM the nose moves toward TARGET (can be negative) at RATE \u00B0/1000 ERPM, on top of Constant Tiltback."
                     }
                     SwStepper {
                         width: parent.width
@@ -11399,7 +11384,7 @@ Item {
                 width: parent.width
                 font.pointSize: 12
                 wrapMode: Text.WordWrap
-                text: "Limits how fast the tire free-spins in the air (off a jump), via VESC's Max ERPM from your wheel diameter. Off unless set."
+                text: "Caps tire free-spin in the air (VESC Max ERPM). Off unless set."
             }
 
             // rf107: the warning in red
@@ -11427,7 +11412,7 @@ Item {
                 font.pointSize: 12
                 wrapMode: Text.WordWrap
                 text: "The limit is VESC's Max ERPM, from Motor Settings \u203A Additional Info (wheel diameter, poles, gear ratio).\n\n"
-                    + "ERPM = wheel RPM \u00D7 gear ratio \u00D7 motor poles \u00F7 2 (electrical RPM counts pole pairs: a 30-pole Hypercore has 15).\n\n"
+                    + "ERPM = wheel RPM \u00D7 gear ratio \u00D7 poles \u00F7 2.\n\n"
                     + (maxSpeed.ready
                         ? "Your board now: wheel " + (maxSpeed.wheelD * 39.3701).toFixed(1) + "\" (" + Math.round(maxSpeed.wheelD * 1000) + " mm), " + maxSpeed.poles + " poles, gear " + maxSpeed.gear.toFixed(2)
                             + " \u2192 1 " + vescConfig.speedUnit + " \u2248 " + Math.round(maxSpeed.erpmPerKmh / vescConfig.imperialFactor) + " ERPM."
@@ -14219,7 +14204,7 @@ Item {
                 Layout.fillWidth: true
                 font.pointSize: 12
                 wrapMode: TextEdit.WordWrap
-                text: "Tune \"%1\" will be converted from 1.2 or lower to 1.3 using this board\'s motor parameters. Make sure it\'s the board the tune is for.".arg(convertTuneDialog.tune ? convertTuneDialog.tune.name : "")
+                text: "Tune \"%1\" is converted from 1.2 to 1.3 with this board\'s motor settings: use it on this board.".arg(convertTuneDialog.tune ? convertTuneDialog.tune.name : "")
             }
 
             Column {
@@ -15090,8 +15075,8 @@ Item {
         // rf174: LIGHTS page, by board: Floatwheel kits with the SLCM light
         // module vs controller-driven LEDs (Thor and every other controller)
         // rf175: LIGHTS page: both kinds of boards, yours first (bold), the other below
-        readonly property string lightsSlcm: "<b>Floatwheel kit (SLCM)</b>: HEAD/TAIL LIGHTS, STATUS BAR, BATTERY GAUGE and BEEPER, sent straight to the light module."
-        readonly property string lightsCtl: "<b>Controller LEDs</b> (e.g. Thor): HEAD/TAIL LIGHTS effects, colors and brightness, STATUS BAR and SNOOZE, via Refloat's LED settings."
+        readonly property string lightsSlcm: "<b>Floatwheel kit (SLCM)</b>: sent straight to the light module."
+        readonly property string lightsCtl: "<b>Controller LEDs</b> (e.g. Thor): Refloat's LED settings."
         readonly property string lightsText: slcmDetect.present
             ? "Your board: " + lightsSlcm + "<br><br><font color=\"#9a86b8\">" + lightsCtl + "</font>"
             : (ledSender.rgbAvail || ledSender.rfStatusAvail)
@@ -15222,7 +15207,7 @@ Item {
         // quiet attribution line); nothing in the tour touches the board
         readonly property var pages: [
             ["✦", "REFLOAT GLOW", "WELCOME", "Built on Refloat 1.3.1 by Lukáš Hrázký (lukash) and the Refloat community, with a Neon Future theme and extras. Swipe for what's new."],
-            ["◔", "HOME SCREEN", "MAIN VIEW", "Speed, duty and current on the speedo; the views tilt with your board. Corner button: full screen (VESC Tool's bars small and neon). H/C gauges: motor / ESC heat. Bulb: head / tail lights; hold for LIGHT CONTROL. Hold the pencil to drag things around. Extras (MAX AIR, amps, pitch, WH/MI, TILT, PUSHBACK): Settings › PREFERENCES. POSI / DMF: Refloat's Treat Both Sensors as One / Disable Moving Faults."],
+            ["◔", "HOME SCREEN", "MAIN VIEW", "Speed, duty, current; views tilt with the board. Corner: full screen. H/C: motor / ESC heat. Bulb: lights (hold: LIGHT CONTROL). Pencil hold: EDIT LAYOUT (move, remove, add parts). POSI / DMF: Refloat's Treat Both Sensors as One / Disable Moving Faults."],
             ["≡", "PULL-UP SHEET", "SWIPE UP", "Drag up for TUNES, CONTROL, MIXER, DATA, BOARD STYLE and LEDS. Tap the main view (not HORN) to close."],
             ["♫", "HORN", "HOME + CONTROL", "Hold HORN to beep through the motor (low, safe current). Sound, volume: CONTROL › HORN SETTINGS. HANDS-FREE: kick the tail down 3 times fast while riding."],
             ["⚙", "RIDE SETTINGS", "SETTINGS › RIDE", "Gear › RIDE. HAPTIC FEEDBACK: warning tone at your duty or speed. PUSHBACK: when and how far the nose lifts. Saved while stopped.", "ride"],
@@ -15237,7 +15222,7 @@ Item {
             ["↻", "UPDATES", "SETTINGS › UPDATES", "New Refloat Glow releases show up here and install with one OK. SLCM light modules update here too, over Bluetooth (needs the SLCM base firmware)."],
             ["⛨", "GHOSTING PROTECTION", "SETTINGS › WATCHDOG", "Footpad sensors are watched while parked on the tail: one stuck high = warning, both = ghosting alert. Failed pad? WATCHDOG can switch it off until replaced."],
             ["★", "CREDIT WHERE IT'S DUE", "THE ORIGINAL", "Refloat Glow builds on Refloat by Lukáš Hrázký (lukash), which itself builds on the Float package by Mitch Lustig, Dado Mista and Nico Aleman. Their work made this project possible. Full credit and appreciation go to the original developers and community.", "credit"],
-            ["⚠", "SAME RIDE", "RIDE WITH CONFIDENCE", "Refloat Glow keeps Refloat 1.3.1's riding behavior (balance, pushback, footpads, alerts); the additions are mostly looks, lights and sounds. Optional settings like SPEED CAP change how it behaves: review them."]
+            ["⚠", "SAME RIDE", "RIDE WITH CONFIDENCE", "Refloat Glow keeps Refloat 1.3.1's riding behavior (balance, pushback, footpads, alerts); the additions are mostly looks, lights and sounds. Review optional settings like SPEED CAP."]
         ]
 
         MouseArea { anchors.fill: parent }  // block the screen behind (spotlight included)
@@ -20477,35 +20462,117 @@ Item {
                 }
             }
         }
+        // rf261: dragged-out part follows the finger; dropped above ADD, it's
+        // added and moved so its middle lands there
+        Rectangle {
+            id: layGhost
+            property var g: ["", "", 0, ""]
+            visible: false
+            z: 5
+            width: 2.1 * unit
+            height: 0.75 * unit
+            radius: 0.12 * unit
+            color: "#cc0b0718"
+            border.color: swTheme.neonGreen
+            Text { anchors.centerIn: parent; text: layGhost.g[3]; color: swTheme.neonGreen; font.family: "Exan"; font.pixelSize: 0.24 * unit }
+        }
+        Timer {
+            id: layDrop
+            property string k
+            property point p
+            interval: 120
+            onTriggered: {
+                var a = 1e9, b = 1e9, c = -1e9, d = -1e9;
+                (layOverlay.its[k] || []).forEach(function (it) {
+                    if (!it || !it.visible) return;
+                    var q0 = layOverlay.mapFromItem(it, 0, 0), q1 = layOverlay.mapFromItem(it, it.width, it.height);
+                    a = Math.min(a, q0.x, q1.x); b = Math.min(b, q0.y, q1.y); c = Math.max(c, q0.x, q1.x); d = Math.max(d, q0.y, q1.y);
+                });
+                if (c < a) return;
+                var o = mainItem.lay(k);
+                mainItem.laySet(k, o[0] + (p.x - (a + c) / 2) / unit, o[1] + (p.y - (b + d) / 2) / unit);
+                mainItem.laySel = k;
+            }
+        }
         Column {
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.bottom: parent.bottom
             anchors.bottomMargin: 0.5 * unit
             width: parent.width - 0.6 * unit
             spacing: 0.2 * unit
+            // rf261: ADD: each part off the screen with an example and what it
+            // is; tap it, or drag it out of this window to where you want it
             Rectangle {
+                id: addBox
                 width: parent.width
-                height: addFlow.height + 0.9 * unit
+                height: Math.min(addList.height, 5.5 * unit) + 0.75 * unit
                 radius: 0.2 * unit
                 color: "#e60b0718"
                 border.color: swTheme.neonPurple
                 Text {
                     x: 0.2 * unit
                     y: 0.12 * unit
-                    text: addFlow.children.length > 1 ? "ADD" : "ADD: everything is on the screen"
+                    text: addRep.count ? "ADD: tap or drag out" : "ADD: all shown"
                     color: swTheme.neonGreen
                     font.family: "Exan"
                     font.pixelSize: 0.24 * unit
                 }
-                Flow {
-                    id: addFlow
+                Flickable {
                     x: 0.2 * unit
                     y: 0.55 * unit
                     width: parent.width - 0.4 * unit
-                    spacing: 0.15 * unit
-                    Repeater {
-                        model: mainItem.layG.filter(function (g) { return !mainItem.layOn(g); })
-                        SwPill { label: "+ " + modelData[1]; labelSize: 0.18 * unit; onClicked: mainItem.layShow(modelData, true) }
+                    height: Math.min(addList.height, 5.5 * unit)
+                    contentHeight: addList.height
+                    clip: true
+                    interactive: !layGhost.visible
+                    Column {
+                        id: addList
+                        width: parent.width
+                        spacing: 0.12 * unit
+                        Repeater {
+                            id: addRep
+                            model: mainItem.layG.filter(function (g) { return !mainItem.layOn(g); })
+                            Item {
+                                width: addList.width
+                                height: 0.75 * unit
+                                Rectangle {
+                                    id: ex
+                                    width: 2.1 * unit
+                                    height: parent.height
+                                    radius: 0.12 * unit
+                                    color: "transparent"
+                                    border.color: swTheme.neonPurple
+                                    Text { anchors.centerIn: parent; text: modelData[3]; color: swTheme.neonGreen; font.family: "Exan"; font.pixelSize: 0.24 * unit }
+                                }
+                                Column {
+                                    anchors.left: ex.right
+                                    anchors.leftMargin: 0.2 * unit
+                                    anchors.right: parent.right
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    Text { text: "+ " + modelData[1]; color: "#c9a6ff"; font.family: "Exan"; font.pixelSize: 0.22 * unit }
+                                    Text { width: parent.width; text: modelData[4]; color: "#a89cc8"; wrapMode: Text.Wrap; font.pixelSize: 0.2 * unit }
+                                }
+                                MouseArea {
+                                    anchors.fill: parent
+                                    preventStealing: true
+                                    property point p0
+                                    onPressed: { p0 = mapToItem(layOverlay, mouse.x, mouse.y); layGhost.g = modelData; }
+                                    onPositionChanged: {
+                                        var p = mapToItem(layOverlay, mouse.x, mouse.y);
+                                        if (!layGhost.visible && Math.abs(p.y - p0.y) + Math.abs(p.x - p0.x) > 0.3 * unit) layGhost.visible = true;
+                                        layGhost.x = p.x - layGhost.width / 2;
+                                        layGhost.y = p.y - layGhost.height / 2;
+                                    }
+                                    onReleased: {
+                                        var p = mapToItem(layOverlay, mouse.x, mouse.y), out = layGhost.visible && p.y < addBox.mapToItem(layOverlay, 0, 0).y;
+                                        layGhost.visible = false;
+                                        if (!out && Math.abs(p.y - p0.y) + Math.abs(p.x - p0.x) > 0.3 * unit) return;
+                                        mainItem.layShow(modelData, true);
+                                        if (out) { layDrop.k = modelData[0]; layDrop.p = p; layDrop.restart(); }
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -20519,7 +20586,7 @@ Item {
             Row {
                 anchors.horizontalCenter: parent.horizontalCenter
                 spacing: 0.3 * unit
-                SwPill { label: "RESET"; onClicked: mainItem.layOff = {} }
+                SwPill { label: "RESET"; onClicked: mainItem.layReset() }
                 SwPill { label: "DONE"; lit: true; onClicked: { swSettings.layoutJson = JSON.stringify(mainItem.layOff); mainItem.layEdit = false; mainItem.laySel = ""; } }
             }
         }

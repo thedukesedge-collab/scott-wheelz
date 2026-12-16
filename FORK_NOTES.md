@@ -2642,3 +2642,11 @@ rider releases are tags `v1.3.x-rfN`, never marked "latest".
 
 ### EDIT LAYOUT: select, trash, ADD (v1.3.1-rf33)
 - Same as 1.2.3-rf260. 122,511 of 122,880 bytes. UI only.
+
+### EDIT LAYOUT: ADD with examples, drag out, RESET = default (v1.3.1-rf34)
+- Same as 1.2.3-rf261, with shorter ADD descriptions. To fit (image
+  122,873 of 122,880 bytes): unused functions removed (setCustom,
+  selectSeries, getMenuFrame) and a few texts shortened (tour HOME SCREEN,
+  LED kind notes, ERPM / variable tiltback / tune-convert / free-spin
+  notes, the SAFETY summary line). No warnings or credits shortened.
+- UI only.
