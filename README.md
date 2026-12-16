@@ -137,5 +137,10 @@ The XR wing is an exact copy of the original wing file. It may only be moved or 
 
 ### WTF XR Wing Tire Hugger (`xrwing_atom.pint_base/wtf-rail-tire-hugger/`)
 - The lower WTF variant, kept as its own version: wing at the standard height (sits closer to the tire). Front = former WTF front v104, rear = former WTF rear v89.
-- The regular WTF set in `wtf-rail/` is now the +3 mm version (front v107 / rear v91).
+- The regular WTF set in `wtf-rail/` is now the +3 mm version (front v108 / rear v92).
 
+
+### XR WTF front v108 / rear v92 (+3 mm, seam fix; v107 / v91 kept)
+- Same 3 mm lift as v107 / v91, done a better way. The old vertical band was cut through the rounded wing root, which left thin vertical fins and a step at the top and bottom of the band (the ribbed stripe along the base). Now the wing's straight lower section is stretched smoothly by 3 mm instead (front z 38.6-45, rear 13.2-19.6, eased in and out).
+- The root fillet into the plate is intact and continuous. Everything above the stretch (wing top, pocket, ribs, bar, angle) is the exact same shape, just 3 mm higher, and the top height matches v107 / v91.
+- Plate, holes, guard, ends and footprint are unchanged from the Tire Hugger versions (front v104 / rear v89). Watertight.
