@@ -3943,13 +3943,13 @@ renderDmf();
         + '<div style="text-align:center;margin-top:6px"><span class="nb" id="airClr">CLEAR RECORDS</span></div>'
         + (P.dmfNoWarn || P.posiNoWarn ? '<div style="text-align:center;margin-top:10px"><span class="nb" id="noWarnReset">SHOW DMF / POSI WARNINGS AGAIN</span></div>' : '');  // rf212
       card2.innerHTML = '<b>UI</b><div class="row"><div class="l">Swipe-up window overlaps the home screen<small>' + (P.sheetOverlap ? 'ON: slides over it, the home screen keeps its size' : 'OFF: the home screen shrinks to make room') + '</small></div><div class="sw' + (P.sheetOverlap ? ' on' : '') + '" id="uiOver"></div></div>'
-        + '<b style="margin-top:8px">HOME LAYOUT</b><div style="text-align:center"><span class="nb" id="layGo">EDIT LAYOUT</span> <span class="nb" id="layRst">RESET</span></div><p>Drag the boxes, temps, footpad, roll and pitch where you like. Or hold the pencil on the home screen.</p>';  // rf259
+        + '<b style="margin-top:8px">HOME LAYOUT</b><div style="text-align:center"><span class="nb" id="layGo">EDIT LAYOUT</span> <span class="nb" id="layRst">RESET</span></div><p>Move, remove or add home screen parts. Or hold the pencil on the home screen. RESET = the default home screen.</p>';  // rf259
       card.querySelectorAll('[data-hx]').forEach(x => x.onclick = () => { P.hudStats = (P.hudStats || 0) ^ (1 << x.dataset.hx); save(); prefs(); layout(); });
       card.querySelectorAll('[data-hl]').forEach(x => x.onclick = () => { P.homeLights = (P.homeLights === undefined ? 7 : P.homeLights) ^ (1 << x.dataset.hl); save(); prefs(); renderLedsSoft(); airDraw(); });
       card.querySelector('#airSw').onclick = () => { P.airShow = !P.airShow; save(); prefs(); layout(); airDraw(); };
       { const r = card.querySelector('#noWarnReset'); if (r) r.onclick = () => { P.dmfNoWarn = P.posiNoWarn = false; save(); prefs(); toast('DMF / POSI warnings will show again'); }; }
       card2.querySelector('#layGo').onclick = () => { document.getElementById('modal').classList.remove('on'); layEditOn(); };
-      card2.querySelector('#layRst').onclick = () => { P.lay = {}; save(); layApply(); toast('Layout reset'); };
+      card2.querySelector('#layRst').onclick = () => { P.lay = {}; P.hudStats = 0; P.airShow = true; save(); layApply(); layout(); if (window.airDraw) window.airDraw(); prefs(); toast('Home screen back to default'); };
       card2.querySelector('#uiOver').onclick = () => { P.sheetOverlap = !P.sheetOverlap; save(); prefs(); applySheet(); };
       const clr = card.querySelector('#airClr');
       clr.onclick = () => { if (clr.dataset.sure) { P.air = { cur: { max: 0, total: 0, jumps: 0, start: Date.now() }, trips: [], best: 0 }; save(); prefs(); airDraw(); toast('Air records cleared'); } else { clr.dataset.sure = 1; clr.textContent = 'TAP AGAIN TO CLEAR'; } };
@@ -3973,7 +3973,7 @@ renderDmf();
 // rf259 / rf260: EDIT LAYOUT (same groups as layOverlay in ui.qml.in): tap a part
 // to select it (dashed outline, x trashes it), drag to move, ADD brings back what's off
 var LAYG = { air: ['pkAir'], top: ['pkSpeed'], duty: ['pkDuty'], mt: ['motorStat', 'tgM', 'pbOffNote'], et: ['escStat', 'tgE'], foot: ['footpad', 'padPills'], roll: ['roll'], pitch: ['pitch', 'pitchT'], amps: ['bcNum'], whmi: ['consumption'], tilt: ['tiltRow'], pb: ['pbHome'] };
-var LAYN = [['air', 'MAX AIR', 0], ['top', 'TOP SPEED', -1], ['duty', 'MAX DUTY', -1], ['mt', 'MOTOR TEMP', -1], ['et', 'ESC TEMP', -1], ['foot', 'FOOTPAD', -1], ['roll', 'ROLL', -1], ['pitch', 'PITCH', -1], ['amps', 'BATTERY AMPS', 1], ['bal', 'PITCH / BAL', 2], ['whmi', 'WH/MI', 4], ['tilt', 'TILT', 8], ['pb', 'PUSHBACK', 16]];
+var LAYN = [['air', 'MAX AIR', 0, '0.62s', 'Longest jump this ride, counted by the board'], ['top', 'TOP SPEED', -1, '24.6', 'Highest speed this ride'], ['duty', 'MAX DUTY', -1, '71%', 'Highest duty this ride (near 90% = no power left)'], ['mt', 'MOTOR TEMP', -1, '41°', 'Motor heat, with an H/C gauge'], ['et', 'ESC TEMP', -1, '38°', 'Controller heat, with an H/C gauge'], ['foot', 'FOOTPAD', -1, 'ADC1|ADC2', 'Footpad sensors, with POSI / DMF'], ['roll', 'ROLL', -1, 'ROLL 2°', 'Front view: side-to-side lean'], ['pitch', 'PITCH', -1, 'PITCH 9°', 'Side view: nose / tail angle'], ['amps', 'BATTERY AMPS', 1, '12.4 A', 'Battery amps over the power bar'], ['bal', 'PITCH / BAL', 2, '1.2°', 'Pitch and balance numbers by the side view'], ['whmi', 'WH/MI', 4, '28 Wh/mi', 'Energy used per mile'], ['tilt', 'TILT', 8, 'TILT ±4°', 'Remote tilt slider'], ['pb', 'PUSHBACK', 16, 'PB 20', 'Pushback speed; tap it to change']];  // rf261: example + what it is
 const layHid = k => ((P.lay || {})._h || []).includes(k);
 const layOn = g => g[2] < 0 ? !layHid(g[0]) : g[2] ? (P.hudStats || 0) & g[2] : P.airShow;
 function layShow(g, on) {
@@ -3992,7 +3992,7 @@ function layEditOn() {
   const app = $('phone'), ar = () => app.getBoundingClientRect();
   layOv = document.createElement('div');
   layOv.style.cssText = 'position:absolute;inset:0;z-index:900;background:rgba(0,0,0,.5)';
-  layOv.innerHTML = '<div id="layTray" style="position:absolute;left:10px;right:10px;bottom:16px"><div style="background:rgba(11,7,24,.92);border:1px solid var(--purple);border-radius:8px;padding:6px 8px"><div class="nf" style="color:var(--green);font-size:11px" id="layAddL">ADD</div><div id="layAdd" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px"></div></div><div class="nf" style="text-align:center;color:var(--green);font-size:10px;margin:8px 0">Tap a part to select it, drag to move, x to remove</div><div style="display:flex;gap:14px;justify-content:center"><div class="pill" id="layR">RESET</div><div class="pill on" id="layD">DONE</div></div></div>';
+  layOv.innerHTML = '<div id="layTray" style="position:absolute;left:10px;right:10px;bottom:16px"><div style="background:rgba(11,7,24,.92);border:1px solid var(--purple);border-radius:8px;padding:6px 8px"><div class="nf" style="color:var(--green);font-size:11px" id="layAddL">ADD</div><div id="layAdd" style="display:flex;flex-direction:column;gap:6px;margin-top:4px;max-height:220px;overflow:auto"></div></div><div class="nf" style="text-align:center;color:var(--green);font-size:10px;margin:8px 0">Tap a part to select it, drag to move, x to remove</div><div style="display:flex;gap:14px;justify-content:center"><div class="pill" id="layR">RESET</div><div class="pill on" id="layD">DONE</div></div></div>';
   app.appendChild(layOv);
   layOv.onpointerdown = e => { if (e.target === layOv) { laySel = ''; draw(); } };
   const boxes = {};
@@ -4023,12 +4023,35 @@ function layEditOn() {
       Object.assign(b.style, { left: (x0 - a.left - 4) + 'px', top: (y0 - a.top - 4) + 'px', width: (x1 - x0 + 4) + 'px', height: (y1 - y0 + 4) + 'px' });
     }
     const off = LAYN.filter(g => !layOn(g));
-    $('layAddL').textContent = off.length ? 'ADD' : 'ADD: everything is on the screen';
-    $('layAdd').innerHTML = off.map(g => '<div class="pill" style="font-size:10px" data-g="' + g[0] + '">+ ' + g[1] + '</div>').join('');
-    $('layAdd').querySelectorAll('[data-g]').forEach(x => x.onclick = () => { layShow(LAYN.find(g => g[0] === x.dataset.g), true); layApply(); setTimeout(draw, 30); });
+    $('layAddL').textContent = off.length ? 'ADD: tap, or drag it out' : 'ADD: everything is on the screen';
+    $('layAdd').innerHTML = off.map(g => '<div data-g="' + g[0] + '" style="display:flex;gap:8px;align-items:center;width:100%;touch-action:none;cursor:grab"><div class="nf" style="flex:none;width:78px;text-align:center;border:1px solid var(--purple);border-radius:5px;padding:5px 0;color:var(--green);font-size:11px">' + g[3] + '</div><div><div class="nf" style="color:#c9a6ff;font-size:10px">+ ' + g[1] + '</div><div style="color:#a89cc8;font-size:10px">' + g[4] + '</div></div></div>').join('');
+    // rf261: tap adds it; drag it out of this window and it lands where you let go
+    $('layAdd').querySelectorAll('[data-g]').forEach(x => x.onpointerdown = ev => {
+      const g = LAYN.find(g => g[0] === x.dataset.g), sx = ev.clientX, sy = ev.clientY; let ghost = null;
+      x.setPointerCapture(ev.pointerId);
+      x.onpointermove = m => {
+        if (!ghost && Math.abs(m.clientX - sx) + Math.abs(m.clientY - sy) > 10) { ghost = document.createElement('div'); ghost.className = 'nf'; ghost.textContent = g[3]; ghost.style.cssText = 'position:absolute;z-index:5;width:78px;padding:5px 0;text-align:center;border:1px solid var(--green);border-radius:5px;background:rgba(11,7,24,.85);color:var(--green);font-size:11px;pointer-events:none'; layOv.appendChild(ghost); }
+        if (ghost) { const a = ar(); ghost.style.left = (m.clientX - a.left - 39) + 'px'; ghost.style.top = (m.clientY - a.top - 12) + 'px'; }
+      };
+      x.onpointerup = m => {
+        x.onpointermove = x.onpointerup = null;
+        const out = ghost && m.clientY < $('layTray').getBoundingClientRect().top;
+        if (ghost) ghost.remove();
+        if (ghost && !out) return;
+        layShow(g, true); layApply();
+        setTimeout(() => {
+          if (out && LAYG[g[0]]) {
+            let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+            LAYG[g[0]].forEach(id => { const e = $(id); if (!e || !e.offsetParent) return; const r = e.getBoundingClientRect(); if (!r.width) return; x0 = Math.min(x0, r.left); y0 = Math.min(y0, r.top); x1 = Math.max(x1, r.right); y1 = Math.max(y1, r.bottom); });
+            if (x1 > x0) { const o = (P.lay && P.lay[g[0]]) || [0, 0]; P.lay = Object.assign({}, P.lay, { [g[0]]: [Math.max(-8, Math.min(8, o[0] + (m.clientX - (x0 + x1) / 2) / u)), Math.max(-8, Math.min(8, o[1] + (m.clientY - (y0 + y1) / 2) / u))] }); laySel = g[0]; layApply(); }
+          }
+          draw();
+        }, 60);
+      };
+    });
   };
   draw();
-  $('layR').onclick = () => { P.lay = {}; layApply(); layout(); draw(); };
+  $('layR').onclick = () => { P.lay = {}; P.hudStats = 0; P.airShow = true; layApply(); layout(); if (window.airDraw) window.airDraw(); draw(); };  // rf261: the default home screen
   $('layD').onclick = () => { save(); laySel = ''; layOv.remove(); layOv = null; toast('Layout saved'); };
 }
 { // hold the pencil = EDIT LAYOUT, tap = board name

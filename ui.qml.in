@@ -7687,6 +7687,8 @@ Item {
     function layPut(k, v) { var o = {}; for (var n in layOff) o[n] = layOff[n]; o[k] = v; layOff = o; }
     function laySet(k, x, y) { layPut(k, [Math.max(-8, Math.min(8, x)), Math.max(-8, Math.min(8, y))]); }
     // rf260: trash / add back: [key, name, bit] bit -1 = hidden list, 0 = MAX AIR, else HOME SCREEN EXTRAS bit
+    // rf261: RESET = the default home screen: no moves, nothing removed, no extras, MAX AIR on
+    function layReset() { layOff = {}; swSettings.hudStats = 0; swSettings.airShow = true; }
     function layHid(k) { return (layOff._h || []).indexOf(k) >= 0; }
     function layOn(g) { return g[2] < 0 ? !layHid(g[0]) : g[2] ? swSettings.hudStats & g[2] : swSettings.airShow; }
     function layShow(g, on) {
@@ -7694,7 +7696,8 @@ Item {
         else if (!g[2]) swSettings.airShow = on;
         else layPut("_h", (layOff._h || []).filter(function (x) { return x !== g[0]; }).concat(on ? [] : [g[0]]));
     }
-    readonly property var layG: [["air", "MAX AIR", 0], ["top", "TOP SPEED", -1], ["duty", "MAX DUTY", -1], ["mt", "MOTOR TEMP", -1], ["et", "ESC TEMP", -1], ["foot", "FOOTPAD", -1], ["roll", "ROLL", -1], ["pitch", "PITCH", -1], ["amps", "BATTERY AMPS", 1], ["bal", "PITCH / BAL", 2], ["whmi", "WH/MI", 4], ["tilt", "TILT", 8], ["pb", "PUSHBACK", 16]]
+    // rf261: + an example of how it looks and what it is (ADD list)
+    readonly property var layG: [["air", "MAX AIR", 0, "0.62s", "Longest jump this ride, counted by the board"], ["top", "TOP SPEED", -1, "24.6", "Highest speed this ride"], ["duty", "MAX DUTY", -1, "71%", "Highest duty this ride (near 90% = no power left)"], ["mt", "MOTOR TEMP", -1, "41°", "Motor heat, with an H/C gauge"], ["et", "ESC TEMP", -1, "38°", "Controller heat, with an H/C gauge"], ["foot", "FOOTPAD", -1, "ADC1|ADC2", "Footpad sensors, with POSI / DMF"], ["roll", "ROLL", -1, "ROLL 2°", "Front view: side-to-side lean"], ["pitch", "PITCH", -1, "PITCH 9°", "Side view: nose / tail angle"], ["amps", "BATTERY AMPS", 1, "12.4 A", "Battery amps over the power bar"], ["bal", "PITCH / BAL", 2, "1.2°", "Pitch and balance numbers by the side view"], ["whmi", "WH/MI", 4, "28 Wh/mi", "Energy used per mile"], ["tilt", "TILT", 8, "TILT ±4°", "Remote tilt slider"], ["pb", "PUSHBACK", 16, "PB 20", "Pushback speed; tap it to change"]]
     property var fsSaved: []
     property var fsCol: ["#ffffff", "#ff6a00"]
     property Component fsGlow: Glow { radius: 5; samples: 11; color: swTheme.neonPurple; spread: 0.1 }
@@ -8382,11 +8385,12 @@ Item {
                             title: "HOME LAYOUT"
                             Row {
                                 Layout.alignment: Qt.AlignHCenter
+                                Layout.preferredHeight: 0.9 * unit  // rf261: the text sat under the pills
                                 spacing: 0.2 * unit
-                                SwPill { label: "EDIT LAYOUT"; onClicked: { settingsDialog.close(); mainItem.layEdit = true; } }
-                                SwPill { label: "RESET"; onClicked: { mainItem.layOff = {}; swSettings.layoutJson = "{}"; } }
+                                SwPill { minWidth: 1.6 * unit; labelSize: 0.2 * unit; label: "EDIT LAYOUT"; onClicked: { settingsDialog.close(); mainItem.layEdit = true; } }
+                                SwPill { minWidth: 1.6 * unit; labelSize: 0.2 * unit; label: "RESET"; onClicked: { mainItem.layReset(); swSettings.layoutJson = "{}"; } }
                             }
-                            SetupDescription { text: "Drag the boxes, temps, footpad, roll and pitch where you like. Or hold the pencil on the home screen." }
+                            SetupDescription { text: "Move, remove or add home screen parts. Or hold the pencil on the home screen. RESET = the default home screen." }
                         }
 
                         // rf182: MAX AIR (ported from FloPilot)
@@ -19897,35 +19901,117 @@ Item {
                 }
             }
         }
+        // rf261: dragged-out part follows the finger; dropped above ADD, it's
+        // added and moved so its middle lands there
+        Rectangle {
+            id: layGhost
+            property var g: ["", "", 0, ""]
+            visible: false
+            z: 5
+            width: 2.1 * unit
+            height: 0.75 * unit
+            radius: 0.12 * unit
+            color: "#cc0b0718"
+            border.color: swTheme.neonGreen
+            Text { anchors.centerIn: parent; text: layGhost.g[3]; color: swTheme.neonGreen; font.family: "Exan"; font.pixelSize: 0.24 * unit }
+        }
+        Timer {
+            id: layDrop
+            property string k
+            property point p
+            interval: 120
+            onTriggered: {
+                var a = 1e9, b = 1e9, c = -1e9, d = -1e9;
+                (layOverlay.its[k] || []).forEach(function (it) {
+                    if (!it || !it.visible) return;
+                    var q0 = layOverlay.mapFromItem(it, 0, 0), q1 = layOverlay.mapFromItem(it, it.width, it.height);
+                    a = Math.min(a, q0.x, q1.x); b = Math.min(b, q0.y, q1.y); c = Math.max(c, q0.x, q1.x); d = Math.max(d, q0.y, q1.y);
+                });
+                if (c < a) return;
+                var o = mainItem.lay(k);
+                mainItem.laySet(k, o[0] + (p.x - (a + c) / 2) / unit, o[1] + (p.y - (b + d) / 2) / unit);
+                mainItem.laySel = k;
+            }
+        }
         Column {
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.bottom: parent.bottom
             anchors.bottomMargin: 0.5 * unit
             width: parent.width - 0.6 * unit
             spacing: 0.2 * unit
+            // rf261: ADD: each part off the screen with an example and what it
+            // is; tap it, or drag it out of this window to where you want it
             Rectangle {
+                id: addBox
                 width: parent.width
-                height: addFlow.height + 0.9 * unit
+                height: Math.min(addList.height, 5.5 * unit) + 0.75 * unit
                 radius: 0.2 * unit
                 color: "#e60b0718"
                 border.color: swTheme.neonPurple
                 Text {
                     x: 0.2 * unit
                     y: 0.12 * unit
-                    text: addFlow.children.length > 1 ? "ADD" : "ADD: everything is on the screen"
+                    text: addRep.count ? "ADD: tap, or drag it out" : "ADD: everything is on the screen"
                     color: swTheme.neonGreen
                     font.family: "Exan"
                     font.pixelSize: 0.24 * unit
                 }
-                Flow {
-                    id: addFlow
+                Flickable {
                     x: 0.2 * unit
                     y: 0.55 * unit
                     width: parent.width - 0.4 * unit
-                    spacing: 0.15 * unit
-                    Repeater {
-                        model: mainItem.layG.filter(function (g) { return !mainItem.layOn(g); })
-                        SwPill { label: "+ " + modelData[1]; labelSize: 0.18 * unit; onClicked: mainItem.layShow(modelData, true) }
+                    height: Math.min(addList.height, 5.5 * unit)
+                    contentHeight: addList.height
+                    clip: true
+                    interactive: !layGhost.visible
+                    Column {
+                        id: addList
+                        width: parent.width
+                        spacing: 0.12 * unit
+                        Repeater {
+                            id: addRep
+                            model: mainItem.layG.filter(function (g) { return !mainItem.layOn(g); })
+                            Item {
+                                width: addList.width
+                                height: 0.75 * unit
+                                Rectangle {
+                                    id: ex
+                                    width: 2.1 * unit
+                                    height: parent.height
+                                    radius: 0.12 * unit
+                                    color: "transparent"
+                                    border.color: swTheme.neonPurple
+                                    Text { anchors.centerIn: parent; text: modelData[3]; color: swTheme.neonGreen; font.family: "Exan"; font.pixelSize: 0.24 * unit }
+                                }
+                                Column {
+                                    anchors.left: ex.right
+                                    anchors.leftMargin: 0.2 * unit
+                                    anchors.right: parent.right
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    Text { text: "+ " + modelData[1]; color: "#c9a6ff"; font.family: "Exan"; font.pixelSize: 0.22 * unit }
+                                    Text { width: parent.width; text: modelData[4]; color: "#a89cc8"; wrapMode: Text.Wrap; font.pixelSize: 0.2 * unit }
+                                }
+                                MouseArea {
+                                    anchors.fill: parent
+                                    preventStealing: true
+                                    property point p0
+                                    onPressed: { p0 = mapToItem(layOverlay, mouse.x, mouse.y); layGhost.g = modelData; }
+                                    onPositionChanged: {
+                                        var p = mapToItem(layOverlay, mouse.x, mouse.y);
+                                        if (!layGhost.visible && Math.abs(p.y - p0.y) + Math.abs(p.x - p0.x) > 0.3 * unit) layGhost.visible = true;
+                                        layGhost.x = p.x - layGhost.width / 2;
+                                        layGhost.y = p.y - layGhost.height / 2;
+                                    }
+                                    onReleased: {
+                                        var p = mapToItem(layOverlay, mouse.x, mouse.y), out = layGhost.visible && p.y < addBox.mapToItem(layOverlay, 0, 0).y;
+                                        layGhost.visible = false;
+                                        if (!out && Math.abs(p.y - p0.y) + Math.abs(p.x - p0.x) > 0.3 * unit) return;
+                                        mainItem.layShow(modelData, true);
+                                        if (out) { layDrop.k = modelData[0]; layDrop.p = p; layDrop.restart(); }
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -19939,7 +20025,7 @@ Item {
             Row {
                 anchors.horizontalCenter: parent.horizontalCenter
                 spacing: 0.3 * unit
-                SwPill { label: "RESET"; onClicked: mainItem.layOff = {} }
+                SwPill { label: "RESET"; onClicked: mainItem.layReset() }
                 SwPill { label: "DONE"; lit: true; onClicked: { swSettings.layoutJson = JSON.stringify(mainItem.layOff); mainItem.layEdit = false; mainItem.laySel = ""; } }
             }
         }

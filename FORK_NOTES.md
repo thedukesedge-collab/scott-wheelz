@@ -3155,3 +3155,13 @@ UI only (ui.qml.in + simulator); no firmware change.
   PITCH view). RESET puts positions and removed parts back (extras stay as
   set). Tap empty space to clear the selection.
 - UI only. No board code changed.
+
+### EDIT LAYOUT: ADD with examples, drag out, RESET = default (v1.2.3-rf261)
+- User: each ADD option shows an example of how it looks and what it is;
+  drag one out of the ADD window and it lands where you let go (tap still
+  adds it at its usual place). The list scrolls past ~7 entries.
+- User: RESET (EDIT LAYOUT and Settings › HOME LAYOUT) gives the default
+  home screen: no moved or removed parts, no HOME SCREEN EXTRAS, MAX AIR
+  on.
+- Settings › HOME LAYOUT: the pills no longer sit over the text.
+- UI only. No board code changed.
