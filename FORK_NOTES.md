@@ -2650,3 +2650,9 @@ rider releases are tags `v1.3.x-rfN`, never marked "latest".
   LED kind notes, ERPM / variable tiltback / tune-convert / free-spin
   notes, the SAFETY summary line). No warnings or credits shortened.
 - UI only.
+
+### EDIT LAYOUT: ADD window can be dragged (v1.3.1-rf35)
+- Same as 1.2.3-rf262 ("≡" in the title instead of a grip bar). To fit:
+  a few more texts shortened (HOME LIGHT BUTTONS / HOME LAYOUT notes, old
+  SLCM note, UPDATES check note, LED snooze / idle notes, RIDE tour line).
+  Image 122,864 of 122,880 bytes. UI only.

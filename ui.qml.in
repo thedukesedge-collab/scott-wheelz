@@ -1142,7 +1142,7 @@ Item {
             : checkState === 1 ? "Checking the light module..."
             : !nameKnown && !gotStatus ? "No answer. Check the board is on and connected, then CHECK LCM again."
             : fitted === "recovery" ? "The LCM bootloader is waiting (an update didn't finish). Flash now to recover it."
-            : fitted === "legacy" ? "Older SLCM (before r15, no version shown). LED settings work. TRY UPDATE works if it has the bootloader."
+            : fitted === "legacy" ? "Older SLCM (before r15). LED settings work; TRY UPDATE needs the bootloader."
             : fitted === "vpbl" ? "SLCM with bootloader \u00B7 " + verText(lcmVer)
                 + (fitTitle ? " \u00B7 " + fitTitle.toLowerCase() : "")
                 + (refVer && !upToDate ? (relTag !== "" ? " (release " + relTag + ": " : " (this package: ") + verText(refVer) + ")" : "")
@@ -8819,7 +8819,7 @@ Item {
                                     }
                                 }
                             }
-                            SetupDescription { text: "Lit = shown on the home screen. They work like LEDS › Lights; SLCM head and tail lights switch together." }
+                            SetupDescription { text: "Lit = shown on the home screen. SLCM head and tail lights switch together." }
                         }
 
                         // rf238: extras the home screen can show again
@@ -8852,7 +8852,7 @@ Item {
                                 SwPill { minWidth: 1.6 * unit; labelSize: 0.2 * unit; label: "EDIT LAYOUT"; onClicked: { settingsDialog.close(); mainItem.layEdit = true; } }
                                 SwPill { minWidth: 1.6 * unit; labelSize: 0.2 * unit; label: "RESET"; onClicked: { mainItem.layReset(); swSettings.layoutJson = "{}"; } }
                             }
-                            SetupDescription { text: "Move, remove or add home screen parts. Or hold the pencil on the home screen. RESET = the default home screen." }
+                            SetupDescription { text: "Move, remove or add parts (or hold the pencil). RESET = the default." }
                         }
 
                         // rf182: MAX AIR (ported from FloPilot)
@@ -9327,7 +9327,7 @@ Item {
                                 font.pixelSize: fontSizeSmall
                                 color: updater.phase === 3 ? "#FFB300" : swTheme.neonGreen
                                 text: updater.message !== "" ? updater.message
-                                    : "Checks GitHub for the latest release (DEV builds if on) and this package's SLCM. Needs internet."
+                                    : "Checks GitHub for new releases (and DEV builds if on). Needs internet."
                             }
 
                             // package
@@ -11914,7 +11914,7 @@ Item {
                                     wrapMode: Text.WordWrap
                                     font.pixelSize: fontSizeSmall
                                     text: "RIDING: while engaged; IDLE: otherwise. Each effect starts in its own colors. "
-                                        + "IDLE OFF: dark when idle. RESTORE DEFAULTS: white / red riding, off idle. ADVANCED: 2nd color, speed, tail, OFF WHEN LIFTED."
+                                        + "IDLE OFF: dark when idle. ADVANCED: 2nd color, speed, tail, OFF WHEN LIFTED."
                                 }
                             }
 
@@ -12476,7 +12476,7 @@ Item {
                             font.pixelSize: fontSizeSmall
                             text: "How the status bar looks while the board snoozes; it snoozes together with the head / tail lights (LEDS \u203A SNOOZE"
                                 + (swSettings.ledSnoozeMin > 0 && vescAppConfig.offMinutes > swSettings.ledSnoozeMin ? ": at " + (vescAppConfig.offMinutes - swSettings.ledSnoozeMin) + " min idle" : "")
-                                + "). BREATHE / DIM / DARK: brightness; NORMAL: idle look; an animation uses the idle colors (SIMPLE) or its own (ADVANCED)."
+                                + "). BREATHE / DIM / DARK: brightness; NORMAL: idle look."
                         }
 
                         // rf84: Refloat's riding status bar (Thor etc.; an SLCM
@@ -15210,7 +15210,7 @@ Item {
             ["◔", "HOME SCREEN", "MAIN VIEW", "Speed, duty, current; views tilt with the board. Corner: full screen. H/C: motor / ESC heat. Bulb: lights (hold: LIGHT CONTROL). Pencil hold: EDIT LAYOUT (move, remove, add parts). POSI / DMF: Refloat's Treat Both Sensors as One / Disable Moving Faults."],
             ["≡", "PULL-UP SHEET", "SWIPE UP", "Drag up for TUNES, CONTROL, MIXER, DATA, BOARD STYLE and LEDS. Tap the main view (not HORN) to close."],
             ["♫", "HORN", "HOME + CONTROL", "Hold HORN to beep through the motor (low, safe current). Sound, volume: CONTROL › HORN SETTINGS. HANDS-FREE: kick the tail down 3 times fast while riding."],
-            ["⚙", "RIDE SETTINGS", "SETTINGS › RIDE", "Gear › RIDE. HAPTIC FEEDBACK: warning tone at your duty or speed. PUSHBACK: when and how far the nose lifts. Saved while stopped.", "ride"],
+            ["⚙", "RIDE SETTINGS", "SETTINGS › RIDE", "Gear › RIDE. HAPTIC FEEDBACK: warning tone. PUSHBACK: when and how far the nose lifts. Saved while stopped.", "ride"],
             ["♪", "THE MIXER", "MIXER TAB", "Ten tiles played through the motor: hold one in LIVE. \u266F adds sharps, LABELS shows notes, the corner button goes full screen; sideways = one row of keys."],
             ["●", "RECORD A MELODY", "MIXER › REC", "Hit REC and play: recording starts with your first note. \u266A BEEP adds a controller beep; CLEAR starts over."],
             ["▶", "PLAY & SAVE", "MIXER › PLAY / SAVE", "PLAY to hear it back, SAVE to keep it, DONE to make it the melody your board plays when it boots."],
@@ -20495,6 +20495,10 @@ Item {
             }
         }
         Column {
+            // rf262: drag the ADD window by its title bar (user: it covered the screen)
+            property point d
+            transform: Translate { x: layTray.d.x; y: layTray.d.y }
+            id: layTray
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.bottom: parent.bottom
             anchors.bottomMargin: 0.5 * unit
@@ -20509,10 +20513,19 @@ Item {
                 radius: 0.2 * unit
                 color: "#e60b0718"
                 border.color: swTheme.neonPurple
+                MouseArea {
+                    width: parent.width
+                    height: 0.55 * unit
+                    preventStealing: true
+                    property point p0
+                    property point d0
+                    onPressed: { p0 = mapToItem(layOverlay, mouse.x, mouse.y); d0 = layTray.d; }
+                    onPositionChanged: { var p = mapToItem(layOverlay, mouse.x, mouse.y); layTray.d = Qt.point(d0.x + p.x - p0.x, Math.min(0, d0.y + p.y - p0.y)); }
+                }
                 Text {
                     x: 0.2 * unit
                     y: 0.12 * unit
-                    text: addRep.count ? "ADD: tap or drag out" : "ADD: all shown"
+                    text: addRep.count ? "≡ ADD: tap or drag out" : "≡ ADD: all shown"
                     color: swTheme.neonGreen
                     font.family: "Exan"
                     font.pixelSize: 0.24 * unit
