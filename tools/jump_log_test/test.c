@@ -3,6 +3,7 @@
 #include "../../src/jump_log.h"
 #include <assert.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 static JumpSample ring[JUMP_LOG_N];
@@ -70,6 +71,13 @@ int main(void) {
             }
             assert((p[9] & 0x17) == 0x13);
             assert(get16(&p[4]) == 2000);  // 8000 ERPM / 4
+        }
+        if (got == 0 && getenv("JUMP_LOG_DUMP")) {  // first chunk, for the app's parser test
+            FILE *f = fopen(getenv("JUMP_LOG_DUMP"), "wb");
+            if (f) {
+                fwrite(out, 1, (size_t) n, f);
+                fclose(f);
+            }
         }
         got += c;
     }
