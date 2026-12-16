@@ -26,12 +26,29 @@ headlights at Refloat's riding brightness while riding and its idle
 brightness otherwise, and the status bar brightness (Refloat Cfg › LEDs).
 Lights are switched on in RAM so a "headlights off" saved earlier from the
 app can't keep them dark (nothing is written to EEPROM on this path).
-**Click-click** (not while riding) steps three light levels - headlights
-0 / 60 / 100 %, status bar 30 / 60 / 100 % - with an ACK; the level holds until
-Refloat sends different values. Animations, color and beeper keep their
-saved settings. With the VP block (Refloat Glow, SLCM for Refloat) none of
-this applies and clicks do nothing. The plain ALCM build (`VP=0`) is
-unchanged.
+**Click-click** (not while riding) steps the light levels with an ACK:
+30 % → 60 % → 100 % → headlights off (status bar stays at 30 % for battery
+and footpads) → 30 % ... (headlights / status bar). On stock Refloat the
+level holds until Refloat sends different values. Animations, color and
+beeper keep their saved settings. With the VP block (Refloat Glow, SLCM for
+Refloat) none of this applies and clicks do nothing. The plain ALCM build
+(`VP=0`) is unchanged.
+
+**No light data at all** (SLCM r34+): the VESC answers, but for 5 s no
+reply carries light data - Refloat's LED Mode not External (Refloat then
+answers with empty data), another package (Float...) or no package. The SLCM
+then runs its lights itself: switched on at 60 %, click-click steps the
+levels above. As soon as light data arrives, Refloat's values (or the VP
+block) take over again. With no VESC answer at all the lights stay as they
+are (booting / lost link).
+
+**Power** never depends on the controller (SLCM r36+, like Dado's
+Floatwheel LCM firmware): the press powers the module and the bootloader
+latches it at once; booting ends after the VESC's first answer or after 4 s,
+whichever comes first, so the normal hold-to-off (0.5 s + 1 s with the
+shutdown beeps) always works - also while the board is locked (Refloat
+Lock / Disable Package; letting go early goes back to locked). The button
+held 3 s always powers off (r32+), as a backstop.
 
 Battery gauge colors: white above 55 %, yellow 55-41 %, orange 40-30 %, red
 below 30 %, flashing red at 5 % and below; shown while riding from 40 % down.
@@ -51,18 +68,32 @@ and 13 = the idle headlight %):
 | --- | --- |
 | 15 | magic `0x56` ('V') |
 | 16 | version `1` |
-| 17 | flags: bit0 headlights on, bit1 status bar on, bit2 beeper on, bit3 toggles once per test-beep request (one 160 ms beep) |
+| 17 | flags: bit0 headlights on, bit1 status bar on, bit2 beeper on, bit3 toggles once per test-beep request (one 160 ms beep), bit4 update staged, bit5 headlights dark in snooze, bit6 reserved, bit7 sounds playing on the board (package rf227+, SLCM r43+: counts as activity, the idle countdown starts over) |
 | 18 | idle animation |
 | 19 | riding animation |
 | 20 | dozing (snooze) animation |
 | 21 | boot animation |
 | 22 | shutdown animation |
 | 23-24 | personal color, degrees (0-359), big endian |
+| 25 | battery % from the package's curve, `0xFF` = use the VESC's |
+| 26-33 | CUSTOM animation (SLCM r19-r40; still sent to r41+, which ignore it - the layout never moves) |
+| 34-48 | SLCM r41+: own colors / speed per animation, 3 bytes each for idle, riding, snooze, boot, shutdown: hue 1 / 2, hue 2 / 2, speed in tenths (10 = normal); speed 0 = the animation's built-in colors and speed |
+| 49 | SLCM r41+: riding duty bar from this % (1-85), 0 = 70 % |
+
+The package sends each part only to an SLCM whose revision (from its name,
+`VPBL-r<N>-...`) understands it; an SLCM accepts shorter replies. See
+CLAUDE.md "SLCM update rules".
 
 Animation numbers (`animation_option_t`, all animations enabled):
 0 none, 1 rainbow scan, 2 rainbow mirror, 3 knight rider, 4 rainbow bar,
 5 the fuzz, 6 fire, 7 expanding pulse, 8 imploding pulse, 9 120 scroll,
-10 complementary wave, 11 floatwheel classic, 12 personal scan.
+10 complementary wave, 11 floatwheel classic, 12 personal scan, 13 battery
+gauge (r16+); 14 was CUSTOM (r19-r40).
+
+With own colors (r41+), color 1 is the RGB color of the single-color
+animations (knight rider, personal scan, floatwheel classic) and colors
+1..2 are the hue range of the others; speed runs the whole animation faster
+or slower.
 
 ## Building
 

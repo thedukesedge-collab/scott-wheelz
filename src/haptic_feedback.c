@@ -59,12 +59,12 @@
 #define HORN_MAX_BEEP_STRENGTH 4.0f
 #define HORN_DEFAULT_BEEP_FREQUENCY 495
 // Refloat Glow: the default boot melody, in the custom melody format
-// (pitch level 1-10 = E4..G5, 0 = rest; length in 20 ms units). rf106: Jingle
-// Bells (public domain; same as the app's CLASSICS one), 3.48 s. (rf68-rf105:
-// the rider's "Melody 2".)
+// (pitch level 1-10 = E4..G5, 0 = rest; length in 20 ms units). rf223:
+// "Charge!" (the traditional bugle call, public domain; same as the app's
+// CLASSICS one), 1.56 s. (rf106-rf222: Jingle Bells; rf68-rf105: the
+// rider's "Melody 2".)
 static const uint8_t default_melody[] = {
-    8,  9, 0, 2, 8, 9, 0, 2,  8, 20, 0, 2, 8,  9, 0, 2, 8, 9, 0, 2, 8,
-    20, 0, 2, 8, 9, 0, 2, 10, 9, 0,  2, 6, 14, 0, 2, 7, 4, 0, 2, 8, 42,
+    3, 6, 0, 2, 6, 6, 0, 2, 8, 6, 0, 2, 10, 14, 0, 2, 8, 6, 0, 2, 10, 30,
 };
 
 void haptic_feedback_init(HapticFeedback *hf) {
@@ -82,6 +82,7 @@ void haptic_feedback_init(HapticFeedback *hf) {
     hf->horn_on = false;
     hf->horn_used = false;
     hf->horn_mode = HORN_MODE_BOTH;
+    hf->kick_on = false;
     hf->horn_custom = false;
     hf->melody_active = false;
     hf->melody_beep_step = 0;
@@ -94,6 +95,12 @@ void haptic_feedback_init(HapticFeedback *hf) {
 uint16_t melody_level_hz(uint8_t level) {
     if (level == 0) {
         return 0;
+    }
+    // Refloat Glow rf213: the sharps (black keys) F#4 G#4 A#4 C#5 D#5 F#5
+    // as levels 12-17 (11 is the controller beep), same safe range
+    if (level >= 12 && level <= 17) {
+        static const uint16_t sharp_hz[6] = {370, 415, 466, 554, 622, 740};
+        return sharp_hz[level - 12];
     }
     if (level > 10) {
         level = 10;
@@ -138,7 +145,7 @@ void haptic_feedback_play_melody(
     hf->melody_count = n;
     hf->melody_beep_step = 0;
     // boot melody volume goes down to 0.25 V (app level 1)
-    hf->melody_volume = clampf(volume, 0.2f, 6.0f);
+    hf->melody_volume = clampf(volume, 0.2f, MELODY_MAX_V);  // rf198: 6 V before
     hf->melody_start = time->now;
     hf->melody_active = true;
 }
@@ -149,7 +156,7 @@ void haptic_feedback_live_tone(HapticFeedback *hf, const Time *time, uint8_t lev
     if (hz != hf->live_hz || timer_older(time, hf->live_timer, 0.3f)) {
         hf->live_start = time->now;
     }
-    hf->live_volume = clampf(volume, 0.2f, 6.0f);
+    hf->live_volume = clampf(volume, 0.2f, MELODY_MAX_V);  // rf198: 6 V before
     hf->live_hz = hz;
     hf->live_timer = time->now;
 }
@@ -202,7 +209,32 @@ void haptic_feedback_horn(HapticFeedback *hf, const Time *time, uint8_t req, uin
     hf->horn_on = true;
 }
 
+// rf224: hands-free horn pattern: beep 0.12 s, gap 0.08 s, beep 0.12 s,
+// pause 0.3 s; three times (1.56 s)
+#define KICK_PATTERN_CYCLE 0.62f
+#define KICK_PATTERN_LENGTH 1.56f
+
+void haptic_feedback_horn_pattern(HapticFeedback *hf, const Time *time) {
+    if (hf->horn_budget < KICK_PATTERN_LENGTH * HORN_DRAIN_RIDING * 0.5f) {
+        return;
+    }
+    hf->kick_start = time->now;
+    hf->kick_on = true;
+}
+
+static inline bool kick_active(const HapticFeedback *hf, const Time *time) {
+    return hf->kick_on && !timer_older(time, hf->kick_start, KICK_PATTERN_LENGTH);
+}
+
+static inline bool kick_beep(const HapticFeedback *hf, const Time *time) {
+    float t = fmodf(timer_age(time, hf->kick_start), KICK_PATTERN_CYCLE);
+    return t < 0.12f || (t >= 0.2f && t < 0.32f);
+}
+
 static inline bool horn_active(const HapticFeedback *hf, const Time *time, float max_time) {
+    if (kick_active(hf, time) && hf->horn_budget > 0.0f) {
+        return true;
+    }
     if (!hf->horn_used || hf->horn_budget <= 0.0f || timer_older(time, hf->horn_start, max_time)) {
         return false;
     }
@@ -344,6 +376,11 @@ void haptic_feedback_update(
     const AlertTracker *at,
     const Time *time
 ) {
+    // rf227: sounds (MIXER, melodies, horn) count as activity for the SLCM
+    if (hf->is_playing) {
+        hf->sound_time = time->now;
+    }
+
     // Refloat Glow: tone budget for melodies + live tiles
     float tdt = fminf(timer_age(time, hf->tone_budget_timer), 0.1f);
     hf->tone_budget_timer = time->now;
@@ -414,6 +451,10 @@ void haptic_feedback_update(
         hf->can_change_type = true;
     }
 
+    if (hf->kick_on && !kick_active(hf, time)) {
+        hf->kick_on = false;
+    }
+
     // Refloat Glow: horn heat budget (main loop only)
     float dt = timer_age(time, hf->horn_budget_timer);
     hf->horn_budget_timer = time->now;
@@ -442,7 +483,9 @@ void haptic_feedback_update(
     if (hf->type_playing != HAPTIC_FEEDBACK_NONE) {
         uint8_t beats = get_beats(hf->type_playing);
         if (beats == 0) {
-            should_be_playing = true;
+            // rf224: the hands-free pattern's gaps
+            should_be_playing = hf->type_playing != HAPTIC_FEEDBACK_HORN ||
+                !kick_active(hf, time) || kick_beep(hf, time);
             hf->can_change_type = true;
         } else {
             float period = TONE_LENGTH * beats;
@@ -497,7 +540,7 @@ void haptic_feedback_update(
         // would add a square wave on top of the balance current. rf140: the
         // buzz branches that could never run were removed.
         bool play_buzz = !horn && buzz_strength > 0.0f;
-        if (horn && hf->horn_mode == HORN_MODE_ALT) {
+        if (horn && hf->horn_mode == HORN_MODE_ALT && !kick_active(hf, time)) {
             // beep, pause, beep, ...
             uint32_t step = (uint32_t) (timer_age(time, hf->horn_start) / HORN_ALT_STEP);
             play_beep = play_beep && (step % 2) == 0;

@@ -42,9 +42,10 @@ typedef enum {
     HORN_MODE_BOTH = 3,  // beep and buzz together
 } HornMode;
 
-// Refloat Glow: melodies are up to 8 notes and 4 s long
+// Refloat Glow: melodies are up to 64 notes / rests and 8 s long (rf198, user;
+// 4 s before)
 #define MELODY_MAX_NOTES 64  // notes + rests
-#define MELODY_MAX_LENGTH 4.0f  // whole melody incl. rests (s), = recording window
+#define MELODY_MAX_LENGTH 8.0f  // whole melody incl. rests (s), = recording window
 #define MELODY_MAX_NOTE 2.0f  // one note / one held tile (s); rests are not capped
 #define MELODY_UNIT 0.02f  // note length unit (s)
 // rf133: pitch level 11 = a short beep on the controller's own beeper (Refloat's,
@@ -55,10 +56,15 @@ typedef enum {
 // horn's 4 V on purpose; the app's 1-10 maps to 0.25-2.5 V
 #define BOOT_MELODY_MAX_V 2.5f
 #define BOOT_MELODY_DEFAULT_V 1.5f
+// rf198: hard ceiling for any melody / live tile tone, whatever an app sends:
+// the horn's proven 4 V (bursts), well before the motor twitches or the
+// controller's overcurrent protection trips (was 6 V / unlimited)
+#define MELODY_MAX_V 4.0f
 // Refloat Glow: sound budget shared by melodies and live tiles, so the motor
-// never plays tones for long stretches: 10 s of sound, refilled at half
-// speed while quiet; when it runs out, tones pause until 3 s is back.
-#define TONE_BUDGET 10.0f
+// never plays tones for long stretches: 12 s of sound (rf198: 10 s before,
+// room for an 8 s melody plus a few tiles), refilled at half speed while
+// quiet; when it runs out, tones pause until 3 s is back.
+#define TONE_BUDGET 12.0f
 #define TONE_BUDGET_REFILL 0.5f
 #define TONE_BUDGET_RESUME 3.0f
 
@@ -74,6 +80,7 @@ typedef struct {
     HapticFeedbackType type_playing;
     time_t tone_timer;
     bool is_playing;
+    time_t sound_time;  // rf227: last time a tone sounded (keeps the SLCM awake)
     bool can_change_type;
 
     // Refloat Glow horn: set from the command thread, read in the main loop.
@@ -87,6 +94,9 @@ typedef struct {
     volatile bool horn_on;  // button currently held
     volatile bool horn_used;  // at least one press since boot
     volatile uint8_t horn_mode;  // HornMode of the current press
+    // rf224: hands-free horn (tail kicks): beep-beep x3, started from aux_thd
+    volatile bool kick_on;
+    volatile time_t kick_start;
 
     // Refloat Glow: horn-only sound settings sent by the app (not saved on the
     // board). Until they arrive, the horn uses the haptic config with minimums.
@@ -137,6 +147,10 @@ typedef enum {
 
 // Refloat Glow: start / keep alive / stop the haptic horn.
 void haptic_feedback_horn(HapticFeedback *hf, const Time *time, uint8_t req, uint8_t mode);
+
+// Refloat Glow (rf224): hands-free horn - plays beep-beep, pause, x3 with
+// the horn's sound settings (same limits, budget and priority as the horn).
+void haptic_feedback_horn_pattern(HapticFeedback *hf, const Time *time);
 
 // Refloat Glow: true while the horn is actually sounding (drives the optional
 // external beeper on the PPM pin).

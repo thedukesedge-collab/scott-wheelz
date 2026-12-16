@@ -95,6 +95,13 @@ int board_mode_setup(void **state)
  * events such as button up, footpad changed, and RPM changed do not trigger
  * any state transitions.
  */
+// Refloat Glow (VP): the boot timer takes the first timer id
+#ifdef VP_LIGHT_CONTROL
+#define BM_BOOT_TIMERS 1
+#else
+#define BM_BOOT_TIMERS 0
+#endif
+
 void board_mode_to_idle(void)
 {
     // On button down, transition to booting
@@ -107,6 +114,12 @@ void board_mode_to_idle(void)
 
     event_data_t null_event_data = {0};
 
+#ifdef VP_LIGHT_CONTROL
+    // Refloat Glow: the 4 s boot timer
+    expect_value(set_timer, timeout, BOOT_TIMEOUT);
+    expect_any(set_timer, callback);
+    expect_value(set_timer, repeat, false);
+#endif
     event_queue_call_mocked_callback(EVENT_COMMAND_BOOT, &null_event_data);
 
     assert_int_equal(board_mode_get(), BOARD_MODE_BOOTING);
@@ -187,7 +200,7 @@ void test_board_mode_auto_shutdown(void **state)
 
     // Trigger the timer callback to transition to default mode (assume timer_id
     // 2)
-    call_timer_callback(1, 1000);
+    call_timer_callback(1 + BM_BOOT_TIMERS, 1000);
 
     assert_int_equal(board_mode_get(), BOARD_MODE_IDLE);
     assert_int_equal(board_submode_get(), BOARD_SUBMODE_IDLE_DEFAULT);
@@ -205,7 +218,7 @@ void test_board_mode_auto_shutdown(void **state)
 
     // Trigger the timer callback to transition to shutting down mode (assume
     // timer_id 3)
-    call_timer_callback(2, 1000);
+    call_timer_callback(2 + BM_BOOT_TIMERS, 1000);
 
     assert_int_equal(board_mode_get(), BOARD_MODE_IDLE);
     assert_int_equal(board_submode_get(), BOARD_SUBMODE_IDLE_DOZING);
@@ -223,7 +236,7 @@ void test_board_mode_auto_shutdown(void **state)
 
     // Trigger the timer callback to transition to shutting down mode (assume
     // timer_id 4)
-    call_timer_callback(3, 1000);
+    call_timer_callback(3 + BM_BOOT_TIMERS, 1000);
 
     assert_int_equal(board_mode_get(), BOARD_MODE_IDLE);
     assert_int_equal(board_submode_get(), BOARD_SUBMODE_IDLE_SHUTTING_DOWN);
@@ -236,7 +249,7 @@ void test_board_mode_auto_shutdown(void **state)
 
     // Trigger the timer callback to transition to shutting down mode (assume
     // timer_id 5)
-    call_timer_callback(4, 1000);
+    call_timer_callback(4 + BM_BOOT_TIMERS, 1000);
 
     assert_int_equal(board_mode_get(), BOARD_MODE_OFF);
     assert_int_equal(board_submode_get(), BOARD_SUBMODE_UNDEFINED);
@@ -296,8 +309,6 @@ void step_on_board(void)
     will_return(vesc_serial_get_rpm, 0);
 
     // The code will also disable the idle timer
-    expect_any(is_timer_active, timer_id);
-    will_return(is_timer_active, true);
     expect_any(cancel_timer, timer_id);
     will_return(cancel_timer, LCM_SUCCESS);
 
@@ -342,8 +353,6 @@ void enable_config_mode()
                  (uintmax_t)&expected_state);
 
     // Config mode will disable the idle timer
-    expect_any(is_timer_active, timer_id);
-    will_return(is_timer_active, true);
     expect_any(cancel_timer, timer_id);
     will_return(cancel_timer, LCM_SUCCESS);
 
@@ -364,8 +373,6 @@ void trigger_emergency_fault()
                  (uintmax_t)&expected_state);
 
     // Fault mode will disable the idle timer
-    expect_any(is_timer_active, timer_id);
-    will_return(is_timer_active, true);
     expect_any(cancel_timer, timer_id);
     will_return(cancel_timer, LCM_SUCCESS);
 
@@ -436,8 +443,8 @@ void test_board_mode_duty_cycle(void **state)
     will_return(vesc_serial_get_rpm, 8);
 
     // Riding mode will disable the idle timer
-    expect_any(is_timer_active, timer_id);
-    will_return(is_timer_active, false);
+    expect_any(cancel_timer, timer_id);
+    will_return(cancel_timer, LCM_ERROR);
 
     expect_value(event_queue_push, event, EVENT_BOARD_MODE_CHANGED);
     expected_state.mode = BOARD_MODE_RIDING;
@@ -453,8 +460,8 @@ void test_board_mode_duty_cycle(void **state)
     will_return(vesc_serial_get_rpm, 8);
 
     // Riding mode will disable the idle timer
-    expect_any(is_timer_active, timer_id);
-    will_return(is_timer_active, false);
+    expect_any(cancel_timer, timer_id);
+    will_return(cancel_timer, LCM_ERROR);
 
     expect_value(event_queue_push, event, EVENT_BOARD_MODE_CHANGED);
     expected_state.mode = BOARD_MODE_RIDING;
@@ -489,8 +496,6 @@ void move_board_forward(void)
     will_return(vesc_serial_get_rpm, 100U);
 
     // The code will also disable the idle timer
-    expect_any(is_timer_active, timer_id);
-    will_return(is_timer_active, true);
     expect_any(cancel_timer, timer_id);
     will_return(cancel_timer, LCM_SUCCESS);
 
@@ -557,8 +562,8 @@ void test_board_mode_rpm(void **state)
     will_return(vesc_serial_get_rpm, SLOW_RPM_THRESHOLD + 100);
 
     // Setting RPM checks the idle timer
-    expect_any(is_timer_active, timer_id);
-    will_return(is_timer_active, false);
+    expect_any(cancel_timer, timer_id);
+    will_return(cancel_timer, LCM_ERROR);
 
     rpm_event_data.rpm = SLOW_RPM_THRESHOLD + 100;
     event_queue_call_mocked_callback(EVENT_RPM_CHANGED, &rpm_event_data);
@@ -650,8 +655,6 @@ void test_board_mode_vesc_locked(void **state)
     expected_state.submode = BOARD_SUBMODE_UNDEFINED;
     expect_check(event_queue_push, data, validate_board_mode_event_data,
                 (uintmax_t)&expected_state);
-    expect_any(is_timer_active, timer_id);
-    will_return(is_timer_active, true);
     expect_any(cancel_timer, timer_id);
     will_return(cancel_timer, LCM_SUCCESS);
 
@@ -691,8 +694,6 @@ void test_board_mode_vesc_fault_changed_set_and_clear(void **state)
     expected_state.submode = BOARD_SUBMODE_FAULT_VESC;
     expect_check(event_queue_push, data, validate_board_mode_event_data,
                 (uintmax_t)&expected_state);
-    expect_any(is_timer_active, timer_id);
-    will_return(is_timer_active, true);
     expect_any(cancel_timer, timer_id);
     will_return(cancel_timer, LCM_SUCCESS);
 

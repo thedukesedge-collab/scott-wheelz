@@ -88,6 +88,9 @@
  *       bit5 = headlights dark in snooze
  *       bit6 = power off requested from the app (SLCM r22+; only taken
  *       while idle: the normal shutdown, as when holding the button)
+ *       bit7 = sounds playing on the board (MIXER, melodies, horn; package
+ *       rf227+, SLCM r43+): counts as activity, so idle doesn't snooze /
+ *       power off while someone is playing
  *   18  idle animation      (animation_option_t)
  *   19  riding animation
  *   20  dozing ("snooze") animation
@@ -98,16 +101,22 @@
  *   25  battery % from the package's battery curve (0-100), 0xFF = none:
  *       use the VESC's (optional, newer packages)
  *
- *   26-33 CUSTOM animation parameters (package rf71+, to SLCM r19+ only)
+ *   26-33 CUSTOM animation parameters (package rf71+, to SLCM r19+ only;
+ *       ignored from r41 - CUSTOM removed - but still sent, never reused)
+ *   34-48 r41+: own colors / speed per animation, 3 bytes each in the
+ *       order of 18-22 (idle, riding, snooze, boot, shutdown): hue 1 / 2,
+ *       hue 2 / 2, speed in tenths (10 = built-in); speed 0 = built-in
+ *       colors and speed (package rf195+, to SLCM r41+ only)
+ *   49  r41+: riding duty bar from this %, 0 = 70 %
  *
- * The whole reply is 25 (26) bytes, 33 (34) with the CUSTOM block, inside
- * MAX_PACKET_LENGTH (40; 32 before r19). */
+ * The whole reply is 25 (26) bytes, 33 (34) with the CUSTOM block, 50 with
+ * the r41 block, inside MAX_PACKET_LENGTH (52; 40 r19-r40, 32 before). */
 #define VP_BLOCK_OFFSET 15U
 #define VP_BLOCK_MAGIC 0x56U
 #define VP_BLOCK_VERSION 1U
 #define VP_REPLY_MIN_LENGTH 25U
 #define VP_BATTERY_OFFSET 25U
-#define VP_CUSTOM_OFFSET 26U // 8 bytes: CUSTOM animation (reply 34 bytes)
+#define VP_STYLE_OFFSET 34U // r41: 15 bytes row_style + duty_from (reply 50 bytes)
 #define VP_FLAG_HEADLIGHTS 0x01U
 #define VP_FLAG_STATUS_LEDS 0x02U
 #define VP_FLAG_BEEP 0x04U
@@ -115,6 +124,7 @@
 #define VP_FLAG_UPDATE 0x10U    // firmware update staged: hand over to the bootloader
 #define VP_FLAG_DOZE_DARK 0x20U // headlights off in snooze (no breathing)
 #define VP_FLAG_POWER_OFF 0x40U // app asks for a shutdown (button-hold equivalent)
+#define VP_FLAG_ACTIVITY 0x80U  // r43: sounds playing on the board = activity
 #endif
 #endif
 
@@ -127,7 +137,7 @@
 
 #define START_BYTE 0x02
 #define END_BYTE 0x03
-#define MAX_PACKET_LENGTH 40 // VP reply with the CUSTOM block: 34
+#define MAX_PACKET_LENGTH 52 // VP reply with the r41 block: 50
 #define MAX_OUTSTANDING_PACKETS 5
 // Millidegrees - 0.02 degrees was the original float threshold.
 #define SIGNIFICANT_CHANGE(x, y) ((((x) > (y)) ? ((x) - (y)) : ((y) - (x))) > 20)
@@ -179,11 +189,22 @@ static uint8_t headlight_remote_baseline = LCM_BASELINE_UNSET;
 static uint8_t status_remote_baseline = LCM_BASELINE_UNSET;
 #else
 // Stock Refloat (no VP block): Refloat's brightness drives the lights from
-// the first poll. A click-click level (1-3, 0 = follow Refloat) overrides it
-// until Refloat's values change. Levels: headlights 0/60/100 %, status bar
-// 30/60/100 %.
+// the first poll. A click-click level (1-4, 0 = follow Refloat) overrides it
+// until Refloat's values change. No light data at all (Refloat's LED Mode not
+// External, another package, no package): lights on at level 2, and
+// click-click steps the levels the same way. Levels (headlights / status
+// bar): 1 = 30/30 %, 2 = 60/60 %, 3 = 100/100 %, 4 = headlights off (the
+// status bar stays at 30 % for battery and footpads), then 1 again.
 #define LCM_POLL_HEADLIGHT_IDLE_BRIGHTNESS_OFFSET 13
-static const uint8_t stock_level_pct[2][4] = {{0U, 0U, 60U, 100U}, {0U, 30U, 60U, 100U}};
+#define STOCK_LEVELS 4U
+#define STOCK_DEFAULT_LEVEL 2U
+static const uint8_t stock_level_pct[2][STOCK_LEVELS + 1U] = {{0U, 30U, 60U, 100U, 0U},
+                                                              {0U, 30U, 60U, 100U, 30U}};
+// polls (250 ms, VESC answering) since the last reply with light data; from
+// NO_LIGHT_DATA_POLLS (5 s: longer than a package restart) on, the SLCM runs
+// its lights itself
+#define NO_LIGHT_DATA_POLLS 20U
+static uint8_t no_light_data_polls = 0U;
 static uint8_t stock_level = 0U;
 static uint32_t stock_key = 0xFFFFFFFFU; // Refloat's last 3 brightness bytes
 #endif
@@ -235,6 +256,7 @@ lcm_status_t vesc_serial_init(void)
 #else
     stock_level = 0U;
     stock_key = 0xFFFFFFFFU;
+    no_light_data_polls = 0U;
 #endif
 #ifdef VP_LIGHT_CONTROL
     vp_test_beep_last = 0xFFU;
@@ -768,13 +790,21 @@ static bool_t vp_apply_animation(animation_option_t *setting, uint8_t value)
  */
 static void vp_enter_bootloader(void)
 {
-    uint32_t entry = *(volatile const uint32_t *)0x0800001CU;
+    uint32_t entry;
 
+    // r40: the vector table offset (0x600, set in SystemInit) also moves
+    // reads of the first flash bytes on this chip, so slot 7 read back as
+    // the app's own (empty) one: "no bootloader". Read it - and enter the
+    // bootloader - with the offset back at 0, interrupts off.
+    __disable_irq();
+    FLASH->INT_VEC_OFFSET = 0U;
+    entry = *(volatile const uint32_t *)0x0800001CU;
     if (((entry & 1U) == 0U) || (entry < 0x08000000U) || (entry >= 0x08000600U))
     {
+        FLASH->INT_VEC_OFFSET = VECT_TAB_OFFSET;
+        __enable_irq();
         return; // no bootloader on this LCM
     }
-    __disable_irq();
     headlights_hw_set_brightness(0U);
     buzzer_off();
     // Stop our 1 ms tick and drop a tick that may already be pending: the
@@ -856,9 +886,24 @@ static void vp_apply_block(const uint8_t *block, settings_t *settings)
 #ifdef LCM_BOOTLOADER
     // Update staged (the package only sets this while the board isn't
     // running); only taken while idle - never while riding or booting
-    if (((flags & VP_FLAG_UPDATE) != 0U) && (board_mode_get() == BOARD_MODE_IDLE))
+    if ((flags & VP_FLAG_UPDATE) != 0U)
     {
-        vp_enter_bootloader();
+        static bool_t vp_update_nack = false;
+
+        event_type_t why = EVENT_COMMAND_NACK; // two short beeps: not idle
+
+        if (board_mode_get() == BOARD_MODE_IDLE)
+        {
+            vp_enter_bootloader(); // returns only without a bootloader
+            why = EVENT_COMMAND_ACK;  // one long beep: no bootloader found
+        }
+        // r39/r40 (bench diagnostic): asked to update but didn't hand over -
+        // one beep per power-up, telling why
+        if (!vp_update_nack)
+        {
+            vp_update_nack = true;
+            event_queue_push(why, NULL);
+        }
     }
 #endif
 
@@ -867,6 +912,11 @@ static void vp_apply_block(const uint8_t *block, settings_t *settings)
     if (((flags & VP_FLAG_POWER_OFF) != 0U) && (board_mode_get() == BOARD_MODE_IDLE))
     {
         event_queue_push(EVENT_COMMAND_SHUTDOWN, NULL);
+    }
+
+    if ((flags & VP_FLAG_ACTIVITY) != 0U)
+    {
+        board_mode_activity();
     }
 
     // Test beep: the app toggles bit 3; the first block only records it
@@ -879,6 +929,36 @@ static void vp_apply_block(const uint8_t *block, settings_t *settings)
         }
         vp_test_beep_last = flags;
     }
+}
+#endif
+
+#ifdef VP_LIGHT_CONTROL
+/**
+ * @brief Lights without the VP block: stock Refloat's values (or, with no
+ * light data, none), overridden by a click-click level
+ *
+ * Lights are switched on here (RAM only, never saved) so a "headlights off"
+ * saved from the app can't keep them dark without the app.
+ */
+static void stock_lights(settings_t *settings, uint8_t head, uint8_t status)
+{
+    vp_battery_level = -1; // no VP block (any more): the VESC's battery %
+    vp_test_beep_last = 0xFFU; // = no VP block (a later one records, no beep)
+    if (stock_level != 0U)
+    {
+        head = stock_level_pct[0][stock_level];
+        status = stock_level_pct[1][stock_level];
+    }
+    if (!settings->enable_headlights || !settings->enable_status_leds)
+    {
+        settings->enable_headlights = true;
+        settings->enable_status_leds = true;
+        event_queue_push(EVENT_COMMAND_TOGGLE_LIGHTS, NULL);
+    }
+    vp_apply_brightness(head, &settings->headlight_brightness,
+                        COMMAND_PROCESSOR_CONTEXT_HEADLIGHT_BRIGHTNESS);
+    vp_apply_brightness(status, &settings->status_brightness,
+                        COMMAND_PROCESSOR_CONTEXT_STATUS_BAR_BRIGHTNESS);
 }
 #endif
 
@@ -905,6 +985,9 @@ void process_comm_custom_app_data(const uint8_t *payload, uint8_t packet_length)
     }
 
     settings = settings_get();
+#ifdef VP_LIGHT_CONTROL
+    no_light_data_polls = 0U; // light data from Refloat
+#endif
 
     {
         bool_t new_locked = (payload[LCM_POLL_STATE_OFFSET] & LCM_STATE_MASK) == LCM_STATE_DISABLED;
@@ -932,13 +1015,15 @@ void process_comm_custom_app_data(const uint8_t *payload, uint8_t packet_length)
                             COMMAND_PROCESSOR_CONTEXT_STATUS_BAR_BRIGHTNESS);
         vp_apply_block(&payload[VP_BLOCK_OFFSET], settings);
 
-        // CUSTOM animation parameters (package rf71+)
-        if ((packet_length >= VP_CUSTOM_OFFSET + sizeof(settings->custom_anim)) &&
-            (memcmp(settings->custom_anim, &payload[VP_CUSTOM_OFFSET],
-                    sizeof(settings->custom_anim)) != 0))
+        // r41: own colors / speed per animation + duty bar start (row_style
+        // and duty_from are next to each other in settings_t); older
+        // packages don't send them: kept as they are
+        if ((packet_length >= VP_STYLE_OFFSET + sizeof(settings->row_style) + 1U) &&
+            (memcmp(settings->row_style, &payload[VP_STYLE_OFFSET],
+                    sizeof(settings->row_style) + 1U) != 0))
         {
-            memcpy(settings->custom_anim, &payload[VP_CUSTOM_OFFSET],
-                   sizeof(settings->custom_anim));
+            memcpy(settings->row_style, &payload[VP_STYLE_OFFSET],
+                   sizeof(settings->row_style) + 1U);
             vp_save_countdown = VP_SAVE_POLLS;
             event_queue_push(EVENT_COMMAND_TOGGLE_LIGHTS, NULL);
         }
@@ -951,15 +1036,11 @@ void process_comm_custom_app_data(const uint8_t *payload, uint8_t packet_length)
                                : -1;
         return;
     }
-    vp_battery_level = -1; // no VP block (any more): the VESC's battery %
-    vp_test_beep_last = 0xFFU; // = no VP block (a later one records, no beep)
     {
         // Stock Refloat: its Lights On/Off and LED brightness drive the
         // SLCM - headlights at the riding level while riding, the idle level
         // otherwise, and the status bar. A click-click level overrides them
-        // until Refloat sends different values. Lights are switched on here
-        // (RAM only, never saved) so a "headlights off" saved from the app
-        // can't keep them dark on stock Refloat.
+        // until Refloat sends different values.
         uint32_t key = payload[LCM_POLL_HEADLIGHT_BRIGHTNESS_OFFSET] |
                        ((uint32_t)payload[LCM_POLL_HEADLIGHT_IDLE_BRIGHTNESS_OFFSET] << 8) |
                        ((uint32_t)payload[LCM_POLL_STATUS_BRIGHTNESS_OFFSET] << 16);
@@ -973,21 +1054,7 @@ void process_comm_custom_app_data(const uint8_t *payload, uint8_t packet_length)
             stock_key = key;
             stock_level = 0U;
         }
-        if (stock_level != 0U)
-        {
-            head = stock_level_pct[0][stock_level];
-            status = stock_level_pct[1][stock_level];
-        }
-        if (!settings->enable_headlights || !settings->enable_status_leds)
-        {
-            settings->enable_headlights = true;
-            settings->enable_status_leds = true;
-            event_queue_push(EVENT_COMMAND_TOGGLE_LIGHTS, NULL);
-        }
-        vp_apply_brightness(head, &settings->headlight_brightness,
-                            COMMAND_PROCESSOR_CONTEXT_HEADLIGHT_BRIGHTNESS);
-        vp_apply_brightness(status, &settings->status_brightness,
-                            COMMAND_PROCESSOR_CONTEXT_STATUS_BAR_BRIGHTNESS);
+        stock_lights(settings, head, status);
     }
 #else
     apply_lcm_brightness(&headlight_remote_baseline, payload[LCM_POLL_HEADLIGHT_BRIGHTNESS_OFFSET],
@@ -1001,10 +1068,11 @@ void process_comm_custom_app_data(const uint8_t *payload, uint8_t packet_length)
 
 #ifdef VP_LIGHT_CONTROL
 /**
- * @brief Click-click on stock Refloat: next light level (1, 2, 3, 1, ...)
+ * @brief Click-click without the VP block: next light level (1, 2, 3, 4 =
+ * headlights off, 1, ...)
  *
  * Only without the VP block (with it, the app sets the lights) and never
- * while riding. Takes effect with the next poll reply (<= 250 ms).
+ * while riding. Takes effect with the next poll (<= 250 ms).
  *
  * @return true if the level changed
  */
@@ -1015,7 +1083,7 @@ bool_t vesc_serial_stock_level_step(void)
     {
         return false;
     }
-    stock_level = (stock_level >= 3U) ? 1U : (uint8_t)(stock_level + 1U);
+    stock_level = (stock_level >= STOCK_LEVELS) ? 1U : (uint8_t)(stock_level + 1U);
     return true;
 }
 #endif
@@ -1205,6 +1273,28 @@ TIMER_CALLBACK(vesc_serial, tx)
         else
         {
             settings_save();
+        }
+    }
+
+    // The VESC answers, but no light data for 5 s (Refloat's LED Mode not
+    // External, another package, no package): the SLCM runs its lights
+    // itself - on at level 2, click-click steps the levels. Light data
+    // again: Refloat's values (or the VP block) take over. With no answer
+    // at all the lights stay as they are (booting / lost link handle that).
+    if (vesc_alive)
+    {
+        if (no_light_data_polls < NO_LIGHT_DATA_POLLS)
+        {
+            no_light_data_polls++;
+        }
+        else
+        {
+            if (stock_level == 0U)
+            {
+                stock_level = STOCK_DEFAULT_LEVEL;
+            }
+            stock_key = 0xFFFFFFFFU; // Refloat's values again: follow them
+            stock_lights(settings_get(), 0U, 0U);
         }
     }
 #endif

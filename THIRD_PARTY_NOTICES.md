@@ -11,6 +11,7 @@ advice. Anything marked **NEEDS REVIEW** has not been fully checked yet.
 |---|---|---|---|---|
 | Refloat v1.2.3 | everything not listed below | Lukáš Hrázký, Mitch Lustig, Dado Mista, Nico Aleman, Benjamin Vedder and contributors | GPL-3.0-or-later | OK (same license) |
 | VESC package library | `vesc_pkg_lib/` | Benjamin Vedder and contributors | GPL-3.0-or-later (as shipped with Refloat) | OK |
+| "RFG Battery Digits" font (battery bar) | `tools/fonts/RFGBatteryDigits-Regular.ttf`, embedded in `ui.qml.in` | 2018 The Orbitron Project Authors (Orbitron; modified: subset, renamed) | SIL OFL 1.1 (`tools/fonts/OFL-Orbitron.txt`); copyright and license kept in the font's name table; Reserved Font Name "Orbitron" not used | OK (OFL allows bundling with software; reviewed rf197) |
 
 ## Light module firmware (`SLCM.hex`, `ALCM_VP.hex`, `ALCM_VP_app.bin`)
 

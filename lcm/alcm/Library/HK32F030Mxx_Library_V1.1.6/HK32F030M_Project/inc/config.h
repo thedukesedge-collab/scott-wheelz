@@ -36,6 +36,7 @@
 #define IDLE_DEFAULT_TIMEOUT (2 * 60 * 1000)  // Time before transitioning to dozing idle
 #define IDLE_DOZING_TIMEOUT (8 * 60 * 1000)   // Time before transitioning to shutting down
 #define IDLE_SHUTTING_DOWN_TIMEOUT (1 * 1000) // Time allowed to abort shutdown
+#define BOOT_TIMEOUT (4 * 1000)               // Refloat Glow (VP): booting ends after this, VESC or not
 
 //------------------------------------------------------------------------------
 // Ride mode configuration 
@@ -62,7 +63,11 @@
 // Currently all 21 are in use (48 subscriptions across 27 distinct events);
 // exceeding this faults loudly at init with EMERGENCY_FAULT_OVERFLOW.
 #define MAX_SUBSCRIPTIONS 21U
-#define MAX_TIMERS 8U         // Maximum number of system timers
+// Refloat Glow (r38): 12, was 8 - r36's 4 s boot timer made a 9th at boot;
+// a full table fails silently (set_timer returns INVALID_TIMER_ID), which
+// left the idle timer unset: stuck in IDLE_ACTIVE (battery, no idle
+// animation). 16 bytes of RAM each, no flash.
+#define MAX_TIMERS 12U        // Maximum number of system timers
 
 // Headlights configuration
 #define HEADLIGHTS_ENABLE_DOZING 1          // Enable dozing animation for headlights

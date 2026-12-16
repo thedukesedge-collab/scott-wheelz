@@ -64,4 +64,11 @@ bool_t board_mode_fault_is_quiet(void)
 {
     return (bool_t)0;
 }
+
+/**
+ * @brief Mock of board_mode_activity (Refloat Glow, SLCM r43): no-op.
+ */
+void board_mode_activity(void)
+{
+}
 #endif

@@ -24,7 +24,6 @@
 #include "config.h"
 #include "lcm_types.h"
 
-#define FIRST_TIMER_ID (INVALID_TIMER_ID + 1U)
 
 /**
  * @struct timer
@@ -44,7 +43,7 @@ typedef struct
 } timer_t;
 
 // Static variables
-static timer_id_t next_timer_id = FIRST_TIMER_ID; // used to generate unique IDs
+static timer_id_t next_timer_id; // last id handed out (timer_init)
 static timer_t timers[MAX_TIMERS] = {0};
 
 // Forward declarations
@@ -58,7 +57,7 @@ lcm_status_t timer_init(void)
     lcm_status_t status = LCM_SUCCESS;
 
     // Initialize the timer module
-    next_timer_id = FIRST_TIMER_ID;
+    next_timer_id = INVALID_TIMER_ID;
     memset(timers, 0, sizeof(timers));
 
     // Subscribe to the system tick event
@@ -127,31 +126,21 @@ timer_t *find_available_timer(void)
  */
 timer_id_t find_next_timer_id(void)
 {
-    // next_timer_id is a uint8_t and wraps at 256 - skip INVALID_TIMER_ID
-    // (0) whenever we land on it, otherwise a live timer would be assigned
-    // the same id every other function treats as "no timer", permanently
-    // orphaning its slot.
+    // Refloat Glow (SLCM r42): ids are 32-bit and only ever count up, so an
+    // id is never handed out twice while the LCM is on (it would take years
+    // of timers to wrap). Modules keep the id of a timer after it has fired
+    // or been cancelled; with the old 8-bit ids that stale id came round
+    // again after ~255 new timers and then matched someone else's live
+    // timer - the button's debounce check then saw "already running" and
+    // the button (hold-to-off, 3 s hard off) went dead until a restart.
+    next_timer_id++;
     if (next_timer_id == INVALID_TIMER_ID)
     {
         next_timer_id++;
     }
-
-    const timer_t *timer = find_timer_by_id(next_timer_id);
-    while (timer != NULL)
-    {
-        next_timer_id++;
-        if (next_timer_id == INVALID_TIMER_ID)
-        {
-            next_timer_id++;
-        }
-        timer = find_timer_by_id(next_timer_id);
-    }
     return next_timer_id;
 }
 
-/**
- * @brief Generates a unique ID for a timer and starts the timer.
- */
 timer_id_t set_timer(uint32_t timeout, void (*callback)(uint32_t), bool_t repeat)
 {
     timer_id_t timer_id = find_timer_id_by_callback(callback);

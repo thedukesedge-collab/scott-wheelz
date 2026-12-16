@@ -1322,6 +1322,36 @@ static void aux_thd(void *arg) {
         }
         leds_update(&d->leds, &d->state, d->footpad.state);
 
+        // rf205: MAX AIR - free fall on the accelerometer while balancing.
+        // Reads only; nothing here changes riding.
+        if (VESC_IF->imu_get_accel) {
+            float acc[3];
+            VESC_IF->imu_get_accel(acc);
+            float g = sqrtf(acc[0] * acc[0] + acc[1] * acc[1] + acc[2] * acc[2]);
+            air_time_update(
+                &d->air_time,
+                VESC_IF->system_time(),
+                d->state.state == STATE_RUNNING && d->state.mode == MODE_NORMAL,
+                g
+            );
+        }
+
+        // rf224: hands-free horn - three quick tail kicks while riding. Reads
+        // the pitch only; the horn itself is the normal horn (same limits).
+        {
+            bool balancing = d->state.state == STATE_RUNNING && d->state.mode == MODE_NORMAL;
+            if (kick_horn_update(
+                    &d->kick_horn,
+                    VESC_IF->system_time(),
+                    balancing && (d->kick_cfg & 1),
+                    d->motor.abs_erpm > KICK_HORN_MIN_ERPM,
+                    d->imu.pitch * d->motor.erpm_sign,
+                    kick_horn_threshold((d->kick_cfg >> 1) & 3)
+                )) {
+                haptic_feedback_horn_pattern(&d->haptic_feedback, &d->time);
+            }
+        }
+
         // store odometer if we've gone more than 200m
         if (d->state.state != STATE_RUNNING && VESC_IF->mc_get_odometer() > d->odometer + 200 &&
             flash_begin(d)) {
@@ -1459,7 +1489,9 @@ static void horn_settings_load(Data *d) {
     uint32_t boot_v = (w0 >> 18) & 0x1F;
     // older saves had none: the horn beep volume, capped
     d->boot_melody_volume = boot_v ? boot_v * 0.1f : fminf(beep, BOOT_MELODY_MAX_V);
-    haptic_feedback_horn_settings(&d->haptic_feedback, beep, w1 >> 16, buzz, w1 & 0xFFFF);
+    // rf224: the hands-free horn byte sits above the buzz frequency (<= 150)
+    d->kick_cfg = (w1 >> 8) & 7;
+    haptic_feedback_horn_settings(&d->haptic_feedback, beep, w1 >> 16, buzz, w1 & 0xFF);
 }
 
 static void horn_settings_queue_save(Data *d, uint32_t w0, uint32_t w1) {
@@ -1489,10 +1521,11 @@ static void horn_settings_queue_save(Data *d, uint32_t w0, uint32_t w1) {
 // words (80-83, right after the 80-word config). Saved like the horn
 // settings: 2 s after the last change, never while riding.
 #define LCM_VP_EEPROM_ADDR 80  // 4 words: 80-83
-// rf71: + 2 words for the CUSTOM animation, 125-126 (122-124 were the B1
-// horn layout, migrated long ago; 127 left free)
+// rf71: + 2 words for the CUSTOM animation, 125-126, rf114: 127 colors;
+// rf195: 122-124 SLCM per-animation colors / speed (122-124 were the B1 horn
+// layout, migrated at load long ago; the words carry their own magic)
 static int lcm_vp_eeprom_addr(int i) {
-    return i < 4 ? LCM_VP_EEPROM_ADDR + i : 125 + i - 4;
+    return i < 4 ? LCM_VP_EEPROM_ADDR + i : i < 7 ? 125 + i - 4 : 122 + i - 7;
 }
 
 static void lcm_vp_load(Data *d) {
@@ -1578,9 +1611,9 @@ static int battery_cells(void) {
 }
 
 // reply: 101, 129, 0, enabled, resistance, 11 points, cells, pack voltage
-// (u16, 0.1 V), battery % (0xFF = off)
+// (u16, 0.1 V), battery % (0xFF = off), pick (u16, rf204; see battery_curve.h)
 static void battery_curve_reply(Data *d) {
-    uint8_t b[3 + BATTERY_CURVE_SET_LENGTH + 4];
+    uint8_t b[3 + BATTERY_CURVE_SET_LENGTH + 4 + BATTERY_CURVE_PICK_LENGTH];
     int ind = 0;
     BatteryCurve *bc = &d->battery_curve;
     b[ind++] = 101;
@@ -1595,7 +1628,36 @@ static void battery_curve_reply(Data *d) {
     b[ind++] = dv >> 8;
     b[ind++] = dv & 0xFF;
     b[ind++] = bc->percent;
+    b[ind++] = bc->pick >> 8;
+    b[ind++] = bc->pick & 0xFF;
     VESC_IF->send_app_data(b, ind);
+}
+
+// rf224: 101, 132, version 1, kick_cfg, counted kicks, dip (0.1 deg, s8),
+// threshold (0.1 deg), riding (moving fast enough to fire)
+static void kick_horn_reply(Data *d) {
+    const KickHorn *k = &d->kick_horn;
+    float dev = fminf(fmaxf(k->dev * 10.0f, -127.0f), 127.0f);
+    uint8_t b[] = {
+        101,
+        132,
+        1,
+        d->kick_cfg,
+        k->count,
+        (uint8_t) (int8_t) dev,
+        (uint8_t) (kick_horn_threshold((d->kick_cfg >> 1) & 3) * 10.0f),
+        d->state.state == STATE_RUNNING && d->motor.abs_erpm > KICK_HORN_MIN_ERPM,
+    };
+    VESC_IF->send_app_data(b, sizeof(b));
+}
+
+// rf205: 101, 131, then air_time_pack() (version, seq, best, total, last jumps)
+static void air_time_reply(Data *d) {
+    uint8_t b[2 + AIR_TIME_PACK_LENGTH];
+    b[0] = 101;
+    b[1] = 131;
+    int len = 2 + air_time_pack(&d->air_time, &b[2]);
+    VESC_IF->send_app_data(b, len);
 }
 
 static __attribute__((noinline)) void horn_settings_save_if_due(Data *d) {
@@ -1667,6 +1729,8 @@ static void data_init(Data *d) {
     lcm_fw_init(&d->lcm_fw);
     lcm_vp_load(d);
     battery_curve_init(&d->battery_curve);
+    air_time_init(&d->air_time);
+    kick_horn_init(&d->kick_horn);
     battery_curve_load(d);
     charging_init(&d->charging);
     bms_init(&d->bms);
@@ -1733,8 +1797,11 @@ enum {
     COMMAND_LCM_VP_SETTINGS = 126,  // light settings, 11-23 bytes, see lcm.h / lcm/README.md
     COMMAND_LCM_TEST_BEEP = 127,  // light module (ALCM VP) test beep; [2] = 1: controller beeper
     COMMAND_LCM_FW = 128,  // LCM firmware update relay, see lcm_fw.h
-    COMMAND_LCM_BATTERY = 129,  // battery curve: 0 = get, 1 = set (13 bytes), see battery_curve.h
+    COMMAND_LCM_BATTERY =
+        129,  // battery curve: 0 = get, 1 = set (13 or 15 bytes), see battery_curve.h
     COMMAND_LCM_POWER_OFF = 130,  // rf74-rf76 power off from the app: removed, ignored
+    COMMAND_AIR_TIME = 131,  // rf205: MAX AIR jumps since power-on, see air_time.h
+    COMMAND_KICK_HORN = 132,  // rf224: hands-free horn status; [2] = 1: play it once (test)
     COMMAND_LIVE_TONE = 125,  // melody tiles: u8 pitch level (0 = stop), resent every 100 ms
 
     // commands above 200 are unstable and can change protocol at any time
@@ -2675,6 +2742,7 @@ static __attribute__((noinline)) void lcm_poll(Data *d, unsigned char *buffer, u
     lcm_poll_request(&d->lcm, buffer, len);
     lcm_fw_poll_seen(&d->lcm_fw, &d->time);
     d->lcm.vp_update = lcm_fw_update_flag(&d->lcm_fw, &d->state, &d->time);
+    d->lcm.vp_activity = !timer_older(&d->time, d->haptic_feedback.sound_time, 3.0f);
     d->lcm.vp_battery = battery_curve_update(
         &d->battery_curve,
         VESC_IF->mc_get_input_voltage_filtered(),
@@ -2703,8 +2771,9 @@ static __attribute__((noinline)) bool rm_command(
         return true;
     }
     case COMMAND_HORN_SETTINGS: {
-        // [8] boot melody flags, [9] boot melody volume (0.1 V, rf64)
-        if (len >= 8 && len <= 10) {
+        // [8] boot melody flags, [9] boot melody volume (0.1 V, rf64),
+        // [10] hands-free horn (rf224, see kick_cfg; older apps leave it as is)
+        if (len >= 8 && len <= 11) {
             HapticFeedback *hf = &d->haptic_feedback;
             haptic_feedback_horn_settings(
                 hf,
@@ -2727,7 +2796,11 @@ static __attribute__((noinline)) bool rm_command(
                 d->boot_melody_custom,
                 d->boot_melody_volume
             );
-            d->horn_last_w1 = ((uint32_t) hf->horn_beep_frequency << 16) | hf->horn_buzz_frequency;
+            if (len == 11) {
+                d->kick_cfg = buffer[10] & 7;
+            }
+            d->horn_last_w1 = ((uint32_t) hf->horn_beep_frequency << 16) |
+                ((uint32_t) d->kick_cfg << 8) | hf->horn_buzz_frequency;
             // remember on the board (written later, only if it changed)
             horn_settings_queue_save(d, d->horn_last_w0, d->horn_last_w1);
         } else {
@@ -2813,6 +2886,17 @@ static __attribute__((noinline)) bool rm_command(
         battery_curve_reply(d);
         return true;
     }
+    case COMMAND_AIR_TIME: {
+        air_time_reply(d);
+        return true;
+    }
+    case COMMAND_KICK_HORN: {
+        if (len >= 3 && buffer[2] == 1) {
+            haptic_feedback_horn_pattern(&d->haptic_feedback, &d->time);
+        }
+        kick_horn_reply(d);
+        return true;
+    }
     case COMMAND_LIVE_TONE: {
         if (len == 3) {
             haptic_feedback_live_tone(
@@ -2846,7 +2930,9 @@ static void on_command_received(unsigned char *buffer, unsigned int len) {
         log_error("Invalid Package ID: %u", magicnr);
         return;
     }
-    if (command >= 120 && command <= 130 && rm_command(d, command, buffer, len)) {
+    // rf256: 131 (AIR_TIME) and 132 (KICK_HORN) were added without widening
+    // this range, so the app never got an answer for MAX AIR / hands-free horn
+    if (command >= 120 && command <= 132 && rm_command(d, command, buffer, len)) {
         return;
     }
 

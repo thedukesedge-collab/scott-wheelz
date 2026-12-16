@@ -309,7 +309,7 @@ function addUi() {
     body.rmBlank #boardName, body.rmBlank #lightsOverride { visibility: hidden; }
     #rmShield { display: none; position: absolute; inset: 0; z-index: 15; }
     body.rmBlank #rmShield { display: block; }
-    body.rmModal #rmConnect, body.rmModal #rmDemo, body.rmSim #rmConnect, body.rmSim #rmDemo { display: none; }
+    body.rmModal #rmConnect, body.rmModal #rmDemo, body.rmSim #rmConnect, body.rmSim #rmDemo, body.rmTour #rmConnect, body.rmTour #rmDemo { display: none; }
     #rmDemo { font-size: 12px !important; padding: 7px 16px !important; border-color: #39ff7a !important; color: #39ff7a !important; }
     /* settings tabs: wrap onto two rows instead of running off the window */
     .modal .tabs { flex-wrap: wrap; gap: 6px !important; }
@@ -359,6 +359,9 @@ function addUi() {
   const modalEl = document.getElementById('modal');
   const modalOpen = () => !!(modalEl && modalEl.classList.contains('on'));
   if (modalEl) new MutationObserver(() => document.body.classList.toggle('rmModal', modalOpen())).observe(modalEl, { attributes: true, attributeFilter: ['class'] });
+  // the Onboarding Tour (#tour.on) hides them too: they'd sit on top of its card
+  const tourEl = document.getElementById('tour');
+  if (tourEl) new MutationObserver(() => document.body.classList.toggle('rmTour', tourEl.classList.contains('on'))).observe(tourEl, { attributes: true, attributeFilter: ['class'] });
   // ...and while the SIMULATOR panel is open (close it to see them again)
   const simEl = document.getElementById('sim');
   const simSync = () => document.body.classList.toggle('rmSim', !!(simEl && simEl.classList.contains('on')));
@@ -369,7 +372,8 @@ function addUi() {
     if (link.live) {
       // connected: out of the speedo's way, right after the board name
       const nm = document.getElementById('boardName'), r = (nm || row).getBoundingClientRect(), rr = row.getBoundingClientRect();
-      pill.style.left = Math.round(r.left + (nm ? Math.min(nm.scrollWidth, r.width) : 0) + 10) + 'px';
+      const stp = document.getElementById('tuneStamp'), sr = stp && stp.offsetWidth ? stp.getBoundingClientRect() : null;  // RIDE MODES stamp
+      pill.style.left = Math.round(sr ? sr.right + 10 : r.left + (nm ? Math.min(nm.scrollWidth, r.width) : 0) + 10) + 'px';
       pill.style.transform = 'none';
       pill.style.top = Math.round(rr.top + rr.height / 2 - pill.offsetHeight / 2) + 'px';
       return;
@@ -377,13 +381,15 @@ function addUi() {
     if (link.demo) {
       // demo board running: out of the way - in the board name row when they
       // fit between the name and the edit button, else in the gap under the speedo
-      const nm = document.getElementById('boardName'), ed = document.getElementById('btnEdit');
+      // the name row's buttons: the leftmost visible one (bulb, pencil, gear) is the limit
+      const nm = document.getElementById('boardName'), ed = ['btnBulb', 'btnEdit', 'btnSettings'].map(id => document.getElementById(id)).find(x => x && x.offsetWidth);
       if (nm && ed) {
         const r = nm.getBoundingClientRect(), e = ed.getBoundingClientRect(), rr = row.getBoundingClientRect();
         const w1 = pill.offsetWidth, w2 = demoPill.offsetWidth, h = Math.max(pill.offsetHeight, demoPill.offsetHeight);
         let tw = r.width;
         try { const rg = document.createRange(); rg.selectNodeContents(nm); tw = Math.min(r.width, rg.getBoundingClientRect().width); } catch (x) {}
-        const from = r.left + tw + 10, to = e.left - 8;
+        const stp = document.getElementById('tuneStamp'), sr = stp && stp.offsetWidth ? stp.getBoundingClientRect() : null;
+        const from = Math.max(r.left + tw, sr ? sr.right : 0) + 10, to = e.left - 8;
         if (to - from >= w1 + w2 + 6) {
           const x = Math.round(to - w1 - w2 - 6), top = Math.round(rr.top + rr.height / 2 - h / 2);
           pill.style.transform = demoPill.style.transform = 'none';
@@ -432,20 +438,8 @@ function addUi() {
     }
     demoPill.textContent = link.demo ? '■ STOP' : '▶ DEMO';
     placePill();
-    placeHapNote();
   };
-  // HAPTIC OFF note: top left, just under the board name
-  const placeHapNote = () => {
-    const n = document.getElementById('hapOffNote'), nm = document.getElementById('boardName') || document.getElementById('nameRow');
-    if (!n || !nm || !n.offsetParent || getComputedStyle(n).display === 'none') return;
-    const op = n.offsetParent, p = op.getBoundingClientRect(), r = nm.getBoundingClientRect();
-    const k = op.offsetWidth ? p.width / op.offsetWidth : 1;  // the HUD may be scaled to fit
-    n.style.setProperty('right', 'auto', 'important');
-    n.style.setProperty('transform', 'none', 'important');
-    n.style.setProperty('left', Math.round((r.left - p.left) / k) + 'px', 'important');
-    n.style.setProperty('top', Math.round((r.bottom + 4 - p.top) / k) + 'px', 'important');
-  };
-  window.RF_AFTER_NOTES = () => placeHapNote();
+  // HAPTIC OFF note: placed by RF Glow's own screen (rf182: top left, under the board name)
   refresh();
   setInterval(refresh, 500);
   window.addEventListener('resize', placePill);
@@ -460,27 +454,38 @@ function addUi() {
   initBackup(link, ledSync, toastMsg);
   initWatchdog(link, ledSync, toastMsg);
   initAir(link, toastMsg);
-  // Settings › PREFERENCES › UI: the swipe-up window overlaps the Home
-  // Screen (default) or shrinks it (the old way)
-  const overOn = () => { try { return localStorage.getItem('fpSheetOver') !== '0'; } catch (e) { return true; } };
-  window.RF_OVERLAP = overOn;
+  // Settings › PREFERENCES › UI › overlap: RF Glow's own switch now
+  // (P.sheetOverlap, rf182). The app's old setting (fpSheetOver, on unless
+  // turned off) carries over once.
+  try {
+    const P = window.__simP ? window.__simP() : null;
+    if (P && !localStorage.getItem('fpOverMoved')) {
+      P.sheetOverlap = localStorage.getItem('fpSheetOver') !== '0';
+      localStorage.setItem('fpOverMoved', '1');
+      if (window.__simRender) window.__simRender();
+    }
+  } catch (e) {}
   if (typeof window.applySheet === 'function') window.applySheet();
+  // Settings (RF Glow rf182 / rf247 tabs) next to the app's own: the app's
+  // WATCHDOG (data-tab "wd", the real board) replaces the simulator's (tab 3);
+  // with a board, UPDATES opens the real light module check / update
+  // (lcmui.js; RF Glow package updates: the PACKAGE tab).
   document.getElementById('btnSettings')?.addEventListener('click', () => setTimeout(() => {
-    const pg = document.querySelector('#modalBox [data-pg="1"]');
-    if (!pg || pg.querySelector('#uiCard')) return;
-    const card = document.createElement('div');
-    card.className = 'card'; card.id = 'uiCard';
-    const paint = () => {
-      card.innerHTML = '<b>UI</b><div class="row"><div class="l">Swipe-up window overlaps the Home Screen<small>' + (overOn() ? 'ON: slides over it, the Home Screen keeps its size' : 'OFF: the Home Screen shrinks to make room') + '</small></div><div class="sw' + (overOn() ? ' on' : '') + '" id="uiOver"></div></div>';
-      card.querySelector('#uiOver').onclick = () => {
-        try { localStorage.setItem('fpSheetOver', overOn() ? '0' : '1'); } catch (e) {}
-        paint();
-        if (typeof window.applySheet === 'function') window.applySheet();
-      };
-    };
-    paint();
-    pg.insertBefore(card, pg.firstChild);
-  }, 0));
+    const box = document.getElementById('modalBox');
+    if (!box) return;
+    const simWd = [...box.querySelectorAll('[data-tab="3"]')].find(x => x.textContent === 'WATCHDOG');
+    if (simWd && box.querySelector('[data-tab="wd"]')) simWd.style.display = 'none';
+    const upd = [...box.querySelectorAll('[data-tab="4"]')].find(x => x.textContent === 'UPDATES');
+    if (upd && !upd.dataset.fp) {
+      upd.dataset.fp = '1';
+      upd.addEventListener('click', e => {
+        if (!link.live || typeof window.RF_LCMUI !== 'function') return;  // DEMO: the simulator's page
+        e.stopImmediatePropagation();
+        document.getElementById('modal')?.classList.remove('on');
+        window.RF_LCMUI('updates');
+      }, true);
+    }
+  }, 120));
   // HORN above the swipe-up window: done in the simulator's applySheet().
   // Its layout measures the screen once per window resize, but on the iPhone
   // the safe-area insets (#phone's margin / height) can arrive after the first

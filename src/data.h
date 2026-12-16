@@ -18,6 +18,7 @@
 
 #pragma once
 
+#include "air_time.h"
 #include "alert_tracker.h"
 #include "atr.h"
 #include "battery_curve.h"
@@ -29,6 +30,7 @@
 #include "footpad_sensor.h"
 #include "haptic_feedback.h"
 #include "imu.h"
+#include "kick_horn.h"
 #include "konami.h"
 #include "lcm.h"
 #include "lcm_fw.h"
@@ -81,6 +83,11 @@ typedef struct {
     LcmData lcm;
     LcmFw lcm_fw;  // LCM firmware update relay
     BatteryCurve battery_curve;  // battery % for the LCM status bar
+    AirTime air_time;  // rf205: MAX AIR jumps, counted in aux_thd
+    KickHorn kick_horn;  // rf224: hands-free horn (tail kicks), in aux_thd
+    // rf224: bit 0 on, bits 1-2 sensitivity (0 LOW, 1 MED, 2 HIGH); saved in
+    // the horn settings (high byte of the buzz frequency half of word 1)
+    volatile uint8_t kick_cfg;
     volatile bool battery_save_pending;
     volatile time_t battery_change_time;
     uint32_t battery_saved[4];
