@@ -2639,3 +2639,6 @@ rider releases are tags `v1.3.x-rfN`, never marked "latest".
   LAYOUT) to drag MAX AIR, TOP SPEED, MAX DUTY, MOTOR / ESC temps, the
   footpad, ROLL and PITCH; DONE saves, RESET clears. 121,786 of 122,880
   bytes. UI only.
+
+### EDIT LAYOUT: select, trash, ADD (v1.3.1-rf33)
+- Same as 1.2.3-rf260. 122,511 of 122,880 bytes. UI only.
