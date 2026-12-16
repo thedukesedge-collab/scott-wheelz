@@ -42,3 +42,10 @@
 - Screw slots restored to the original v7 file's shape (5.07 x 9.82 mm slot, same countersink). v4-v6 smoothing had enlarged them slightly; the bottom edge keeps a small chamfer.
 - Bottom face flat. Wing top, lip, ribs, the area between the ribs and the light bar notch unchanged. Near the ends (80-98 mm from center) the inner wing face below the pocket corner is filled up to ~1 mm.
 - Watertight. Print file: `XR_Growler_XRwing_v7_print.stl` (v6 kept)
+
+## v8
+- Wing moved another 3.5 mm away from the tire (toward the footpad); rebuilt from scratch with all the finishing steps re-run.
+- Footpad side: the wing face now drops straight down to a flat bottom with a sharp 90-degree edge along the whole length (no inward taper, no rounding), so the footpad end can butt flush. The light bar relief notch is kept in the middle, also square at the bottom.
+- Where the shift left the wing hanging just past the rail web near each end, a bridge under the wing keeps it solidly attached.
+- Screw slots match the original file (5.07 x 9.82 slot, same countersink; small bottom chamfer). Tire-side end blend, rail-to-wing fillets and base smoothing as in v7. Wing top, lip, ribs and pocket unchanged.
+- Watertight. Print file: `XR_Growler_XRwing_v8_print.stl` (v7 kept)
