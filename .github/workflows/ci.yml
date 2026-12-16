@@ -39,6 +39,10 @@ jobs:
       - name: Light module unit tests
         run: sh tools/lcm_vp_test/run.sh
 
+      # rf263: JUMP LOG flight recorder (src/jump_log.c), host test
+      - name: Jump log unit test
+        run: sh tools/jump_log_test/run.sh
+
       - name: Stack usage report
         if: steps.build.outcome == 'success'
         run: |

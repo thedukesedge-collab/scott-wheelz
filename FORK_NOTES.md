@@ -3172,3 +3172,27 @@ UI only (ui.qml.in + simulator); no firmware change.
   hint move with it. Dropping parts "out" of it still works wherever it is.
 - Simulator: Settings › HOME LAYOUT pills no longer sit over the text.
 - UI only. No board code changed.
+
+### JUMP LOG: a flight recorder for landings (v1.2.3-rf263)
+- User: first step toward landing behavior: record what really happens on a
+  jump before anything about landings is changed.
+- New `src/jump_log.c` / `.h`: the main loop copies values that already
+  exist into a 4 s ring at 50 Hz: balance pitch, setpoint (the angle the
+  board aims for), ERPM, motor current (the largest-size value since the
+  last sample, so a short landing spike is kept), g (from MAX AIR's
+  accelerometer read) and flags (footpads, wheelslip, airborne, balancing).
+- When MAX AIR (rf205) counts a landing, 0.8 s more is recorded and the jump
+  is held for the app: command 133 (header, then 32-sample chunks; offset
+  0xFFFF = done). A held jump nobody downloads is let go after 20 s (5 s
+  after the app's last read). Jumps while one is held are only counted by
+  MAX AIR. The app (FloPilot) downloads, keeps and shows them.
+- Read only: no motor, balance or config writes; the balance loop is
+  unchanged. Cost: one call per loop (a compare, and a 10-byte copy at
+  50 Hz). Memory: its own allocation (2000 B ring + 336 B reply buffer);
+  if the controller has no room for it the log is off (reply says so) and
+  nothing else changes. Freed when the package stops.
+- Command range check widened to 133. No UI in the package (no room); the
+  app has it.
+- Host unit test `tools/jump_log_test` (in CI): sampling rate, kept
+  landing spike, landing index, chunked download, wrong seq, held jumps
+  ignore new landings, release on done / timeout, log off without memory.

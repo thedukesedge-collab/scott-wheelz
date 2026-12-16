@@ -1163,6 +1163,21 @@ static void refloat_thd(void *arg) {
 
         data_recorder_sample(&d->data_record, d, d->time.now);
 
+        // rf263: JUMP LOG - copies values that already exist into its ring
+        // (50 Hz). Reads only; nothing here changes riding.
+        jump_log_sample(
+            &d->jump_log,
+            d->time.now,
+            d->imu.balance_pitch,
+            d->setpoint,
+            d->motor.erpm,
+            d->motor.current,
+            (uint8_t) (d->footpad.state & JUMP_LOG_F_PADS) |
+                (d->state.wheelslip ? JUMP_LOG_F_SLIP : 0) |
+                (d->state.state == STATE_RUNNING && d->state.mode == MODE_NORMAL ? JUMP_LOG_F_RUN
+                                                                                 : 0)
+        );
+
         VESC_IF->sleep_us(d->loop_time_us);
     }
 }
@@ -1328,12 +1343,13 @@ static void aux_thd(void *arg) {
             float acc[3];
             VESC_IF->imu_get_accel(acc);
             float g = sqrtf(acc[0] * acc[0] + acc[1] * acc[1] + acc[2] * acc[2]);
-            air_time_update(
+            uint16_t landed_ms = air_time_update(
                 &d->air_time,
                 VESC_IF->system_time(),
                 d->state.state == STATE_RUNNING && d->state.mode == MODE_NORMAL,
                 g
             );
+            jump_log_air(&d->jump_log, g, d->air_time.airborne, landed_ms);  // rf263
         }
 
         // rf224: hands-free horn - three quick tail kicks while riding. Reads
@@ -1651,6 +1667,31 @@ static void kick_horn_reply(Data *d) {
     VESC_IF->send_app_data(b, sizeof(b));
 }
 
+// rf263: 101, 133, then jump_log_reply() (see jump_log.h). The reply buffer is
+// part of the log's own allocation (no big buffer on this thread's stack)
+static void jump_log_send(Data *d, unsigned char *buffer, unsigned int len) {
+    if (!d->jump_log.ring) {
+        uint8_t b[2 + JUMP_LOG_HEADER];
+        b[0] = 101;
+        b[1] = 133;
+        int n = jump_log_reply(&d->jump_log, NULL, 0, &b[2], JUMP_LOG_HEADER, d->time.now);
+        VESC_IF->send_app_data(b, 2 + n);
+        return;
+    }
+    uint8_t *b = (uint8_t *) &d->jump_log.ring[JUMP_LOG_N];
+    b[0] = 101;
+    b[1] = 133;
+    int n = jump_log_reply(
+        &d->jump_log,
+        len > 2 ? &buffer[2] : NULL,
+        len > 2 ? (int) len - 2 : 0,
+        &b[2],
+        JUMP_LOG_HEADER + JUMP_LOG_CHUNK * JUMP_LOG_SAMPLE_BYTES,
+        d->time.now
+    );
+    VESC_IF->send_app_data(b, 2 + n);
+}
+
 // rf205: 101, 131, then air_time_pack() (version, seq, best, total, last jumps)
 static void air_time_reply(Data *d) {
     uint8_t b[2 + AIR_TIME_PACK_LENGTH];
@@ -1730,6 +1771,8 @@ static void data_init(Data *d) {
     lcm_vp_load(d);
     battery_curve_init(&d->battery_curve);
     air_time_init(&d->air_time);
+    // rf263: JUMP LOG. Its own allocation: no memory = log off, nothing else changes
+    jump_log_init(&d->jump_log, VESC_IF->malloc(JUMP_LOG_ALLOC));
     kick_horn_init(&d->kick_horn);
     battery_curve_load(d);
     charging_init(&d->charging);
@@ -1802,6 +1845,7 @@ enum {
     COMMAND_LCM_POWER_OFF = 130,  // rf74-rf76 power off from the app: removed, ignored
     COMMAND_AIR_TIME = 131,  // rf205: MAX AIR jumps since power-on, see air_time.h
     COMMAND_KICK_HORN = 132,  // rf224: hands-free horn status; [2] = 1: play it once (test)
+    COMMAND_JUMP_LOG = 133,  // rf263: JUMP LOG, see jump_log.h
     COMMAND_LIVE_TONE = 125,  // melody tiles: u8 pitch level (0 = stop), resent every 100 ms
 
     // commands above 200 are unstable and can change protocol at any time
@@ -2890,6 +2934,10 @@ static __attribute__((noinline)) bool rm_command(
         air_time_reply(d);
         return true;
     }
+    case COMMAND_JUMP_LOG: {
+        jump_log_send(d, buffer, len);
+        return true;
+    }
     case COMMAND_KICK_HORN: {
         if (len >= 3 && buffer[2] == 1) {
             haptic_feedback_horn_pattern(&d->haptic_feedback, &d->time);
@@ -2931,8 +2979,9 @@ static void on_command_received(unsigned char *buffer, unsigned int len) {
         return;
     }
     // rf256: 131 (AIR_TIME) and 132 (KICK_HORN) were added without widening
-    // this range, so the app never got an answer for MAX AIR / hands-free horn
-    if (command >= 120 && command <= 132 && rm_command(d, command, buffer, len)) {
+    // this range, so the app never got an answer for MAX AIR / hands-free horn.
+    // rf263: 133 (JUMP_LOG)
+    if (command >= 120 && command <= 133 && rm_command(d, command, buffer, len)) {
         return;
     }
 
@@ -3189,6 +3238,9 @@ static void stop(void *arg) {
     }
     log_msg("Terminating.");
     leds_destroy(&d->leds);
+    if (d->jump_log.ring) {
+        VESC_IF->free(d->jump_log.ring);  // rf263
+    }
     VESC_IF->free(d);
 }
 
