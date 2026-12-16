@@ -74,5 +74,5 @@ void jump_log_air(JumpLog *j, float g, bool airborne, uint16_t landed_ms);
 // and up to JUMP_LOG_CHUNK samples from offset (0 = oldest); offset 0xFFFF = done (let go).
 // Writes the reply after 101, 133 into out (max bytes) and returns its length.
 // Header: version, held, seq (2), air ms (2), hz, count (2), offset (2), n, land index (2),
-// then n samples of JUMP_LOG_SAMPLE_BYTES, all little endian.
+// then n samples of JUMP_LOG_SAMPLE_BYTES, all big endian (u16 / s16).
 int jump_log_reply(JumpLog *j, const uint8_t *req, int req_len, uint8_t *out, int max, float now);

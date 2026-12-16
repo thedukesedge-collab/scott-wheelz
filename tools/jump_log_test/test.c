@@ -7,7 +7,7 @@
 
 static JumpSample ring[JUMP_LOG_N];
 static int get16(const uint8_t *b) {
-    return (int16_t) (b[0] | b[1] << 8);
+    return (int16_t) (b[0] << 8 | b[1]);
 }
 
 int main(void) {
@@ -54,7 +54,7 @@ int main(void) {
     // download it all in chunks
     int got = 0, peak = 0, air_flags = 0, land_flag_end = -1;
     while (got < JUMP_LOG_N) {
-        uint8_t req[4] = {1, 0, (uint8_t) (got & 0xFF), (uint8_t) (got >> 8)};
+        uint8_t req[4] = {0, 1, (uint8_t) (got >> 8), (uint8_t) (got & 0xFF)};
         n = jump_log_reply(&j, req, 4, out, sizeof out, t);
         int c = out[11];
         assert(c > 0 && c <= JUMP_LOG_CHUNK && n == JUMP_LOG_HEADER + c * JUMP_LOG_SAMPLE_BYTES);
@@ -78,7 +78,7 @@ int main(void) {
     // the landing index sits just after the last airborne sample (aux thread lag <= ~2 samples)
     assert(land_idx >= land_flag_end && land_idx <= land_flag_end + 3);
     // wrong seq: no samples
-    uint8_t bad[4] = {7, 0, 0, 0};
+    uint8_t bad[4] = {0, 7, 0, 0};
     n = jump_log_reply(&j, bad, 4, out, sizeof out, t);
     assert(out[11] == 0);
     // held: new landings ignored, the sample stays frozen
@@ -86,7 +86,7 @@ int main(void) {
     jump_log_sample(&j, t + 1, 0, 0, 0, 0, 0);
     assert(j.held && j.air_ms == 600);
     // done -> let go, records again
-    uint8_t done[4] = {1, 0, 0xFF, 0xFF};
+    uint8_t done[4] = {0, 1, 0xFF, 0xFF};
     jump_log_reply(&j, done, 4, out, sizeof out, t + 1);
     assert(!j.held && j.count == 0);
     jump_log_sample(&j, t + 2, 0, 0, 0, 0, 0);

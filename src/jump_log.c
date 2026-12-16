@@ -97,9 +97,9 @@ void jump_log_air(JumpLog *j, float g, bool airborne, uint16_t landed_ms) {
     }
 }
 
-static void put16(uint8_t *b, uint16_t v) {
-    b[0] = v & 0xFF;
-    b[1] = v >> 8;
+static void put16(uint8_t *b, uint16_t v) {  // big endian, like the rest of the VESC protocol
+    b[0] = v >> 8;
+    b[1] = v & 0xFF;
 }
 
 int jump_log_reply(JumpLog *j, const uint8_t *req, int req_len, uint8_t *out, int max, float now) {
@@ -107,9 +107,9 @@ int jump_log_reply(JumpLog *j, const uint8_t *req, int req_len, uint8_t *out, in
         return 0;
     }
     uint16_t off = 0, n = 0;
-    bool want = j->ring && j->held && req_len >= 4 && (uint16_t) (req[0] | req[1] << 8) == j->seq;
+    bool want = j->ring && j->held && req_len >= 4 && (uint16_t) (req[0] << 8 | req[1]) == j->seq;
     if (want) {
-        off = (uint16_t) (req[2] | req[3] << 8);
+        off = (uint16_t) (req[2] << 8 | req[3]);
         if (off == 0xFFFF) {
             let_go(j);  // the app has it
             want = false;
