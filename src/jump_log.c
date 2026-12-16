@@ -79,11 +79,14 @@ void jump_log_sample(
         j->landed = false;
         j->air_ms = j->land_ms;
         j->after = JUMP_LOG_AFTER;
-    } else if (j->after > 0 && --j->after == 0) {
-        j->held = true;
-        j->held_at = now;
-        j->read_at = 0.0f;
-        j->seq++;
+    } else if (j->after > 0) {
+        j->after--;
+        if (j->after == 0) {
+            j->held = true;
+            j->held_at = now;
+            j->read_at = 0.0f;
+            j->seq++;
+        }
     }
 }
 
