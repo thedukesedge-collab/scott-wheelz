@@ -3943,7 +3943,7 @@ renderDmf();
         + '<div style="text-align:center;margin-top:6px"><span class="nb" id="airClr">CLEAR RECORDS</span></div>'
         + (P.dmfNoWarn || P.posiNoWarn ? '<div style="text-align:center;margin-top:10px"><span class="nb" id="noWarnReset">SHOW DMF / POSI WARNINGS AGAIN</span></div>' : '');  // rf212
       card2.innerHTML = '<b>UI</b><div class="row"><div class="l">Swipe-up window overlaps the home screen<small>' + (P.sheetOverlap ? 'ON: slides over it, the home screen keeps its size' : 'OFF: the home screen shrinks to make room') + '</small></div><div class="sw' + (P.sheetOverlap ? ' on' : '') + '" id="uiOver"></div></div>'
-        + '<b style="margin-top:8px">HOME LAYOUT</b><div style="text-align:center"><span class="nb" id="layGo">EDIT LAYOUT</span> <span class="nb" id="layRst">RESET</span></div><p>Move, remove or add home screen parts. Or hold the pencil on the home screen. RESET = the default home screen.</p>';  // rf259
+        + '<b style="margin-top:8px">HOME LAYOUT</b><div style="display:flex;gap:10px;justify-content:center;margin:10px 0 12px"><span class="nb" id="layGo" style="display:inline-block">EDIT LAYOUT</span><span class="nb" id="layRst" style="display:inline-block">RESET</span></div><p>Move, remove or add home screen parts. Or hold the pencil on the home screen. RESET = the default home screen.</p>';  // rf259
       card.querySelectorAll('[data-hx]').forEach(x => x.onclick = () => { P.hudStats = (P.hudStats || 0) ^ (1 << x.dataset.hx); save(); prefs(); layout(); });
       card.querySelectorAll('[data-hl]').forEach(x => x.onclick = () => { P.homeLights = (P.homeLights === undefined ? 7 : P.homeLights) ^ (1 << x.dataset.hl); save(); prefs(); renderLedsSoft(); airDraw(); });
       card.querySelector('#airSw').onclick = () => { P.airShow = !P.airShow; save(); prefs(); layout(); airDraw(); };
@@ -3995,6 +3995,15 @@ function layEditOn() {
   layOv.innerHTML = '<div id="layTray" style="position:absolute;left:10px;right:10px;bottom:16px"><div style="background:rgba(11,7,24,.92);border:1px solid var(--purple);border-radius:8px;padding:6px 8px"><div class="nf" style="color:var(--green);font-size:11px" id="layAddL">ADD</div><div id="layAdd" style="display:flex;flex-direction:column;gap:6px;margin-top:4px;max-height:220px;overflow:auto"></div></div><div class="nf" style="text-align:center;color:var(--green);font-size:10px;margin:8px 0">Tap a part to select it, drag to move, x to remove</div><div style="display:flex;gap:14px;justify-content:center"><div class="pill" id="layR">RESET</div><div class="pill on" id="layD">DONE</div></div></div>';
   app.appendChild(layOv);
   layOv.onpointerdown = e => { if (e.target === layOv) { laySel = ''; draw(); } };
+  { // rf262: drag the ADD window by its title (it covered the screen)
+    const t = $('layTray'), h = $('layAddL'); let dx = 0, dy = 0;
+    h.style.cssText += ';touch-action:none;cursor:move;padding:2px 0';
+    h.onpointerdown = ev => {
+      h.setPointerCapture(ev.pointerId); const sx = ev.clientX - dx, sy = ev.clientY - dy;
+      h.onpointermove = m => { dx = m.clientX - sx; dy = Math.min(0, m.clientY - sy); t.style.translate = dx + 'px ' + dy + 'px'; };
+      h.onpointerup = () => { h.onpointermove = null; };
+    };
+  }
   const boxes = {};
   const draw = () => {
     const a = ar();
@@ -4023,7 +4032,7 @@ function layEditOn() {
       Object.assign(b.style, { left: (x0 - a.left - 4) + 'px', top: (y0 - a.top - 4) + 'px', width: (x1 - x0 + 4) + 'px', height: (y1 - y0 + 4) + 'px' });
     }
     const off = LAYN.filter(g => !layOn(g));
-    $('layAddL').textContent = off.length ? 'ADD: tap, or drag it out' : 'ADD: everything is on the screen';
+    $('layAddL').textContent = off.length ? '≡ ADD: tap, or drag it out' : '≡ ADD: everything is on the screen';
     $('layAdd').innerHTML = off.map(g => '<div data-g="' + g[0] + '" style="display:flex;gap:8px;align-items:center;width:100%;touch-action:none;cursor:grab"><div class="nf" style="flex:none;width:78px;text-align:center;border:1px solid var(--purple);border-radius:5px;padding:5px 0;color:var(--green);font-size:11px">' + g[3] + '</div><div><div class="nf" style="color:#c9a6ff;font-size:10px">+ ' + g[1] + '</div><div style="color:#a89cc8;font-size:10px">' + g[4] + '</div></div></div>').join('');
     // rf261: tap adds it; drag it out of this window and it lands where you let go
     $('layAdd').querySelectorAll('[data-g]').forEach(x => x.onpointerdown = ev => {

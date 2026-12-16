@@ -19934,6 +19934,10 @@ Item {
             }
         }
         Column {
+            // rf262: drag the ADD window by its title bar (user: it covered the screen)
+            property point d
+            transform: Translate { x: layTray.d.x; y: layTray.d.y }
+            id: layTray
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.bottom: parent.bottom
             anchors.bottomMargin: 0.5 * unit
@@ -19948,10 +19952,20 @@ Item {
                 radius: 0.2 * unit
                 color: "#e60b0718"
                 border.color: swTheme.neonPurple
+                MouseArea {
+                    width: parent.width
+                    height: 0.55 * unit
+                    preventStealing: true
+                    property point p0
+                    property point d0
+                    onPressed: { p0 = mapToItem(layOverlay, mouse.x, mouse.y); d0 = layTray.d; }
+                    onPositionChanged: { var p = mapToItem(layOverlay, mouse.x, mouse.y); layTray.d = Qt.point(d0.x + p.x - p0.x, Math.min(0, d0.y + p.y - p0.y)); }
+                }
+                Rectangle { anchors.right: parent.right; anchors.rightMargin: 0.25 * unit; y: 0.24 * unit; width: 0.7 * unit; height: 0.08 * unit; radius: height / 2; color: swTheme.neonPurple }
                 Text {
                     x: 0.2 * unit
                     y: 0.12 * unit
-                    text: addRep.count ? "ADD: tap, or drag it out" : "ADD: everything is on the screen"
+                    text: addRep.count ? "≡ ADD: tap, or drag it out" : "≡ ADD: everything is on the screen"
                     color: swTheme.neonGreen
                     font.family: "Exan"
                     font.pixelSize: 0.24 * unit

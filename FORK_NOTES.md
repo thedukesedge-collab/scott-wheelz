@@ -3165,3 +3165,10 @@ UI only (ui.qml.in + simulator); no firmware change.
   on.
 - Settings › HOME LAYOUT: the pills no longer sit over the text.
 - UI only. No board code changed.
+
+### EDIT LAYOUT: ADD window can be dragged (v1.2.3-rf262)
+- User: the ADD window covered much of the screen. Drag it by its title bar
+  ("≡ ADD", grip on the right) anywhere up the screen; RESET / DONE and the
+  hint move with it. Dropping parts "out" of it still works wherever it is.
+- Simulator: Settings › HOME LAYOUT pills no longer sit over the text.
+- UI only. No board code changed.
