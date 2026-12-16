@@ -3129,3 +3129,17 @@ UI only (ui.qml.in + simulator); no firmware change.
   ends stay inside the same height (the angle shown is still the real one).
 - ROLL view 0.22 unit lower, same left / right place (user).
 - MAX AIR 0.25 unit higher again (user). UI only.
+
+### EDIT LAYOUT: drag home screen parts (v1.2.3-rf259)
+- User (asked rf244, built now that there's room): hold the pencil (tap
+  still renames the board) or Settings › PREFERENCES › HOME LAYOUT › EDIT
+  LAYOUT. Each part gets a dashed green outline; drag it. Groups stay
+  together: MAX AIR, TOP SPEED, MAX DUTY, MOTOR temp (number, engine,
+  gauge, PUSHBACK OFF note), ESC temp (number, gauge), footpad (with POSI /
+  DMF), ROLL, PITCH. DONE saves (setting layoutJson, offsets in screen
+  units so it fits any phone), RESET puts everything back. Up to 8 units
+  each way.
+- Moving is only a drawing offset (Translate): nothing else changes; the
+  speedo, power bar and HORN stay where they are.
+- Onboarding Tour HOME SCREEN text mentions holding the pencil.
+- UI only. No board code changed.

@@ -3105,6 +3105,7 @@ Item {
         property string justUpdated: ""  // rf243: version being installed from UPDATES
         property int homeLights: 7        // rf235: home light buttons shown: 1 ALL, 2 HEAD/TAIL, 4 STATUS
         property bool lightPanel: false   // rf244: LIGHT CONTROL panel open
+        property string layoutJson: "{}"  // rf259: EDIT LAYOUT offsets {group: [dx, dy]} in units
         property int hudStats: 0          // rf238: home extras added back: 1 BATTERY AMPS, 2 PITCH / BALANCE, 4 WH/MI, 8 TILT, 16 PUSHBACK
     }
 
@@ -7549,6 +7550,7 @@ Item {
     property var customConfigWriteButton: null
 
     Component.onCompleted: {
+        try { layOff = JSON.parse(swSettings.layoutJson) || {}; } catch (e) {}  // rf259
         if (typeof confCustomLoader !== typeof undefined) {
             // There is no reliable "config updated" signal, we have to hook onto
             // the VESC Tool custom config buttons (works for QML only, not
@@ -7677,6 +7679,11 @@ Item {
     readonly property bool fsOn: swSettings.fsNeon && !!appWin && !!swipeLock.sv && swipeLock.mine >= 0 && swipeLock.sv.currentIndex === swipeLock.mine
     // rf246: full screen keeps VESC Tool's tab bar and bottom bar, smaller and
     // in the neon look (restored when off, on other tabs and on unload)
+    // rf259: EDIT LAYOUT: home screen groups moved by the rider (offsets in units)
+    property var layOff: ({})
+    property bool layEdit: false
+    function lay(k) { return layOff[k] || [0, 0]; }
+    function laySet(k, x, y) { var o = {}; for (var n in layOff) o[n] = layOff[n]; o[k] = [Math.max(-8, Math.min(8, x)), Math.max(-8, Math.min(8, y))]; layOff = o; }
     property var fsSaved: []
     property var fsCol: ["#ffffff", "#ff6a00"]
     property Component fsGlow: Glow { radius: 5; samples: 11; color: swTheme.neonPurple; spread: 0.1 }
@@ -8357,6 +8364,18 @@ Item {
                                 }
                             }
                             SetupDescription { text: "Lit = shown. Off, the home screen is simpler and the dial gets the room." }
+                        }
+
+                        // rf259: EDIT LAYOUT (also: hold the pencil on the home screen)
+                        SettingsCard {
+                            title: "HOME LAYOUT"
+                            Row {
+                                Layout.alignment: Qt.AlignHCenter
+                                spacing: 0.2 * unit
+                                SwPill { label: "EDIT LAYOUT"; onClicked: { settingsDialog.close(); mainItem.layEdit = true; } }
+                                SwPill { label: "RESET"; onClicked: { mainItem.layOff = {}; swSettings.layoutJson = "{}"; } }
+                            }
+                            SetupDescription { text: "Drag the boxes, temps, footpad, roll and pitch where you like. Or hold the pencil on the home screen." }
                         }
 
                         // rf182: MAX AIR (ported from FloPilot)
@@ -14596,7 +14615,7 @@ Item {
         // quiet attribution line); nothing in the tour touches the board
         readonly property var pages: [
             ["✦", "REFLOAT GLOW", "WELCOME", "Built on Refloat 1.2.3 by Lukáš Hrázký (lukash) and the Refloat community, reimagined with a Neon Future style theme and a bunch of extra features. Swipe through what's new; it takes a minute."],
-            ["◔", "HOME SCREEN", "MAIN VIEW", "Speed, duty and current on the neon speedo. The side and front views tilt with your board, the battery bar shows your real charge. TOP SPEED / MAX DUTY right there (plus MAX AIR). The corner button (top right) switches full screen: VESC Tool's bars get small and neon. The H/C gauges show how close the motor and ESC are to their heat limits. The bulb (next to the gear) switches the head / tail lights; hold it for LIGHT CONTROL (ALL, HEAD/TAIL, STATUS, brightness); pick which show (and add back MAX AIR, battery amps, pitch / balance, WH/MI, TILT or PUSHBACK) in Settings › PREFERENCES. POSI and DMF under the footpad switch Refloat's Treat Both Sensors as One and Disable Moving Faults."],
+            ["◔", "HOME SCREEN", "MAIN VIEW", "Speed, duty and current on the neon speedo. The side and front views tilt with your board, the battery bar shows your real charge. TOP SPEED / MAX DUTY right there (plus MAX AIR). The corner button (top right) switches full screen: VESC Tool's bars get small and neon. The H/C gauges show how close the motor and ESC are to their heat limits. The bulb (next to the gear) switches the head / tail lights; hold it for LIGHT CONTROL (ALL, HEAD/TAIL, STATUS, brightness); pick which show (and add back MAX AIR, battery amps, pitch / balance, WH/MI, TILT or PUSHBACK) in Settings › PREFERENCES. Hold the pencil to drag things where you like (EDIT LAYOUT). POSI and DMF under the footpad switch Refloat's Treat Both Sensors as One and Disable Moving Faults."],
             ["≡", "PULL-UP SHEET", "SWIPE UP", "Drag the sheet up for TUNES, CONTROL, MIXER, DATA, BOARD STYLE and LEDS. Tap anywhere on the main view (except HORN) to put it away."],
             ["♫", "HORN", "HOME + CONTROL", "Hold HORN to beep through the motor (low, safe current). Sound, volume: CONTROL › HORN SETTINGS. HANDS-FREE: kick the tail down 3 times fast while riding."],
             ["⚙", "RIDE SETTINGS", "SETTINGS › RIDE", "Tap the gear, then RIDE. HAPTIC FEEDBACK: the warning tone at your duty or speed. PUSHBACK: when and how much the nose lifts (duty, speed, battery voltage). Both are Refloat's own settings and only save while the board is stopped.", "ride"],
@@ -15310,8 +15329,12 @@ Item {
                         PathSvg {path: "M 10.59 24 L 17.63 32.42 L 6 35 L 10.59 24 M 10.59 24 L 34.39 4 L 41.49 12.42 L 17.69 32.42 M 4 42 L 46 42"}
                     }
 
-                    onClicked: {
-                        editBoardNameDialog.open();
+                    // rf259: tap = board name, hold = EDIT LAYOUT
+                    MouseArea {
+                        anchors.fill: parent
+                        pressAndHoldInterval: 500
+                        onClicked: editBoardNameDialog.open()
+                        onPressAndHold: mainItem.layEdit = true
                     }
                 }
 
@@ -15526,6 +15549,7 @@ Item {
 
                 PeakBox {
                     id: peakSpeedStat
+                    transform: Translate { x: mainItem.lay("top")[0] * unit; y: mainItem.lay("top")[1] * unit }  // rf259
                     anchors.top: parent.top
                     anchors.topMargin: -0.45 * unit  // rf243: centered between the light buttons and the temps
                     anchors.left: parent.left
@@ -15536,6 +15560,7 @@ Item {
 
                 PeakBox {
                     id: peakDutyStat
+                    transform: Translate { x: mainItem.lay("duty")[0] * unit; y: mainItem.lay("duty")[1] * unit }  // rf259
                     anchors.top: parent.top
                     anchors.topMargin: -0.45 * unit  // rf243
                     anchors.right: parent.right
@@ -15548,6 +15573,8 @@ Item {
                 // rf237 (user): MOTOR temp (number, engine, gauge) under TOP SPEED,
                 // ESC under MAX DUTY; the dial sits topBand lower to make room
                 TempGauge {
+                    id: mtGauge
+                    transform: Translate { x: mainItem.lay("mt")[0] * unit; y: mainItem.lay("mt")[1] * unit }  // rf259
                     anchors.left: peakSpeedStat.left
                     anchors.verticalCenter: motorTemp.verticalCenter
                     width: 0.5 * unit
@@ -15558,6 +15585,7 @@ Item {
                 }
                 SwStat {
                     id: motorTemp
+                    transform: Translate { x: mainItem.lay("mt")[0] * unit; y: mainItem.lay("mt")[1] * unit }  // rf259
                     anchors.top: peakSpeedStat.bottom
                     anchors.topMargin: 0.68 * unit  // rf241 / rf243: same place, the box moved up
                     anchors.left: peakSpeedStat.left
@@ -15575,6 +15603,8 @@ Item {
                     value: state.rtData["motor.motor_temp"]
                 }
                 TempGauge {
+                    id: etGauge
+                    transform: Translate { x: mainItem.lay("et")[0] * unit; y: mainItem.lay("et")[1] * unit }  // rf259
                     anchors.right: peakDutyStat.right
                     anchors.verticalCenter: escTemp.verticalCenter
                     width: 0.5 * unit
@@ -15586,6 +15616,7 @@ Item {
                 }
                 SwStat {
                     id: escTemp
+                    transform: Translate { x: mainItem.lay("et")[0] * unit; y: mainItem.lay("et")[1] * unit }  // rf259
                     anchors.top: peakDutyStat.bottom
                     anchors.topMargin: 0.68 * unit  // rf241 / rf243: same place, the box moved up
                     anchors.right: peakDutyStat.right
@@ -15601,6 +15632,7 @@ Item {
                 // under MAX DUTY), from the board's Refloat settings
                 OffNote {
                     visible: rideState.known && !rideState.pushbackOn
+                    transform: Translate { x: mainItem.lay("mt")[0] * unit; y: mainItem.lay("mt")[1] * unit }  // rf259: with MOTOR
                     anchors.top: motorTemp.bottom
                     anchors.topMargin: 0.08 * unit
                     anchors.left: peakSpeedStat.left  // rf171: never past the screen edge
@@ -15621,6 +15653,7 @@ Item {
                 // total / jumps, hold to reset max air
                 PeakBox {
                     id: peakAirStat
+                    transform: Translate { x: mainItem.lay("air")[0] * unit; y: mainItem.lay("air")[1] * unit }  // rf259
                     visible: swSettings.airShow
                     anchors.horizontalCenter: parent.horizontalCenter
                     // rf254 (user): down between TOP SPEED and MAX DUTY, so the board
@@ -15846,6 +15879,7 @@ Item {
 
                         Item {
                             id: footpad
+                            transform: Translate { x: mainItem.lay("foot")[0] * unit; y: mainItem.lay("foot")[1] * unit }  // rf259
                             anchors.left: parent.left
                             anchors.leftMargin: parent.sidePadding
                             width: parent.height
@@ -16109,6 +16143,7 @@ Item {
 
                         Item {
                             id: roll
+                            transform: Translate { x: mainItem.lay("roll")[0] * unit; y: mainItem.lay("roll")[1] * unit }  // rf259
                             anchors.right: parent.right
                             anchors.rightMargin: parent.sidePadding - 0.3 * unit  // rf237: more centered
                             y: 0.22 * unit  // rf258: a little lower (user)
@@ -16336,6 +16371,7 @@ Item {
 
                     Item {
                         id: pitch
+                        transform: Translate { x: mainItem.lay("pitch")[0] * unit; y: mainItem.lay("pitch")[1] * unit }  // rf259
                         // rf238: top-aligned, as tall as the row (shorter without
                         // PITCH / BALANCE); the side view keeps its size and place
                         anchors.top: parent.top
@@ -19766,5 +19802,73 @@ Item {
             text: "\u2714 UPDATE SUCCESSFUL: {{VERSION}}"
         }
         Timer { id: updBannerT; interval: 5000; onTriggered: updBanner.opacity = 0 }
+    }
+    // rf259: EDIT LAYOUT overlay: dashed outline per group, drag to move, DONE saves
+    Item {
+        id: layOverlay
+        anchors.fill: parent
+        z: 900
+        visible: mainItem.layEdit
+        property int tick
+        Timer { interval: 60; repeat: true; running: layOverlay.visible; onTriggered: layOverlay.tick++ }
+        Rectangle { anchors.fill: parent; color: "#80000000" }
+        Repeater {
+            model: [["air", [peakAirStat]], ["top", [peakSpeedStat]], ["duty", [peakDutyStat]], ["mt", [motorTemp, mtGauge]], ["et", [escTemp, etGauge]], ["foot", [footpad]], ["roll", [roll]], ["pitch", [pitch]]]
+            Canvas {
+                readonly property var r: {
+                    layOverlay.tick;
+                    var a = 1e9, b = 1e9, c = -1e9, d = -1e9;
+                    modelData[1].forEach(function (it) {
+                        if (!it || !it.visible) return;
+                        var p = layOverlay.mapFromItem(it, 0, 0), q = layOverlay.mapFromItem(it, it.width, it.height);
+                        a = Math.min(a, p.x, q.x); b = Math.min(b, p.y, q.y); c = Math.max(c, p.x, q.x); d = Math.max(d, p.y, q.y);
+                    });
+                    return [a - 4, b - 4, c - a + 8, d - b + 8];
+                }
+                visible: r[2] > 8
+                x: r[0]
+                y: r[1]
+                width: Math.max(1, r[2])
+                height: Math.max(1, r[3])
+                onWidthChanged: requestPaint()
+                onHeightChanged: requestPaint()
+                onPaint: {
+                    var g = getContext("2d");
+                    g.reset();
+                    g.setLineDash([6, 4]);
+                    g.lineWidth = 2;
+                    g.strokeStyle = swTheme.neonGreen;
+                    g.strokeRect(1, 1, width - 2, height - 2);
+                }
+                MouseArea {
+                    anchors.fill: parent
+                    property point p0
+                    property var o0
+                    onPressed: { p0 = mapToItem(layOverlay, mouse.x, mouse.y); o0 = mainItem.lay(modelData[0]); }
+                    onPositionChanged: {
+                        var p = mapToItem(layOverlay, mouse.x, mouse.y);
+                        mainItem.laySet(modelData[0], o0[0] + (p.x - p0.x) / unit, o0[1] + (p.y - p0.y) / unit);
+                    }
+                }
+            }
+        }
+        Text {
+            anchors.horizontalCenter: parent.horizontalCenter
+            anchors.bottom: layBtns.top
+            anchors.bottomMargin: 0.25 * unit
+            text: "EDIT LAYOUT: drag the outlined parts"
+            color: swTheme.neonGreen
+            font.family: "Exan"
+            font.pixelSize: 0.28 * unit
+        }
+        Row {
+            id: layBtns
+            anchors.horizontalCenter: parent.horizontalCenter
+            anchors.bottom: parent.bottom
+            anchors.bottomMargin: 0.6 * unit
+            spacing: 0.3 * unit
+            SwPill { label: "RESET"; onClicked: mainItem.layOff = {} }
+            SwPill { label: "DONE"; lit: true; onClicked: { swSettings.layoutJson = JSON.stringify(mainItem.layOff); mainItem.layEdit = false; } }
+        }
     }
 }

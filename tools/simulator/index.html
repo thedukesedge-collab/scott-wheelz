@@ -831,7 +831,8 @@ function layout() {
   document.querySelector('#mainBg').style.width = px(rootW);
   for (const el of [$('mainBg'), $('sheet')]) el.style.backgroundSize = Math.max(12, Math.round(0.5 * u)) + 'px ' + Math.max(12, Math.round(0.5 * u)) + 'px';
   applySheet();
-  if (typeof rideNotes === "function") rideNotes();  // rf245: bulb + HAPTIC OFF follow the name row
+  if (typeof rideNotes === "function") rideNotes();
+  if (typeof layApply === "function") layApply();  // rf259  // rf245: bulb + HAPTIC OFF follow the name row
 }
 
 // ---------- bottom sheet ----------
@@ -913,7 +914,7 @@ $('btnEdit').onclick = () => {
 // rf87: Neon Future tour (SETTINGS > PREFERENCES > SHOW TIPS & TRICKS), same pages as rinkTour in ui.qml.in
 const TOUR = [
   ["✦", "REFLOAT GLOW", "WELCOME", "Built on Refloat 1.2.3 by Lukáš Hrázký (lukash) and the Refloat community, reimagined with a Neon Future style theme and a bunch of extra features. Swipe through what's new; it takes a minute."],
-  ["◔", "HOME SCREEN", "MAIN VIEW", "Speed, duty and current on the neon speedo. The side and front views tilt with your board, the battery bar shows your real charge. TOP SPEED / MAX DUTY right there (plus MAX AIR). The corner button (top right) switches full screen: VESC Tool's bars get small and neon. The H/C gauges show how close the motor and ESC are to their heat limits. The bulb (next to the gear) switches the head / tail lights; hold it for LIGHT CONTROL (ALL, HEAD/TAIL, STATUS, brightness); pick which show (and add back MAX AIR, battery amps, pitch / balance, WH/MI, TILT or PUSHBACK) in Settings › PREFERENCES. POSI and DMF under the footpad switch Refloat's Treat Both Sensors as One and Disable Moving Faults."],
+  ["◔", "HOME SCREEN", "MAIN VIEW", "Speed, duty and current on the neon speedo. The side and front views tilt with your board, the battery bar shows your real charge. TOP SPEED / MAX DUTY right there (plus MAX AIR). The corner button (top right) switches full screen: VESC Tool's bars get small and neon. The H/C gauges show how close the motor and ESC are to their heat limits. The bulb (next to the gear) switches the head / tail lights; hold it for LIGHT CONTROL (ALL, HEAD/TAIL, STATUS, brightness); pick which show (and add back MAX AIR, battery amps, pitch / balance, WH/MI, TILT or PUSHBACK) in Settings › PREFERENCES. Hold the pencil to drag things where you like (EDIT LAYOUT). POSI and DMF under the footpad switch Refloat's Treat Both Sensors as One and Disable Moving Faults."],
   ["≡", "PULL-UP SHEET", "SWIPE UP", "Drag the sheet up for TUNES, CONTROL, MIXER, DATA, BOARD STYLE and LEDS. Tap anywhere on the main view (except HORN) to put it away."],
   ["♫", "HORN", "HOME + CONTROL", "Hold HORN to beep through the motor (low, safe current). Sound, volume: CONTROL › HORN SETTINGS. HANDS-FREE: kick the tail down 3 times fast while riding."],
   ["⚙", "RIDE SETTINGS", "SETTINGS › RIDE", "Tap the gear, then RIDE. HAPTIC FEEDBACK: the warning tone at your duty or speed. PUSHBACK: when and how much the nose lifts (duty, speed, battery voltage). Both are Refloat's own settings and only save while the board is stopped.", "ride"],
@@ -3941,11 +3942,14 @@ renderDmf();
         + '<b style="margin-top:6px">AIR RECORDS · BEST ' + (P.air.best || 0).toFixed(2) + 's</b>' + (recs || '<p>No jumps yet.</p>')
         + '<div style="text-align:center;margin-top:6px"><span class="nb" id="airClr">CLEAR RECORDS</span></div>'
         + (P.dmfNoWarn || P.posiNoWarn ? '<div style="text-align:center;margin-top:10px"><span class="nb" id="noWarnReset">SHOW DMF / POSI WARNINGS AGAIN</span></div>' : '');  // rf212
-      card2.innerHTML = '<b>UI</b><div class="row"><div class="l">Swipe-up window overlaps the home screen<small>' + (P.sheetOverlap ? 'ON: slides over it, the home screen keeps its size' : 'OFF: the home screen shrinks to make room') + '</small></div><div class="sw' + (P.sheetOverlap ? ' on' : '') + '" id="uiOver"></div></div>';
+      card2.innerHTML = '<b>UI</b><div class="row"><div class="l">Swipe-up window overlaps the home screen<small>' + (P.sheetOverlap ? 'ON: slides over it, the home screen keeps its size' : 'OFF: the home screen shrinks to make room') + '</small></div><div class="sw' + (P.sheetOverlap ? ' on' : '') + '" id="uiOver"></div></div>'
+        + '<b style="margin-top:8px">HOME LAYOUT</b><div style="text-align:center"><span class="nb" id="layGo">EDIT LAYOUT</span> <span class="nb" id="layRst">RESET</span></div><p>Drag the boxes, temps, footpad, roll and pitch where you like. Or hold the pencil on the home screen.</p>';  // rf259
       card.querySelectorAll('[data-hx]').forEach(x => x.onclick = () => { P.hudStats = (P.hudStats || 0) ^ (1 << x.dataset.hx); save(); prefs(); layout(); });
       card.querySelectorAll('[data-hl]').forEach(x => x.onclick = () => { P.homeLights = (P.homeLights === undefined ? 7 : P.homeLights) ^ (1 << x.dataset.hl); save(); prefs(); renderLedsSoft(); airDraw(); });
       card.querySelector('#airSw').onclick = () => { P.airShow = !P.airShow; save(); prefs(); layout(); airDraw(); };
       { const r = card.querySelector('#noWarnReset'); if (r) r.onclick = () => { P.dmfNoWarn = P.posiNoWarn = false; save(); prefs(); toast('DMF / POSI warnings will show again'); }; }
+      card2.querySelector('#layGo').onclick = () => { document.getElementById('modal').classList.remove('on'); layEditOn(); };
+      card2.querySelector('#layRst').onclick = () => { P.lay = {}; save(); layApply(); toast('Layout reset'); };
       card2.querySelector('#uiOver').onclick = () => { P.sheetOverlap = !P.sheetOverlap; save(); prefs(); applySheet(); };
       const clr = card.querySelector('#airClr');
       clr.onclick = () => { if (clr.dataset.sure) { P.air = { cur: { max: 0, total: 0, jumps: 0, start: Date.now() }, trips: [], best: 0 }; save(); prefs(); airDraw(); toast('Air records cleared'); } else { clr.dataset.sure = 1; clr.textContent = 'TAP AGAIN TO CLEAR'; } };
@@ -3966,7 +3970,57 @@ renderDmf();
   window.addEventListener('resize', () => setTimeout(airDraw, 50));
   airDraw();
 })();
+// rf259: EDIT LAYOUT (same groups as layOverlay in ui.qml.in): drag, DONE saves, RESET clears
+var LAYG = { air: ['pkAir'], top: ['pkSpeed'], duty: ['pkDuty'], mt: ['motorStat', 'tgM', 'pbOffNote'], et: ['escStat', 'tgE'], foot: ['footpad', 'padPills'], roll: ['roll'], pitch: ['pitch', 'pitchT'] };
+function layApply() {
+  const L = P.lay || {};
+  for (const k in LAYG) LAYG[k].forEach(id => { const e = $(id); if (e) e.style.translate = L[k] ? (L[k][0] * u) + 'px ' + (L[k][1] * u) + 'px' : ''; });
+}
+var layOv = null;
+function layEditOn() {
+  if (layOv) return;
+  const app = $('phone'), ar = () => app.getBoundingClientRect();
+  layOv = document.createElement('div');
+  layOv.style.cssText = 'position:absolute;inset:0;z-index:900;background:rgba(0,0,0,.5)';
+  if (getComputedStyle(app).position === 'static') app.style.position = 'relative';
+  layOv.innerHTML = '<div class="nf" style="position:absolute;bottom:64px;width:100%;text-align:center;color:var(--green);font-size:12px">EDIT LAYOUT: drag the outlined parts</div><div style="position:absolute;bottom:22px;width:100%;display:flex;gap:14px;justify-content:center"><div class="pill" id="layR">RESET</div><div class="pill on" id="layD">DONE</div></div>';
+  app.appendChild(layOv);
+  const boxes = {};
+  const draw = () => {
+    const a = ar();
+    for (const k in LAYG) {
+      let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+      LAYG[k].forEach(id => { const e = $(id); if (!e || !e.offsetParent || e.style.display === 'none') return; const r = e.getBoundingClientRect(); if (!r.width) return; x0 = Math.min(x0, r.left); y0 = Math.min(y0, r.top); x1 = Math.max(x1, r.right); y1 = Math.max(y1, r.bottom); });
+      let b = boxes[k];
+      if (!b) {
+        b = boxes[k] = document.createElement('div');
+        b.style.cssText = 'position:absolute;border:2px dashed var(--green);border-radius:4px;touch-action:none;cursor:move';
+        b.onpointerdown = ev => {
+          b.setPointerCapture(ev.pointerId);
+          const sx = ev.clientX, sy = ev.clientY, o = (P.lay && P.lay[k]) || [0, 0];
+          b.onpointermove = m => { P.lay = Object.assign({}, P.lay, { [k]: [Math.max(-8, Math.min(8, o[0] + (m.clientX - sx) / u)), Math.max(-8, Math.min(8, o[1] + (m.clientY - sy) / u))] }); layApply(); draw(); };
+          b.onpointerup = () => { b.onpointermove = null; };
+        };
+        layOv.appendChild(b);
+      }
+      b.style.display = x1 > x0 ? '' : 'none';
+      Object.assign(b.style, { left: (x0 - a.left - 4) + 'px', top: (y0 - a.top - 4) + 'px', width: (x1 - x0 + 4) + 'px', height: (y1 - y0 + 4) + 'px' });
+    }
+  };
+  draw();
+  $('layR').onclick = () => { P.lay = {}; layApply(); draw(); };
+  $('layD').onclick = () => { save(); layOv.remove(); layOv = null; toast('Layout saved'); };
+}
+{ // hold the pencil = EDIT LAYOUT, tap = board name
+  const b = $('btnEdit'), tap = b.onclick; let t = 0, held = false;
+  b.onpointerdown = () => { held = false; t = setTimeout(() => { held = true; layEditOn(); }, 500); };
+  b.onpointerup = b.onpointerleave = () => clearTimeout(t);
+  b.onclick = e => { if (!held) tap(e); held = false; };
+  b.oncontextmenu = e => e.preventDefault();
+}
+layApply();
 })();
+
 </script>
 </body>
 </html>
