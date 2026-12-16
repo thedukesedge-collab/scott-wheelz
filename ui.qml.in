@@ -7682,8 +7682,19 @@ Item {
     // rf259: EDIT LAYOUT: home screen groups moved by the rider (offsets in units)
     property var layOff: ({})
     property bool layEdit: false
+    property string laySel: ""
     function lay(k) { return layOff[k] || [0, 0]; }
-    function laySet(k, x, y) { var o = {}; for (var n in layOff) o[n] = layOff[n]; o[k] = [Math.max(-8, Math.min(8, x)), Math.max(-8, Math.min(8, y))]; layOff = o; }
+    function layPut(k, v) { var o = {}; for (var n in layOff) o[n] = layOff[n]; o[k] = v; layOff = o; }
+    function laySet(k, x, y) { layPut(k, [Math.max(-8, Math.min(8, x)), Math.max(-8, Math.min(8, y))]); }
+    // rf260: trash / add back: [key, name, bit] bit -1 = hidden list, 0 = MAX AIR, else HOME SCREEN EXTRAS bit
+    function layHid(k) { return (layOff._h || []).indexOf(k) >= 0; }
+    function layOn(g) { return g[2] < 0 ? !layHid(g[0]) : g[2] ? swSettings.hudStats & g[2] : swSettings.airShow; }
+    function layShow(g, on) {
+        if (g[2] > 0) swSettings.hudStats = on ? swSettings.hudStats | g[2] : swSettings.hudStats & ~g[2];
+        else if (!g[2]) swSettings.airShow = on;
+        else layPut("_h", (layOff._h || []).filter(function (x) { return x !== g[0]; }).concat(on ? [] : [g[0]]));
+    }
+    readonly property var layG: [["air", "MAX AIR", 0], ["top", "TOP SPEED", -1], ["duty", "MAX DUTY", -1], ["mt", "MOTOR TEMP", -1], ["et", "ESC TEMP", -1], ["foot", "FOOTPAD", -1], ["roll", "ROLL", -1], ["pitch", "PITCH", -1], ["amps", "BATTERY AMPS", 1], ["bal", "PITCH / BAL", 2], ["whmi", "WH/MI", 4], ["tilt", "TILT", 8], ["pb", "PUSHBACK", 16]]
     property var fsSaved: []
     property var fsCol: ["#ffffff", "#ff6a00"]
     property Component fsGlow: Glow { radius: 5; samples: 11; color: swTheme.neonPurple; spread: 0.1 }
@@ -15550,6 +15561,7 @@ Item {
                 PeakBox {
                     id: peakSpeedStat
                     transform: Translate { x: mainItem.lay("top")[0] * unit; y: mainItem.lay("top")[1] * unit }  // rf259
+                    visible: !mainItem.layHid("top")  // rf260: trashed in EDIT LAYOUT
                     anchors.top: parent.top
                     anchors.topMargin: -0.45 * unit  // rf243: centered between the light buttons and the temps
                     anchors.left: parent.left
@@ -15561,6 +15573,7 @@ Item {
                 PeakBox {
                     id: peakDutyStat
                     transform: Translate { x: mainItem.lay("duty")[0] * unit; y: mainItem.lay("duty")[1] * unit }  // rf259
+                    visible: !mainItem.layHid("duty")  // rf260: trashed in EDIT LAYOUT
                     anchors.top: parent.top
                     anchors.topMargin: -0.45 * unit  // rf243
                     anchors.right: parent.right
@@ -15575,6 +15588,7 @@ Item {
                 TempGauge {
                     id: mtGauge
                     transform: Translate { x: mainItem.lay("mt")[0] * unit; y: mainItem.lay("mt")[1] * unit }  // rf259
+                    visible: !mainItem.layHid("mt")  // rf260: trashed in EDIT LAYOUT
                     anchors.left: peakSpeedStat.left
                     anchors.verticalCenter: motorTemp.verticalCenter
                     width: 0.5 * unit
@@ -15586,6 +15600,7 @@ Item {
                 SwStat {
                     id: motorTemp
                     transform: Translate { x: mainItem.lay("mt")[0] * unit; y: mainItem.lay("mt")[1] * unit }  // rf259
+                    visible: !mainItem.layHid("mt")  // rf260: trashed in EDIT LAYOUT
                     anchors.top: peakSpeedStat.bottom
                     anchors.topMargin: 0.68 * unit  // rf241 / rf243: same place, the box moved up
                     anchors.left: peakSpeedStat.left
@@ -15605,6 +15620,7 @@ Item {
                 TempGauge {
                     id: etGauge
                     transform: Translate { x: mainItem.lay("et")[0] * unit; y: mainItem.lay("et")[1] * unit }  // rf259
+                    visible: !mainItem.layHid("et")  // rf260: trashed in EDIT LAYOUT
                     anchors.right: peakDutyStat.right
                     anchors.verticalCenter: escTemp.verticalCenter
                     width: 0.5 * unit
@@ -15617,6 +15633,7 @@ Item {
                 SwStat {
                     id: escTemp
                     transform: Translate { x: mainItem.lay("et")[0] * unit; y: mainItem.lay("et")[1] * unit }  // rf259
+                    visible: !mainItem.layHid("et")  // rf260: trashed in EDIT LAYOUT
                     anchors.top: peakDutyStat.bottom
                     anchors.topMargin: 0.68 * unit  // rf241 / rf243: same place, the box moved up
                     anchors.right: peakDutyStat.right
@@ -15631,7 +15648,7 @@ Item {
                 // rf171: PUSHBACK OFF (red, under TOP SPEED) / HAPTIC OFF (pink,
                 // under MAX DUTY), from the board's Refloat settings
                 OffNote {
-                    visible: rideState.known && !rideState.pushbackOn
+                    visible: rideState.known && !rideState.pushbackOn && !mainItem.layHid("mt")
                     transform: Translate { x: mainItem.lay("mt")[0] * unit; y: mainItem.lay("mt")[1] * unit }  // rf259: with MOTOR
                     anchors.top: motorTemp.bottom
                     anchors.topMargin: 0.08 * unit
@@ -15828,6 +15845,7 @@ Item {
                 // tap to type it (Refloat's tiltback_speed, written when stopped)
                 SwPill {
                     id: pbChip
+                    transform: Translate { x: mainItem.lay("pb")[0] * unit; y: mainItem.lay("pb")[1] * unit }  // rf260
                     visible: swSettings.hudStats & 16
                     anchors.horizontalCenter: parent.horizontalCenter
                     minWidth: 2.6 * unit
@@ -15843,7 +15861,9 @@ Item {
                     }
                 }
                 SwNeonValue {
+                    id: ampsVal
                     visible: swSettings.hudStats & 1
+                    transform: Translate { x: mainItem.lay("amps")[0] * unit; y: mainItem.lay("amps")[1] * unit }  // rf260
                     anchors.horizontalCenter: parent.horizontalCenter
                     anchors.bottom: pbTrack.top
                     anchors.bottomMargin: 0.04 * unit
@@ -15880,6 +15900,7 @@ Item {
                         Item {
                             id: footpad
                             transform: Translate { x: mainItem.lay("foot")[0] * unit; y: mainItem.lay("foot")[1] * unit }  // rf259
+                            visible: !mainItem.layHid("foot")  // rf260: trashed in EDIT LAYOUT
                             anchors.left: parent.left
                             anchors.leftMargin: parent.sidePadding
                             width: parent.height
@@ -16144,6 +16165,7 @@ Item {
                         Item {
                             id: roll
                             transform: Translate { x: mainItem.lay("roll")[0] * unit; y: mainItem.lay("roll")[1] * unit }  // rf259
+                            visible: !mainItem.layHid("roll")  // rf260: trashed in EDIT LAYOUT
                             anchors.right: parent.right
                             anchors.rightMargin: parent.sidePadding - 0.3 * unit  // rf237: more centered
                             y: 0.22 * unit  // rf258: a little lower (user)
@@ -16330,6 +16352,7 @@ Item {
 
                     Item {
                         id: consumption
+                        transform: Translate { x: mainItem.lay("whmi")[0] * unit; y: mainItem.lay("whmi")[1] * unit }  // rf260
                         visible: swSettings.hudStats & 4  // rf238: off by default
                         anchors.left: parent.left
                         anchors.bottom: parent.bottom
@@ -16372,6 +16395,7 @@ Item {
                     Item {
                         id: pitch
                         transform: Translate { x: mainItem.lay("pitch")[0] * unit; y: mainItem.lay("pitch")[1] * unit }  // rf259
+                        visible: !mainItem.layHid("pitch")  // rf260: trashed in EDIT LAYOUT
                         // rf238: top-aligned, as tall as the row (shorter without
                         // PITCH / BALANCE); the side view keeps its size and place
                         anchors.top: parent.top
@@ -16950,6 +16974,7 @@ Item {
             // can't tilt the nose far enough to drag or dive.
             RowLayout {
                 id: swTiltRow
+                transform: Translate { x: mainItem.lay("tilt")[0] * unit; y: mainItem.lay("tilt")[1] * unit }  // rf260
                 visible: swSettings.hudStats & 8  // rf239: off by default (the horn takes its room)
                 Layout.fillWidth: true
                 Layout.preferredHeight: 0.85 * unit
@@ -19803,22 +19828,27 @@ Item {
         }
         Timer { id: updBannerT; interval: 5000; onTriggered: updBanner.opacity = 0 }
     }
-    // rf259: EDIT LAYOUT overlay: dashed outline per group, drag to move, DONE saves
+    // rf259 / rf260: EDIT LAYOUT: tap a part to select it (dashed outline, x
+    // trashes it), drag to move; ADD brings back what's off; DONE saves
     Item {
         id: layOverlay
         anchors.fill: parent
         z: 900
         visible: mainItem.layEdit
         property int tick
+        readonly property var its: ({air: [peakAirStat], top: [peakSpeedStat], duty: [peakDutyStat], mt: [motorTemp, mtGauge], et: [escTemp, etGauge], foot: [footpad], roll: [roll], pitch: [pitch], amps: [ampsVal], whmi: [consumption], tilt: [swTiltRow], pb: [pbChip]})
         Timer { interval: 60; repeat: true; running: layOverlay.visible; onTriggered: layOverlay.tick++ }
         Rectangle { anchors.fill: parent; color: "#80000000" }
+        MouseArea { anchors.fill: parent; onClicked: mainItem.laySel = "" }
         Repeater {
-            model: [["air", [peakAirStat]], ["top", [peakSpeedStat]], ["duty", [peakDutyStat]], ["mt", [motorTemp, mtGauge]], ["et", [escTemp, etGauge]], ["foot", [footpad]], ["roll", [roll]], ["pitch", [pitch]]]
-            Canvas {
+            model: mainItem.layG
+            Item {
+                readonly property string k: modelData[0]
+                readonly property bool sel: mainItem.laySel === k
                 readonly property var r: {
                     layOverlay.tick;
                     var a = 1e9, b = 1e9, c = -1e9, d = -1e9;
-                    modelData[1].forEach(function (it) {
+                    (layOverlay.its[k] || []).forEach(function (it) {
                         if (!it || !it.visible) return;
                         var p = layOverlay.mapFromItem(it, 0, 0), q = layOverlay.mapFromItem(it, it.width, it.height);
                         a = Math.min(a, p.x, q.x); b = Math.min(b, p.y, q.y); c = Math.max(c, p.x, q.x); d = Math.max(d, p.y, q.y);
@@ -19830,45 +19860,88 @@ Item {
                 y: r[1]
                 width: Math.max(1, r[2])
                 height: Math.max(1, r[3])
-                onWidthChanged: requestPaint()
-                onHeightChanged: requestPaint()
-                onPaint: {
-                    var g = getContext("2d");
-                    g.reset();
-                    g.setLineDash([6, 4]);
-                    g.lineWidth = 2;
-                    g.strokeStyle = swTheme.neonGreen;
-                    g.strokeRect(1, 1, width - 2, height - 2);
-                }
                 MouseArea {
                     anchors.fill: parent
                     property point p0
                     property var o0
-                    onPressed: { p0 = mapToItem(layOverlay, mouse.x, mouse.y); o0 = mainItem.lay(modelData[0]); }
+                    onPressed: { mainItem.laySel = k; p0 = mapToItem(layOverlay, mouse.x, mouse.y); o0 = mainItem.lay(k); }
                     onPositionChanged: {
                         var p = mapToItem(layOverlay, mouse.x, mouse.y);
-                        mainItem.laySet(modelData[0], o0[0] + (p.x - p0.x) / unit, o0[1] + (p.y - p0.y) / unit);
+                        mainItem.laySet(k, o0[0] + (p.x - p0.x) / unit, o0[1] + (p.y - p0.y) / unit);
                     }
+                }
+                Canvas {
+                    visible: sel
+                    anchors.fill: parent
+                    onWidthChanged: requestPaint()
+                    onHeightChanged: requestPaint()
+                    onPaint: {
+                        var g = getContext("2d");
+                        g.reset();
+                        g.setLineDash([6, 4]);
+                        g.lineWidth = 2;
+                        g.strokeStyle = swTheme.neonGreen;
+                        g.strokeRect(1, 1, width - 2, height - 2);
+                    }
+                }
+                Rectangle {
+                    visible: sel
+                    x: parent.width - width / 2
+                    y: -height / 2
+                    width: 0.5 * unit
+                    height: width
+                    radius: width / 2
+                    color: "#ff2b4f"
+                    Text { anchors.centerIn: parent; text: "×"; color: "white"; font.pixelSize: 0.4 * unit }
+                    MouseArea { anchors.fill: parent; anchors.margins: -0.1 * unit; onClicked: { mainItem.layShow(modelData, false); mainItem.laySel = ""; } }
                 }
             }
         }
-        Text {
-            anchors.horizontalCenter: parent.horizontalCenter
-            anchors.bottom: layBtns.top
-            anchors.bottomMargin: 0.25 * unit
-            text: "EDIT LAYOUT: drag the outlined parts"
-            color: swTheme.neonGreen
-            font.family: "Exan"
-            font.pixelSize: 0.28 * unit
-        }
-        Row {
-            id: layBtns
+        Column {
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.bottom: parent.bottom
-            anchors.bottomMargin: 0.6 * unit
-            spacing: 0.3 * unit
-            SwPill { label: "RESET"; onClicked: mainItem.layOff = {} }
-            SwPill { label: "DONE"; lit: true; onClicked: { swSettings.layoutJson = JSON.stringify(mainItem.layOff); mainItem.layEdit = false; } }
+            anchors.bottomMargin: 0.5 * unit
+            width: parent.width - 0.6 * unit
+            spacing: 0.2 * unit
+            Rectangle {
+                width: parent.width
+                height: addFlow.height + 0.9 * unit
+                radius: 0.2 * unit
+                color: "#e60b0718"
+                border.color: swTheme.neonPurple
+                Text {
+                    x: 0.2 * unit
+                    y: 0.12 * unit
+                    text: addFlow.children.length > 1 ? "ADD" : "ADD: everything is on the screen"
+                    color: swTheme.neonGreen
+                    font.family: "Exan"
+                    font.pixelSize: 0.24 * unit
+                }
+                Flow {
+                    id: addFlow
+                    x: 0.2 * unit
+                    y: 0.55 * unit
+                    width: parent.width - 0.4 * unit
+                    spacing: 0.15 * unit
+                    Repeater {
+                        model: mainItem.layG.filter(function (g) { return !mainItem.layOn(g); })
+                        SwPill { label: "+ " + modelData[1]; labelSize: 0.18 * unit; onClicked: mainItem.layShow(modelData, true) }
+                    }
+                }
+            }
+            Text {
+                anchors.horizontalCenter: parent.horizontalCenter
+                text: "Tap a part to select it, drag to move, x to remove"
+                color: swTheme.neonGreen
+                font.family: "Exan"
+                font.pixelSize: 0.22 * unit
+            }
+            Row {
+                anchors.horizontalCenter: parent.horizontalCenter
+                spacing: 0.3 * unit
+                SwPill { label: "RESET"; onClicked: mainItem.layOff = {} }
+                SwPill { label: "DONE"; lit: true; onClicked: { swSettings.layoutJson = JSON.stringify(mainItem.layOff); mainItem.layEdit = false; mainItem.laySel = ""; } }
+            }
         }
     }
 }

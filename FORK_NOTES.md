@@ -3143,3 +3143,15 @@ UI only (ui.qml.in + simulator); no firmware change.
   speedo, power bar and HORN stay where they are.
 - Onboarding Tour HOME SCREEN text mentions holding the pencil.
 - UI only. No board code changed.
+
+### EDIT LAYOUT: select, trash, ADD (v1.2.3-rf260)
+- User: no outlines until a part is tapped; the selected part gets the
+  dashed outline and a small red x (top right) that removes it from the
+  home screen; a separate ADD area lists what's off and brings it back.
+- Parts: MAX AIR (same switch as Settings), TOP SPEED, MAX DUTY, MOTOR /
+  ESC temps, footpad, ROLL, PITCH (hidden list in layoutJson "_h"), and the
+  HOME SCREEN EXTRAS: BATTERY AMPS, WH/MI, TILT and PUSHBACK can now be
+  moved and removed too; PITCH / BAL is add / remove only (it's part of the
+  PITCH view). RESET puts positions and removed parts back (extras stay as
+  set). Tap empty space to clear the selection.
+- UI only. No board code changed.

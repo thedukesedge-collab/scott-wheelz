@@ -3970,46 +3970,66 @@ renderDmf();
   window.addEventListener('resize', () => setTimeout(airDraw, 50));
   airDraw();
 })();
-// rf259: EDIT LAYOUT (same groups as layOverlay in ui.qml.in): drag, DONE saves, RESET clears
-var LAYG = { air: ['pkAir'], top: ['pkSpeed'], duty: ['pkDuty'], mt: ['motorStat', 'tgM', 'pbOffNote'], et: ['escStat', 'tgE'], foot: ['footpad', 'padPills'], roll: ['roll'], pitch: ['pitch', 'pitchT'] };
+// rf259 / rf260: EDIT LAYOUT (same groups as layOverlay in ui.qml.in): tap a part
+// to select it (dashed outline, x trashes it), drag to move, ADD brings back what's off
+var LAYG = { air: ['pkAir'], top: ['pkSpeed'], duty: ['pkDuty'], mt: ['motorStat', 'tgM', 'pbOffNote'], et: ['escStat', 'tgE'], foot: ['footpad', 'padPills'], roll: ['roll'], pitch: ['pitch', 'pitchT'], amps: ['bcNum'], whmi: ['consumption'], tilt: ['tiltRow'], pb: ['pbHome'] };
+var LAYN = [['air', 'MAX AIR', 0], ['top', 'TOP SPEED', -1], ['duty', 'MAX DUTY', -1], ['mt', 'MOTOR TEMP', -1], ['et', 'ESC TEMP', -1], ['foot', 'FOOTPAD', -1], ['roll', 'ROLL', -1], ['pitch', 'PITCH', -1], ['amps', 'BATTERY AMPS', 1], ['bal', 'PITCH / BAL', 2], ['whmi', 'WH/MI', 4], ['tilt', 'TILT', 8], ['pb', 'PUSHBACK', 16]];
+const layHid = k => ((P.lay || {})._h || []).includes(k);
+const layOn = g => g[2] < 0 ? !layHid(g[0]) : g[2] ? (P.hudStats || 0) & g[2] : P.airShow;
+function layShow(g, on) {
+  if (g[2] > 0) P.hudStats = on ? (P.hudStats || 0) | g[2] : (P.hudStats || 0) & ~g[2];
+  else if (!g[2]) P.airShow = on;
+  else P.lay = Object.assign({}, P.lay, { _h: ((P.lay || {})._h || []).filter(x => x !== g[0]).concat(on ? [] : [g[0]]) });
+  layout(); if (window.airDraw) window.airDraw();
+}
 function layApply() {
   const L = P.lay || {};
-  for (const k in LAYG) LAYG[k].forEach(id => { const e = $(id); if (e) e.style.translate = L[k] ? (L[k][0] * u) + 'px ' + (L[k][1] * u) + 'px' : ''; });
+  for (const k in LAYG) LAYG[k].forEach(id => { const e = $(id); if (!e) return; e.style.translate = L[k] ? (L[k][0] * u) + 'px ' + (L[k][1] * u) + 'px' : ''; e.style.visibility = layHid(k) ? 'hidden' : ''; });
 }
-var layOv = null;
+var layOv = null, laySel = '';
 function layEditOn() {
   if (layOv) return;
   const app = $('phone'), ar = () => app.getBoundingClientRect();
   layOv = document.createElement('div');
   layOv.style.cssText = 'position:absolute;inset:0;z-index:900;background:rgba(0,0,0,.5)';
-  if (getComputedStyle(app).position === 'static') app.style.position = 'relative';
-  layOv.innerHTML = '<div class="nf" style="position:absolute;bottom:64px;width:100%;text-align:center;color:var(--green);font-size:12px">EDIT LAYOUT: drag the outlined parts</div><div style="position:absolute;bottom:22px;width:100%;display:flex;gap:14px;justify-content:center"><div class="pill" id="layR">RESET</div><div class="pill on" id="layD">DONE</div></div>';
+  layOv.innerHTML = '<div id="layTray" style="position:absolute;left:10px;right:10px;bottom:16px"><div style="background:rgba(11,7,24,.92);border:1px solid var(--purple);border-radius:8px;padding:6px 8px"><div class="nf" style="color:var(--green);font-size:11px" id="layAddL">ADD</div><div id="layAdd" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px"></div></div><div class="nf" style="text-align:center;color:var(--green);font-size:10px;margin:8px 0">Tap a part to select it, drag to move, x to remove</div><div style="display:flex;gap:14px;justify-content:center"><div class="pill" id="layR">RESET</div><div class="pill on" id="layD">DONE</div></div></div>';
   app.appendChild(layOv);
+  layOv.onpointerdown = e => { if (e.target === layOv) { laySel = ''; draw(); } };
   const boxes = {};
   const draw = () => {
     const a = ar();
     for (const k in LAYG) {
       let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
-      LAYG[k].forEach(id => { const e = $(id); if (!e || !e.offsetParent || e.style.display === 'none') return; const r = e.getBoundingClientRect(); if (!r.width) return; x0 = Math.min(x0, r.left); y0 = Math.min(y0, r.top); x1 = Math.max(x1, r.right); y1 = Math.max(y1, r.bottom); });
+      if (!layHid(k)) LAYG[k].forEach(id => { const e = $(id); if (!e || !e.offsetParent || e.style.display === 'none') return; const r = e.getBoundingClientRect(); if (!r.width) return; x0 = Math.min(x0, r.left); y0 = Math.min(y0, r.top); x1 = Math.max(x1, r.right); y1 = Math.max(y1, r.bottom); });
       let b = boxes[k];
       if (!b) {
         b = boxes[k] = document.createElement('div');
-        b.style.cssText = 'position:absolute;border:2px dashed var(--green);border-radius:4px;touch-action:none;cursor:move';
+        b.style.cssText = 'position:absolute;border-radius:4px;touch-action:none;cursor:move';
+        b.innerHTML = '<div style="position:absolute;right:-10px;top:-10px;width:20px;height:20px;border-radius:50%;background:#ff2b4f;color:#fff;font:bold 15px/20px sans-serif;text-align:center;cursor:pointer">×</div>';
+        b.firstChild.onpointerdown = ev => { ev.stopPropagation(); laySel = ''; layShow(LAYN.find(g => g[0] === k), false); layApply(); draw(); };
         b.onpointerdown = ev => {
+          laySel = k; draw();
           b.setPointerCapture(ev.pointerId);
           const sx = ev.clientX, sy = ev.clientY, o = (P.lay && P.lay[k]) || [0, 0];
           b.onpointermove = m => { P.lay = Object.assign({}, P.lay, { [k]: [Math.max(-8, Math.min(8, o[0] + (m.clientX - sx) / u)), Math.max(-8, Math.min(8, o[1] + (m.clientY - sy) / u))] }); layApply(); draw(); };
           b.onpointerup = () => { b.onpointermove = null; };
         };
-        layOv.appendChild(b);
+        layOv.insertBefore(b, layOv.firstChild);
       }
+      const sel = laySel === k;
       b.style.display = x1 > x0 ? '' : 'none';
+      b.style.border = sel ? '2px dashed var(--green)' : '2px solid transparent';
+      b.firstChild.style.display = sel ? '' : 'none';
       Object.assign(b.style, { left: (x0 - a.left - 4) + 'px', top: (y0 - a.top - 4) + 'px', width: (x1 - x0 + 4) + 'px', height: (y1 - y0 + 4) + 'px' });
     }
+    const off = LAYN.filter(g => !layOn(g));
+    $('layAddL').textContent = off.length ? 'ADD' : 'ADD: everything is on the screen';
+    $('layAdd').innerHTML = off.map(g => '<div class="pill" style="font-size:10px" data-g="' + g[0] + '">+ ' + g[1] + '</div>').join('');
+    $('layAdd').querySelectorAll('[data-g]').forEach(x => x.onclick = () => { layShow(LAYN.find(g => g[0] === x.dataset.g), true); layApply(); setTimeout(draw, 30); });
   };
   draw();
-  $('layR').onclick = () => { P.lay = {}; layApply(); draw(); };
-  $('layD').onclick = () => { save(); layOv.remove(); layOv = null; toast('Layout saved'); };
+  $('layR').onclick = () => { P.lay = {}; layApply(); layout(); draw(); };
+  $('layD').onclick = () => { save(); laySel = ''; layOv.remove(); layOv = null; toast('Layout saved'); };
 }
 { // hold the pencil = EDIT LAYOUT, tap = board name
   const b = $('btnEdit'), tap = b.onclick; let t = 0, held = false;
