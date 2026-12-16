@@ -2,6 +2,7 @@
 // app and the package UI) and turns its realtime data into the simulator's S
 // fields. Platform-free: the transport is passed in (send(bytes)).
 import { Comm, Rf, Reader, encodePacket, PacketDecoder, parseValuesSetup, cString } from './vesc.js';
+import { parseJump } from './jumplog.js';
 
 const MPS_TO_MPH = 2.23694;
 const KMH_TO_MPH = 0.621371;
@@ -253,6 +254,9 @@ export class Board {
         const cfg = r.u8(), count = r.u8(), dip = ((r.u8() << 24) >> 24) / 10, thr = r.u8() / 10, riding = r.u8() !== 0;
         this.kick = { cfg, count, dip, thr, riding, at: Date.now() };
       } catch (e) {}
+    } else if (msg === 133) {
+      // RF Glow rf263 COMMAND_JUMP_LOG: header + up to 32 samples (jumplog.js)
+      try { const h = parseJump(r.b.subarray(r.pos)); if (this.onJump) this.onJump(h); } catch (e) {}
     } else if (msg === Rf.lights) {
       this.lights = r.u8();  // bit 0 = lights on, bit 1 = headlights on
     } else if (msg === Rf.realtimeData) {

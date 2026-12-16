@@ -467,3 +467,19 @@ the board's own settings and features the way RF Glow's screen does.
 - Tests: app test suite passes; screen checked in a desktop browser (demo
   board, and a stand-in board for the writes: right values, refused while
   riding). Not tested on a phone or a real board yet.
+
+**JUMP LOG (needs Refloat Glow 1.2.3-rf263 / 1.3.1-rf36)**
+- First step toward landing behavior: the board records every jump MAX AIR
+  counts (4 s at 50 Hz: nose angle, the angle it aims for, wheel speed,
+  motor current, g, footpads / wheelslip / airborne) and holds it; the app
+  downloads it in the background (command 133) and keeps the last 30 jumps
+  per board.
+- Settings › JUMPS: each jump with air time, takeoff and landing angle,
+  wheel speed change from takeoff to touchdown and the current spike at
+  touchdown; tap for a chart (air shaded, touchdown line) and how far the
+  nose moved after touchdown; SHARE CSV / SHARE ALL / DELETE / CLEAR.
+- Read only: the app only sends the download requests. Older packages
+  don't answer; the tab says which package is needed.
+- Tests: reply parsing (also against bytes from the board's own code),
+  landing numbers, CSV. Screen checked in a desktop browser. Not tested
+  with a real board yet.

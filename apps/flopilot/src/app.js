@@ -18,6 +18,7 @@ import { initBackup } from './backup.js';
 import { initDataTab } from './datatab.js';
 import { initWatchdog } from './watchdog.js';
 import { initAir } from './airtime.js';
+import { initJumpLog } from './jumplog.js';
 import { initProfiles } from './profile.js';
 
 const NUS = '6e400001-b5a3-f393-e0a9-e50e24dcca9e';
@@ -454,6 +455,7 @@ function addUi() {
   initBackup(link, ledSync, toastMsg);
   initWatchdog(link, ledSync, toastMsg);
   initAir(link, toastMsg);
+  initJumpLog(link, toastMsg);  // RF Glow rf263+: Settings › JUMPS
   // Settings › PREFERENCES › UI › overlap: RF Glow's own switch now
   // (P.sheetOverlap, rf182). The app's old setting (fpSheetOver, on unless
   // turned off) carries over once.
