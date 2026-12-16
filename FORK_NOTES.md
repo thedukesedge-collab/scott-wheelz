@@ -2656,3 +2656,13 @@ rider releases are tags `v1.3.x-rfN`, never marked "latest".
   a few more texts shortened (HOME LIGHT BUTTONS / HOME LAYOUT notes, old
   SLCM note, UPDATES check note, LED snooze / idle notes, RIDE tour line).
   Image 122,864 of 122,880 bytes. UI only.
+
+### JUMP LOG: a flight recorder for landings (v1.3.1-rf36, same as 1.2.3-rf263)
+- Same recorder as 1.2.3-rf263 (`src/jump_log.c` / `.h`, command 133, host
+  test in CI): a 4 s ring at 50 Hz of balance pitch, setpoint, ERPM, peak
+  motor current, g and flags, held for the app after a MAX AIR landing.
+- 1.3: sampled at the end of the control step (imu_ref_callback), after
+  the data recorder; time from the tick counter. Read only: no motor,
+  balance or config writes.
+- Own allocation (2000 B ring + 336 B reply buffer); off if there's no
+  memory; freed when the package stops. Command range check widened to 133.
