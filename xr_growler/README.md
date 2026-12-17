@@ -49,3 +49,9 @@
 - Where the shift left the wing hanging just past the rail web near each end, a bridge under the wing keeps it solidly attached.
 - Screw slots match the original file (5.07 x 9.82 slot, same countersink; small bottom chamfer). Tire-side end blend, rail-to-wing fillets and base smoothing as in v7. Wing top, lip, ribs and pocket unchanged.
 - Watertight. Print file: `XR_Growler_XRwing_v8_print.stl` (v7 kept)
+
+## v9
+- Footpad-side edge of the rail strips (where the footpad butts up) is now a true 90-degree edge, top and bottom, along the whole strip and on into the rail web. The original v7 file had about a 1.2 mm round on the top edge, and the v4-v8 smoothing had rounded the bottom edge about 1 mm. Both are now square.
+- Removed a 0.1 mm lip that stuck out past the strip edge under the wing ends. Also removed smoothing fillets that pushed the web's footpad side up to 2.3 mm past the strip edge line. Nothing now sits past that line below the strip top.
+- Everything else as v8 (wing position, square wing-bottom edge, slots, tire-side blends). Watertight.
+- Print file: `XR_Growler_XRwing_v9_print.stl` (v8 kept)
