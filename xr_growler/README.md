@@ -61,3 +61,9 @@
 - Rail strips 1 mm thinner (5.4 mm instead of 6.4 mm). Only the plain lower part of each slot was shortened; the countersink keeps its exact shape, 1 mm lower.
 - Wing lifted 1 mm relative to the base, by stretching the short join between the strip top and the wing. It sits at the same height above the rail as v9, so footpad fit and tire clearance are unchanged. Wing shape untouched.
 - Footpad-side edges stay square (90 degrees). Watertight. Print file: `XR_Growler_XRwing_v10_print.stl` (v9 kept)
+
+## v11
+- Same changes as v10 (base 1.5 mm wider, rail strips 1 mm thinner, wing at the same height above the rail), but cleaned up. v10 squeezed the 1 mm wing lift into a 0.9 mm zone between the strip top and the wing. That left a ragged curtain under the wing on the footpad side and striations at the wing base near the countersinks.
+- v11 spreads the 1 mm lift over a taller, smoothly eased zone at the ends only (strip top to about 13 mm). In the middle the wing bottom doesn't move, so tire clearance is unchanged. The ends now blend as one molded piece.
+- Footpad-side edges stay square. Slots and countersinks have the same shape and position as v10. Watertight.
+- Print file: `XR_Growler_XRwing_v11_print.stl` (v10 kept)
