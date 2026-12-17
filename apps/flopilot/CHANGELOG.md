@@ -483,3 +483,12 @@ the board's own settings and features the way RF Glow's screen does.
 - Tests: reply parsing (also against bytes from the board's own code),
   landing numbers, CSV. Screen checked in a desktop browser. Not tested
   with a real board yet.
+
+**Fix: DEMO values saved into a board (user report: TOP SPEED 50 mph, MAX DUTY 100 % on connect)**
+- Settings per board (profile.js): after the board disconnected, the app
+  still treated its profile as the current one. A DEMO ride (or simulator
+  changes) in between was then saved into that board's profile when the
+  same board reconnected in the same app session. Now the link going away
+  closes the profile and reconnecting loads the board's own saved values.
+  Wrong peaks already saved stay until reset: hold TOP SPEED or MAX DUTY.
+- Test: a DEMO ride between two connections no longer reaches the board.

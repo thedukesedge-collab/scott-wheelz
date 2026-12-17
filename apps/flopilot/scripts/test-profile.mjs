@@ -38,4 +38,16 @@ link.deviceId = 'B'; tick();
 assert.equal(P.ledColor, 300); assert.equal(P.batPar, 3); assert.equal(P.ledCfg, true);
 assert.equal(P.rail, 3); assert.equal(P.tire, 1);
 assert.equal(P.tab, 1);  // not per board
+// DEMO between two connections of the same board: the demo's peaks never reach its profile
+link.deviceId = 'A'; tick();
+P.peakDuty = 0.62; tick();
+assert.equal(P.peakSpeed, 30);
+link.live = false; tick();
+assert.equal(window.RF_PROFILE_ID, null);
+P.peakSpeed = 80.5; P.peakDuty = 1; tick();  // a DEMO ride
+link.live = true; tick();
+assert.equal(window.RF_PROFILE_ID, 'A');
+assert.equal(P.peakSpeed, 30); assert.equal(P.peakDuty, 0.62);
+tick(); link.live = false; tick(); link.live = true; tick();
+assert.equal(P.peakSpeed, 30);
 console.log('profile tests passed');

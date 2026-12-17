@@ -69,6 +69,13 @@ export function initProfiles(link) {
       render();
     } else if (cur && id === cur) {
       store(cur, p);
+    } else if (!id && cur) {
+      // link gone: its values are saved (above, every 300 ms). Forget which
+      // board this is, so what happens without it (DEMO rides, the
+      // simulator) is never saved into its profile; reconnecting loads it
+      // again. (Fixes a DEMO top speed / max duty showing up on the board.)
+      cur = null; lastSaved = '';
+      window.RF_PROFILE_ID = null;
     }
   }, 300);
 }
