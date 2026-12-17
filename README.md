@@ -144,3 +144,8 @@ The XR wing is an exact copy of the original wing file. It may only be moved or 
 - Same 3 mm lift as v107 / v91, done a better way. The old vertical band was cut through the rounded wing root, which left thin vertical fins and a step at the top and bottom of the band (the ribbed stripe along the base). Now the wing's straight lower section is stretched smoothly by 3 mm instead (front z 38.6-45, rear 13.2-19.6, eased in and out).
 - The root fillet into the plate is intact and continuous. Everything above the stretch (wing top, pocket, ribs, bar, angle) is the exact same shape, just 3 mm higher, and the top height matches v107 / v91.
 - Plate, holes, guard, ends and footprint are unchanged from the Tire Hugger versions (front v104 / rear v89). Watertight.
+
+### XR WTF rear v93 (+3 mm lift, wing tilted 1.5° toward the tire; v92 kept)
+- Tester feedback on rear v92: corners tuck in fine, but the center of the center fender sits slightly proud on the rear side and doesn't grip hard. Rear wing tilted 1.5° inward (toward the tire) to pull the center in.
+- Tilted rigidly about the top of the wing root (z 13.2), eased in smoothly through the lift section up to z 22.6. Above that the wing keeps the exact same shape. The plate, holes, guard and root fillet are unchanged.
+- At the clip lip the wing moves about 1.2-1.4 mm toward the tire, and the top edge sits about 0.3 mm lower from the tilt. Front unchanged (v108).
