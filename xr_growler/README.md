@@ -55,3 +55,9 @@
 - Removed a 0.1 mm lip that stuck out past the strip edge under the wing ends. Also removed smoothing fillets that pushed the web's footpad side up to 2.3 mm past the strip edge line. Nothing now sits past that line below the strip top.
 - Everything else as v8 (wing position, square wing-bottom edge, slots, tire-side blends). Watertight.
 - Print file: `XR_Growler_XRwing_v9_print.stl` (v8 kept)
+
+## v10
+- Base 1.5 mm wider side to side: each rail strip's outer end moved out 0.75 mm. Overall width 241.3 mm (was 239.8). Slots stay exactly where they were.
+- Rail strips 1 mm thinner (5.4 mm instead of 6.4 mm). Only the plain lower part of each slot was shortened; the countersink keeps its exact shape, 1 mm lower.
+- Wing lifted 1 mm relative to the base, by stretching the short join between the strip top and the wing. It sits at the same height above the rail as v9, so footpad fit and tire clearance are unchanged. Wing shape untouched.
+- Footpad-side edges stay square (90 degrees). Watertight. Print file: `XR_Growler_XRwing_v10_print.stl` (v9 kept)
