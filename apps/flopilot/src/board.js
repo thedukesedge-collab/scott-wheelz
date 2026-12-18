@@ -33,8 +33,11 @@ export function refloatLine(version) {
 export function parseFw(p) {
   let i = 3, hw = '';
   while (i < p.length && p[i]) hw += String.fromCharCode(p[i++]);
-  i += 1 + 12 + 2;
-  return { major: p[1], minor: p[2], hw, hwType: i < p.length ? p[i] : HW_VESC };
+  i += 1;
+  const uuid = [...p.slice(i, i + 12)].map(x => x.toString(16).padStart(2, '0')).join('').toUpperCase();
+  const test = i + 13 < p.length ? p[i + 13] : 0;  // test build (beta firmware)
+  i += 12 + 2;
+  return { major: p[1], minor: p[2], hw, hwType: i < p.length ? p[i] : HW_VESC, uuid, test };
 }
 
 export class Board {
@@ -107,7 +110,7 @@ export class Board {
 
   useController(id, fw) {
     this.fwd = id;
-    this.fw = { major: fw.major, minor: fw.minor, hw: fw.hw };
+    this.fw = { major: fw.major, minor: fw.minor, hw: fw.hw, uuid: fw.uuid, test: fw.test, canId: id };
     this.link = 'ok';
     this.started = Date.now();  // the "Refloat not found" wait starts now
   }
@@ -177,6 +180,12 @@ export class Board {
       } else if (p[0] === Comm.lispStats && p.length >= 7) {
         const f16 = i => ((p[i] << 8 | p[i + 1]) << 16 >> 16) / 100;
         if (this.onLispStats) this.onLispStats({ cpu: f16(1), heap: f16(3), mem: f16(5) });
+      } else if (p[0] === Comm.getAppconf) {
+        if (this.onAppconf) this.onAppconf(p.slice(1));  // app settings, as the firmware sent them (backup.js)
+      } else if (p[0] === Comm.setAppconf) {
+        if (this.onAppconfAck) this.onAppconfAck();
+      } else if (p[0] === Comm.print) {
+        if (this.onPrint) this.onPrint(String.fromCharCode(...p.slice(1)));  // terminal output (controller.js)
       } else if (p[0] === Comm.getMcconf) {
         if (this.onMcconf) this.onMcconf(p.slice(1));  // motor config: signature + fields (mcconf.js)
       } else if (p[0] === Comm.setMcconf) {

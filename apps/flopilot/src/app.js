@@ -15,6 +15,7 @@ import { initLights } from './lights.js';
 import { initLcmUi } from './lcmui.js';
 import { initControl } from './control.js';
 import { initBackup } from './backup.js';
+import { initController } from './controller.js';
 import { initDataTab } from './datatab.js';
 import { initWatchdog } from './watchdog.js';
 import { initAir } from './airtime.js';
@@ -453,6 +454,7 @@ function addUi() {
   initLcmUi(link, toastMsg);
   initControl(link, ledSync, toastMsg);
   initBackup(link, ledSync, toastMsg);
+  initController(link, toastMsg);  // Settings › SETUP › CONTROLLER
   initWatchdog(link, ledSync, toastMsg);
   initAir(link, toastMsg);
   initJumpLog(link, toastMsg);  // RF Glow rf263+: Settings › JUMPS

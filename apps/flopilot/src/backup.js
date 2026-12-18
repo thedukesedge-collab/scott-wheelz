@@ -66,16 +66,37 @@ export function initBackup(link, ledSync, toast) {
     },
   };
 
+  // ---------- app settings (appconf: IMU orientation / calibration, CAN, UART,
+  // Bluetooth...) as raw bytes, like VESC Tool's App Settings read / write ----------
+  const sig = u8 => (u8 && u8.length >= 4 ? new DataView(u8.buffer, u8.byteOffset).getUint32(0) : -1);
+  function readAc(b) {
+    return new Promise(done => {
+      const t = setTimeout(() => { b.onAppconf = null; done(null); }, 3000);
+      b.onAppconf = bytes => { clearTimeout(t); b.onAppconf = null; done(bytes.length > 4 ? Uint8Array.from(bytes) : null); };
+      b.send([Comm.getAppconf]);
+    });
+  }
+  function writeAc(b, raw) {
+    return new Promise(done => {
+      const t = setTimeout(() => { b.onAppconfAck = null; done(false); }, 4000);
+      b.onAppconfAck = () => { clearTimeout(t); b.onAppconfAck = null; done(true); };
+      b.send([Comm.setAppconf, ...raw]);
+    });
+  }
+
   // ---------- BACKUP / RESTORE (Settings › SETUP) ----------
   async function backup() {
     if (!ledSync.cfg) return "Refloat's settings aren't loaded yet";
     const okMc = await mc.read();
+    const ac = link.board ? await readAc(link.board) : null;
     const list = (all()[id()] || []).slice(0, MAX - 1);
     list.unshift({ t: Date.now(), board: link.name, pkg: link.board && link.board.pkg ? link.board.pkg.name + ' ' + link.board.pkg.version : '',
-      rf: b64(ledSync.cfg.raw), mc: okMc && mc.cfg ? b64(mc.cfg.raw) : '' });
+      fw: link.board && link.board.fw ? link.board.fw.major + '.' + link.board.fw.minor : '',
+      rf: b64(ledSync.cfg.raw), mc: okMc && mc.cfg ? b64(mc.cfg.raw) : '', ac: ac ? b64(ac) : '' });
     const o = all(); o[id()] = list;
     if (!keep(o)) return 'Not enough space on the phone';
-    return okMc && mc.cfg ? '' : 'Refloat settings saved (motor settings: this firmware isn\'t supported yet)';
+    const miss = [okMc && mc.cfg ? '' : 'motor settings (this firmware isn\'t supported yet)', ac ? '' : 'app settings (no answer)'].filter(Boolean);
+    return miss.length ? 'Saved, without: ' + miss.join(', ') : '';
   }
   async function restore(bk) {
     const b = link.board;
@@ -100,20 +121,26 @@ export function initBackup(link, ledSync, toast) {
       if (b.pkgState === Rf.sRunning) return 'Refloat settings restored; stopped before the motor settings';
       if (!(await mc.ask('write', [Comm.setMcconf, ...raw], 4000))) return 'Refloat settings restored; the board didn\'t confirm the motor settings';
     }
+    if (bk.ac) {  // app settings: only onto the same firmware layout, board stopped
+      const raw = unb64(bk.ac), cur = await readAc(b);
+      if (!cur || sig(cur) !== sig(raw)) return 'Refloat' + (bk.mc ? ' and motor' : '') + ' settings restored; app settings skipped (different firmware)';
+      if (b.pkgState === Rf.sRunning) return 'Stopped before the app settings: the rest is restored';
+      if (!(await writeAc(b, raw))) return 'The board didn\'t confirm the app settings (the rest is restored)';
+    }
     return '';
   }
 
   function card(box) {
     const list = all()[id()] || [];
-    box.innerHTML = '<b>BACKUP / RESTORE</b><p>Saved on this phone: your board\'s Refloat settings and motor settings, exactly as they are now.</p>'
+    box.innerHTML = '<b>BACKUP / RESTORE</b><p>Saved on this phone: your board\'s Refloat, motor and app settings (IMU, Bluetooth / CAN), exactly as they are now.</p>'
       + '<div style="text-align:center"><span class="nb" id="bkNow">BACKUP NOW</span></div>'
-      + (list.length ? list.map((x, i) => '<div class="row"><div class="l">' + esc(new Date(x.t).toLocaleString()) + '<small>' + esc((x.pkg || '') + (x.mc ? ' · + motor' : '')) + '</small></div><span class="nb" data-r="' + i + '">RESTORE</span><span class="nb" data-d="' + i + '">✕</span></div>').join('')
+      + (list.length ? list.map((x, i) => '<div class="row"><div class="l">' + esc(new Date(x.t).toLocaleString()) + '<small>' + esc((x.pkg || '') + (x.mc ? ' · + motor' : '') + (x.ac ? ' · + app' : '')) + '</small></div><span class="nb" data-r="' + i + '">RESTORE</span><span class="nb" data-d="' + i + '">✕</span></div>').join('')
         : '<p style="opacity:.7">No backups of this board yet.</p>');
     box.querySelector('#bkNow').onclick = () => backup().then(e => { toast(e || 'Backup saved on this phone'); card(box); });
     box.querySelectorAll('[data-d]').forEach(x => (x.onclick = () => { const o = all(); (o[id()] || []).splice(+x.dataset.d, 1); keep(o); card(box); }));
     box.querySelectorAll('[data-r]').forEach(x => (x.onclick = () => {
       const bk = list[+x.dataset.r];
-      if (!confirm('Restore the backup from ' + new Date(bk.t).toLocaleString() + '?\n\nAll Refloat settings' + (bk.mc ? ' and motor settings' : '') + ' go back to how they were then. Board stopped, nobody on it.')) return;
+      if (!confirm('Restore the backup from ' + new Date(bk.t).toLocaleString() + '?\n\nAll Refloat settings' + (bk.mc ? ', motor settings' : '') + (bk.ac ? ', app settings (IMU, Bluetooth / CAN)' : '') + ' go back to how they were then. Board stopped, nobody on it.')) return;
       toast('Restoring…');
       restore(bk).then(e => toast(e || 'Backup restored'));
     }));

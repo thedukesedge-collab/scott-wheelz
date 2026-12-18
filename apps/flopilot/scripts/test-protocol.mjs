@@ -198,7 +198,7 @@ assert.equal(board.lcmName, 'VPBL-r37');
 {
   const { Board, parseFw } = await import('../src/board.js');
   const fwReply = (hw, type) => Uint8Array.from([Comm.fwVersion, 6, 5, ...[...hw].map(c => c.charCodeAt(0)), 0, ...Array(12).fill(7), 0, 0, type]);
-  assert.deepEqual(parseFw(fwReply('VESC Express T', 2)), { major: 6, minor: 5, hw: 'VESC Express T', hwType: 2 });
+  assert.deepEqual(parseFw(fwReply('VESC Express T', 2)), { major: 6, minor: 5, hw: 'VESC Express T', hwType: 2, uuid: '070707070707070707070707', test: 0 });
   const pl = b => (b[0] === 2 ? b.slice(2, 2 + b[1]) : b.slice(3, 3 + ((b[1] << 8) | b[2])));
   const out = [];
   const tb = new Board({ send: b => out.push(pl([...b])) });

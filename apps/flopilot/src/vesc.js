@@ -18,6 +18,10 @@ export const Comm = {
   lispPrint: 135,
   setMcconf: 13,
   getMcconf: 14,
+  setAppconf: 16,  // app settings (IMU, CAN, UART, Bluetooth...)
+  getAppconf: 17,
+  terminalCmd: 20,  // the firmware's terminal (VESC Tool's Terminal page)
+  print: 21,  // its text output
   getCustomConfig: 93,
   setCustomConfig: 95,
 };

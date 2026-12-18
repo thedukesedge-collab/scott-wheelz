@@ -492,3 +492,19 @@ the board's own settings and features the way RF Glow's screen does.
   closes the profile and reconnecting loads the board's own saved values.
   Wrong peaks already saved stay until reset: hold TOP SPEED or MAX DUTY.
 - Test: a DEMO ride between two connections no longer reaches the board.
+
+## 2026-12-17 (Thu)
+
+**Roadmap phase 1: backups + health** (goal: everything VESC Tool does, made simple)
+- Settings › SETUP › CONTROLLER (with a board): firmware version (and
+  whether it's a test build), hardware, package, how the app reaches it
+  (direct, or VESC Express → CAN id), controller ID. CHECK FAULTS asks the
+  firmware for its fault log since power-on (the terminal's "faults", as
+  VESC Tool's Terminal page) and lists each fault in plain words with the
+  current, voltage, duty and temperature at that moment. Read only.
+- BACKUP / RESTORE now also keeps the controller's app settings (IMU
+  orientation / calibration, Bluetooth / CAN, UART), as raw bytes like VESC
+  Tool's App Settings. Restore: same firmware layout only (signature check),
+  board stopped, after the confirm; Refloat, then motor, then app settings.
+- Tests: fault log parsing, firmware info (controller ID, test build).
+  Not tested with a real board yet.
