@@ -156,3 +156,7 @@ The XR wing is an exact copy of the original wing file. It may only be moved or 
 - Everything above the stretch (wing top, center-fender pocket, ribs, bar) keeps its exact shape, just raised. The plate, holes, guard and root fillet are unchanged.
 - Rear includes the same 1.5° inward tilt as WTF rear v93.
 - Heights: front 100.5 mm, rear 70.3 mm. Watertight.
+
+### XR WTF rear v94 (from v93; v93 kept)
+- Wing moved 2 mm back on its base, away from the tire. It's eased through the root (z 10.45-15), so the plate, holes and guard don't move and the wing keeps its exact shape, 1.5° tilt and height.
+- Tire clearance: on the tire side below the center-fender pocket, the sharp outward corners and ledges are rounded off (up to about 1.3 mm), and the lower wing and root are smoothed. The ribs, pocket and clip geometry are untouched. Watertight.
