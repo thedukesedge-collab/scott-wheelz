@@ -149,3 +149,10 @@ The XR wing is an exact copy of the original wing file. It may only be moved or 
 - Tester feedback on rear v92: corners tuck in fine, but the center of the center fender sits slightly proud on the rear side and doesn't grip hard. Rear wing tilted 1.5° inward (toward the tire) to pull the center in.
 - Tilted rigidly about the top of the wing root (z 13.2), eased in smoothly through the lift section up to z 22.6. Above that the wing keeps the exact same shape. The plate, holes, guard and root fillet are unchanged.
 - At the clip lip the wing moves about 1.2-1.4 mm toward the tire, and the top edge sits about 0.3 mm lower from the tilt. Front unchanged (v108).
+
+### BTG (Big Tire Gang) Pint extended rails: front v1 / rear v1 (`xrwing_atom.pint_base/btg-rail/`)
+- For Pints on extended BTG rails. The bolt pattern and footpad fit are the same as the WTF version; the tire is 1/2" bigger, so 1/4" (6.35 mm) more at the top.
+- Wings are 7.85 mm taller than the WTF +3 mm versions (6.35 mm plus 1.5 mm margin), 10.85 mm above the Tire Hugger originals in total. Built from the Tire Hugger front v104 / rear v89 as one smooth stretch of the wing's straight lower section (front z 38.6-45, rear 13.2-19.6), eased in and out, with no bands and no seams.
+- Everything above the stretch (wing top, center-fender pocket, ribs, bar) keeps its exact shape, just raised. The plate, holes, guard and root fillet are unchanged.
+- Rear includes the same 1.5° inward tilt as WTF rear v93.
+- Heights: front 100.5 mm, rear 70.3 mm. Watertight.
