@@ -167,3 +167,7 @@ The XR wing is an exact copy of the original wing file. It may only be moved or 
 - Wings moved apart 3.5 mm in total: front 1.5 mm back from the tire (eased through the root), rear 2 mm back (from v94). The center fender still has to span them, so this is the full 3.5 mm budget.
 - Tire side, front and rear: the sharp outward corners and ledges below the center-fender pocket are rounded off for clearance (up to about 1.3 mm), and the lower wing and root are smoothed.
 - Rear keeps v94's 1.5° inward tilt. The plate, holes and guard are unchanged on both. Heights: front 94.7 mm, rear 64.4 mm. Watertight.
+
+### Mattix BTG front v2 / rear v2 (v1 kept)
+- Smoothing pass focused on where the wing base meets the base plate. The small notch and ledge on the footpad side of the root (the visible seam) is now one continuous fillet from the plate into the wing along the full length. The lower wing and root are also smoothed on both sides.
+- The plate's footpad-side edge stays square, and the screw slots, plate ends, flat plate top, ribs and everything above the pocket are untouched. The tire side is essentially unchanged, so clearance isn't affected. Watertight.
