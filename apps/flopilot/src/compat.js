@@ -40,7 +40,8 @@ export function checkCompat(board, horn = '', hornMsg = '') {
     return out;
   }
   if (pkg.name !== GLOW) {
-    out.push({ what: pkg.name + ' ' + pkg.version + ' works with FloPilot, but these need RF Glow: ' + GLOW_ONLY.join(', '), fix: 'package' });
+    out.push({ what: pkg.name + ' ' + pkg.version + ' works with FloPilot, but these need RF Glow: ' + GLOW_ONLY.join(', ')
+      + (board.line === '1.3' ? '' : '. Recommended: RF Glow 1.2.3 (rides like Refloat 1.2; 1.3 changes the riding feel a lot)'), fix: 'package' });
     return out;
   }
   const n = rfNumber(pkg.version), line = board.line === '1.3' ? '1.3' : '1.2';

@@ -101,6 +101,7 @@ function draw(pg) {
   const same = p && isOurs(p) && l && l.version && p.version === l.version;
   pg.innerHTML = '<div class="card"><b>ON THE BOARD</b><div class="big" style="margin-top:4px">' + esc(shown(p)) + '</div>'
     + (p && !isOurs(p) ? '<p class="dim">Installing RF Glow adds the horn settings, melodies, light module (SLCM) features and more. Your Refloat settings are kept.</p>' : '')
+    + (p && !isOurs(p) && boardLine() === '1.2' ? '<p class="dim">Recommended for this board: RF Glow 1.2.3. It rides like Refloat 1.2; Refloat 1.3 changes the riding feel a lot.</p>' : '')
     + '</div><div class="card"><b>LATEST RELEASE</b>'
     + (!l ? '<p class="dim">Checking…</p>'
       : l.none ? '<p class="dim">No release yet' + (l.line === '1.3' ? ' for Refloat 1.3' : '') + '. Tested RF Glow releases show up here.</p>'

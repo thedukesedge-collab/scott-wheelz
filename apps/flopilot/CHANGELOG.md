@@ -538,3 +538,7 @@ the board's own settings and features the way RF Glow's screen does.
   an update ›", tap for the list).
 - Tests: the compatibility rules (incl. an old-firmware board). Checked the
   prompt in Chrome.
+- PACKAGE / GET EVERY FEATURE: boards not on RF Glow and not on Refloat 1.3
+  (Float / Refloat 1.1, 1.2.x) are told RF Glow 1.2.3 is recommended (rides
+  like Refloat 1.2; 1.3 changes the riding feel a lot). The 1.3 line is only
+  offered to boards already on Refloat 1.3 (unchanged; now tested).

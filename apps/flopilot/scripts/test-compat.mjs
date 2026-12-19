@@ -32,3 +32,16 @@ assert.equal(r.length, 1); assert.equal(r[0].fix, ''); assert.match(r[0].what, /
 r = checkCompat({ fw: fw(6, 5), pkg: null, packageMissing: true });
 assert.match(r[0].what, /No Refloat package/);
 console.log('compat: all tests passed');
+
+// which RF Glow line a board gets offered: only boards already on Refloat 1.3
+// get 1.3; Float / Refloat 1.1, 1.2.x and unknown-format versions get 1.2.3
+const { refloatLine } = await import('../src/board.js');
+assert.equal(refloatLine('1.1.0'), '1.2');      // Float / Refloat 1.1
+assert.equal(refloatLine('1.0.2'), '1.2');
+assert.equal(refloatLine('1.2.1'), '1.2');
+assert.equal(refloatLine('1.3.1'), '1.3');
+r = checkCompat({ fw: fw(6, 5), pkg: { name: 'Refloat', version: '1.1.0' }, line: '1.2' });
+assert.match(r[0].what, /Recommended: RF Glow 1\.2\.3/);
+r = checkCompat({ fw: fw(6, 5), pkg: { name: 'Refloat', version: '1.3.1' }, line: '1.3' });
+assert.doesNotMatch(r[0].what, /Recommended/);
+console.log('compat: line choice tests passed');
