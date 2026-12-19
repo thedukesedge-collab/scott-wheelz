@@ -21,6 +21,7 @@ import { initWatchdog } from './watchdog.js';
 import { initAir } from './airtime.js';
 import { initJumpLog } from './jumplog.js';
 import { initProfiles } from './profile.js';
+import { checkExpiry } from './expiry.js';
 
 const NUS = '6e400001-b5a3-f393-e0a9-e50e24dcca9e';
 const RX = '6e400002-b5a3-f393-e0a9-e50e24dcca9e';  // phone -> VESC
@@ -510,5 +511,10 @@ function addUi() {
   reconnectSaved().then(ok => ok || (link.snap && scheduleRetry()));
 }
 
-if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', addUi);
-else addUi();
+// Test APKs from GitHub end on a date (src/expiry.js): checked only at start.
+function start() {
+  if (checkExpiry(toastMsg)) return;
+  addUi();
+}
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+else start();

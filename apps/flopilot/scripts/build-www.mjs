@@ -14,7 +14,11 @@ const marker = '<script>';
 const at = sim.lastIndexOf(marker);
 if (at < 0) throw new Error('simulator script not found');
 
-const app = '<script>window.RF_APP = true;</script>\n<script src="app.js"></script>\n';
+// FP_EXPIRES=YYYY-MM-DD: test builds that end (the GitHub test APK only, src/expiry.js)
+const exp = process.env.FP_EXPIRES || '';
+if (exp && !/^\d{4}-\d{2}-\d{2}$/.test(exp)) throw new Error('FP_EXPIRES must be YYYY-MM-DD');
+const app = '<script>window.RF_APP = true;' + (exp ? ' window.FP_EXPIRES = "' + exp + '";' : '') +
+  '</script>\n<script src="app.js"></script>\n';
 // iPhone: draw under the status bar / home bar, then keep the UI inside the
 // safe area (battery bar clear of the camera, swipe-up panel clear of the home bar)
 const safe = '<style>#phone { margin-top: env(safe-area-inset-top, 0px); ' +

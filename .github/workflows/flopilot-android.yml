@@ -4,6 +4,11 @@
 # the flopilot branch and attaches it to the "flopilot-android" pre-release.
 # Signing: secrets FP_ANDROID_KEYSTORE_B64 / FP_ANDROID_KEYSTORE_PASS if set,
 # else the public development key (apps/flopilot/android-dev-signing).
+# The GitHub test APK ends 60 days after it was built (src/expiry.js).
+# Google Play (closed testing, track "alpha"): only when the secrets
+# FP_PLAY_UPLOAD_KS_B64 / FP_PLAY_UPLOAD_KS_PASS (private upload key, alias
+# "upload") are set; uploaded when FP_PLAY_SERVICE_ACCOUNT_JSON is set too.
+# Play builds have no end date. The public development key is never used for Play.
 name: FloPilot (Android APK)
 
 on:
@@ -25,6 +30,9 @@ env:
 jobs:
   apk:
     runs-on: ubuntu-latest
+    env:
+      PLAY_KS: ${{ secrets.FP_PLAY_UPLOAD_KS_B64 }}
+      PLAY_SA: ${{ secrets.FP_PLAY_SERVICE_ACCOUNT_JSON }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -42,7 +50,11 @@ jobs:
         run: npm test
       - name: Build web app (simulator UI + app layer)
         working-directory: ${{ env.APP }}
-        run: npm run www
+        run: |
+          # the GitHub test APK ends 60 days from today (Play builds: no end date, below)
+          export FP_EXPIRES=$(date -u -d '+60 days' +%F)
+          echo "Test APK ends $FP_EXPIRES"
+          npm run www
       - name: Android project
         working-directory: ${{ env.APP }}
         run: |
@@ -92,5 +104,45 @@ jobs:
           N=${{ github.run_number }}
           gh release view flopilot-android >/dev/null 2>&1 || gh release create flopilot-android --prerelease --latest=false \
             --target flopilot --title "FloPilot Android (test build)" --notes "Test builds of the FloPilot Android app."
-          gh release edit flopilot-android --title "FloPilot Android 1.0.$N (test build)" --notes "FloPilot Android test build 1.0.$N from ${GITHUB_SHA::7} (flopilot branch). Download FloPilot.apk on the phone and open it (allow installs from your browser when asked). Updates install over it. Bench testing only, NOT for riding decisions: the app is a test build. FloPilot is part of Refloat Glow, an unofficial modification of Refloat by Lukas Hrazky, not affiliated with or endorsed by the Refloat developers. License: GPL-3.0-or-later; source: https://github.com/thedukesedge-collab/scott-wheelz/tree/${GITHUB_SHA}."
+          END=$(grep -o 'FP_EXPIRES = "[0-9-]*"' "$APP/www/index.html" | grep -o '[0-9-]\{10\}')
+          gh release edit flopilot-android --title "FloPilot Android 1.0.$N (test build)" --notes "FloPilot Android test build 1.0.$N from ${GITHUB_SHA::7} (flopilot branch). This build works until $END, then asks for the newest one. Download FloPilot.apk on the phone and open it (allow installs from your browser when asked). Updates install over it. Bench testing only, NOT for riding decisions: the app is a test build. FloPilot is part of Refloat Glow, an unofficial modification of Refloat by Lukas Hrazky, not affiliated with or endorsed by the Refloat developers. License: GPL-3.0-or-later; source: https://github.com/thedukesedge-collab/scott-wheelz/tree/${GITHUB_SHA}."
           gh release upload flopilot-android "$APP/FloPilot.apk" --clobber
+
+      # ---------- Google Play (closed testing) ----------
+      - name: Play build (no end date)
+        if: env.PLAY_KS != ''
+        working-directory: ${{ env.APP }}
+        run: |
+          npm run www   # FP_EXPIRES not set: store builds don't end
+          grep -q FP_EXPIRES www/index.html && { echo "Play build must not end"; exit 1; } || true
+          npx cap sync android
+          cd android && ./gradlew --no-daemon bundleRelease
+      - name: Sign Play bundle (private upload key)
+        if: env.PLAY_KS != ''
+        working-directory: ${{ env.APP }}
+        env:
+          KS_PASS: ${{ secrets.FP_PLAY_UPLOAD_KS_PASS }}
+        run: |
+          echo "$PLAY_KS" | base64 -d > upload.jks
+          IN=android/app/build/outputs/bundle/release/app-release.aab
+          jarsigner -sigalg SHA256withRSA -digestalg SHA-256 -keystore upload.jks -storepass "$KS_PASS" -keypass "$KS_PASS" \
+            -signedjar FloPilot.aab "$IN" upload
+          jarsigner -verify FloPilot.aab | tail -1
+          rm -f upload.jks
+          ls -l FloPilot.aab
+      - name: Upload to Google Play (closed testing)
+        if: env.PLAY_KS != '' && env.PLAY_SA != ''
+        uses: r0adkll/upload-google-play@v1
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.FP_PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: com.flopilot.app
+          releaseFiles: ${{ env.APP }}/FloPilot.aab
+          track: alpha
+          status: completed
+      - name: Keep the bundle for the first manual Play upload (no service account yet)
+        if: env.PLAY_KS != '' && env.PLAY_SA == ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: FloPilot-play-aab
+          path: ${{ env.APP }}/FloPilot.aab
+          retention-days: 3

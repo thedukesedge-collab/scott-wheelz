@@ -508,3 +508,18 @@ the board's own settings and features the way RF Glow's screen does.
   board stopped, after the confirm; Refloat, then motor, then app settings.
 - Tests: fault log parsing, firmware info (controller ID, test build).
   Not tested with a real board yet.
+
+## 2026-12-19 (Sat)
+
+**Tester access**
+- The Android test APK on GitHub now ends 60 days after it was built: after
+  that it shows "THIS TEST BUILD HAS ENDED" with a button to the newest build
+  and doesn't start (checked only when the app opens, never mid-ride). A
+  warning shows 7 days before. The release notes say the end date.
+  iPhone (TestFlight) and Google Play builds have no end date.
+- Google Play closed testing: the Android workflow builds a signed bundle
+  once the private upload-key secrets exist and uploads it to closed testing
+  once a Play service account is set. Setup steps: PLAY.md. The public dev
+  key is never used for Play.
+- Tests: end-date math. Checked in Chrome: an ended build shows the screen
+  and the app doesn't start; 6 days before, the warning shows.
