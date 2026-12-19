@@ -523,3 +523,18 @@ the board's own settings and features the way RF Glow's screen does.
   key is never used for Play.
 - Tests: end-date math. Checked in Chrome: an ended build shows the screen
   and the app doesn't start; 6 days before, the warning shows.
+
+**GET EVERY FEATURE**
+- After connecting, FloPilot compares the board's VESC firmware and package
+  with what its features need, and if something is missing says so once
+  (again only when the board, firmware or package changes): horn / melodies /
+  MIXER sounds need firmware 6.05+; stock or unsupported Refloat lists what
+  needs RF Glow; an older RF Glow lists the features it doesn't have yet (air
+  time rf205, kick horn rf224, jump log rf263 / 1.3 rf36); a horn that's off
+  for another reason (e.g. Lisp memory full) shows the horn's own message.
+  UPDATE PACKAGE opens gear › PACKAGE; firmware updates still go through
+  VESC Tool. Read only: nothing is sent to the board.
+- Settings › SETUP › CONTROLLER: new Features row ("All available" or "N need
+  an update ›", tap for the list).
+- Tests: the compatibility rules (incl. an old-firmware board). Checked the
+  prompt in Chrome.

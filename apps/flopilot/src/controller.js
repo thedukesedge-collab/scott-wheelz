@@ -5,6 +5,7 @@
 // terminal command "faults" (what VESC Tool's Terminal page shows); it lists
 // faults since the controller was last powered on. Read only.
 import { Comm } from './vesc.js';
+import { checkCompat, showCompat } from './compat.js';
 
 // mc_fault_code names (VESC firmware datatypes.h) in plain words
 export const FAULTS = {
@@ -82,12 +83,15 @@ export function initController(link, toast) {
     const b = link.board, fw = b && b.fw;
     if (!fw) { box.innerHTML = '<b>CONTROLLER</b><p>Connect your board to see it.</p>'; return; }
     const row = (l, v) => '<div class="row"><div class="l">' + l + '</div><div style="text-align:right">' + esc(v) + '</div></div>';
+    const snd = window.RF_SOUND, miss = checkCompat(b, snd ? snd.unavailable : '', snd ? snd.msg : '');
     let h = '<b>CONTROLLER</b>'
       + row('Firmware', fw.major + '.' + String(fw.minor).padStart(2, '0') + (fw.test ? ' (test build)' : ''))
       + row('Hardware', fw.hw || '?')
       + (b.pkg ? row('Package', b.pkg.name + ' ' + (b.pkg.version || '')) : row('Package', 'none found'))
       + row('Link', b.express ? 'VESC Express → CAN' + (fw.canId !== null && fw.canId !== undefined ? ' id ' + fw.canId : '') : 'direct')
       + (fw.uuid ? row('Controller ID', fw.uuid.match(/.{1,4}/g).join(' ')) : '')
+      + '<div class="row" id="ctFeat"' + (miss.length ? ' style="cursor:pointer"' : '') + '><div class="l">Features</div><div style="text-align:right;color:'
+      + (miss.length ? '#ff2b6e">' + miss.length + ' need an update ›' : '#39ff7a">All available') + '</div></div>'
       + '<div style="text-align:center;margin-top:8px"><span class="nb" id="ctFaults">CHECK FAULTS</span></div>';
     if (last) {
       const r = last.res;
@@ -100,6 +104,7 @@ export function initController(link, toast) {
         + (r.list.length ? '' : '<p>The controller answered, but no faults could be read from it.</p>');
     }
     box.innerHTML = h;
+    if (miss.length) box.querySelector('#ctFeat').onclick = () => showCompat(miss);
     box.querySelector('#ctFaults').onclick = () => {
       const bb = link.board;
       if (!bb || !link.live) return toast('Connect your board first');

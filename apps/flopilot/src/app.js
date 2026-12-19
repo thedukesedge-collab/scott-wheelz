@@ -22,6 +22,7 @@ import { initAir } from './airtime.js';
 import { initJumpLog } from './jumplog.js';
 import { initProfiles } from './profile.js';
 import { checkExpiry } from './expiry.js';
+import { initCompat } from './compat.js';
 
 const NUS = '6e400001-b5a3-f393-e0a9-e50e24dcca9e';
 const RX = '6e400002-b5a3-f393-e0a9-e50e24dcca9e';  // phone -> VESC
@@ -456,6 +457,7 @@ function addUi() {
   initControl(link, ledSync, toastMsg);
   initBackup(link, ledSync, toastMsg);
   initController(link, toastMsg);  // Settings › SETUP › CONTROLLER
+  initCompat(link);  // GET EVERY FEATURE: firmware / package too old for a feature
   initWatchdog(link, ledSync, toastMsg);
   initAir(link, toastMsg);
   initJumpLog(link, toastMsg);  // RF Glow rf263+: Settings › JUMPS
