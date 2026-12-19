@@ -176,3 +176,8 @@ The XR wing is an exact copy of the original wing file. It may only be moved or 
 - Fixes the small spikes that printed on the tire side between the strip and the cable guard, near both ends (about x 21-24 mm and 198-202 mm). They came from folded, overlapping surfaces in the mesh (self-intersections) at the wing root. The folds date back to the Tire Hugger base, and the v2 polish made them worse, so slicers printed them as thin blades.
 - The root band (front z 31.5-41.8, rear z 6.4-15.5) has been rebuilt as one clean solid along the full length: no self-intersections and no thin blades. It's also smoother than v2.
 - The footpad-side edge was restored exactly, so it's still a sharp, straight edge where it meets the footpad. Screw slots, ribs, plate, guard and everything above the pocket are unchanged. Clearance, lift and the rear's 1.5° tilt are the same as v2. Watertight.
+
+### Mattix BTG front v4 / rear v4 (v3 kept)
+- Front: removes the small nub at the top of the crevice between the cable guard and the rail strip, at both ends (about x 20-24 mm and 198-202 mm, tire side). The crevice tip and the bump beside it are blended into one smooth curve. That nub was a separate leftover from v3's spike fix, which only rebuilt the folds.
+- Rear: the same spot only had a shallow dip, with no nub. It got the same light blend.
+- Nothing else changed: footpad edge, slots, plate, guard, wing, clearance and tilt are the same as v3. Watertight.
