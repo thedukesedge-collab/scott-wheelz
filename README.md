@@ -161,6 +161,10 @@ The XR wing is an exact copy of the original wing file. It may only be moved or 
 - Wing moved 2 mm back on its base, away from the tire. It's eased through the root (z 10.45-15), so the plate, holes and guard don't move and the wing keeps its exact shape, 1.5° tilt and height.
 - Tire clearance: on the tire side below the center-fender pocket, the sharp outward corners and ledges are rounded off (up to about 1.3 mm), and the lower wing and root are smoothed. The ribs, pocket and clip geometry are untouched. Watertight.
 
+
+### XR WTF rear v95 (from v94; v94 kept)
+- Same cleanup as Mattix BTG v4. It removes the folded, overlapping surfaces at the wing root that print as small spikes between the rail strip and the cable guard, at both ends on the tire side. The root band was rebuilt as one clean solid, and the crevice tip there was blended smooth.
+- The footpad edge is still sharp and square. Plate, slots, guard, wing, the 1.5° inward tilt and the 2 mm back shift are all unchanged. Height is 62.4 mm. Watertight.
 ### Mattix BTG: front v1 / rear v1 (`xrwing_atom.pint_base/mattix-btg/`)
 - A separate model with extra tire clearance, based on the WTF +3 mm set (front v108 / rear v94).
 - Both wings have 5 mm of total lift (2 mm more than WTF +3). Each is a single smooth stretch of the wing's straight lower section; everything above it (top, pocket, ribs, bar) keeps its exact shape.
