@@ -100,7 +100,7 @@ console.log('lcm tests passed');
 
 // PACKAGE tab: the release that fits the board's Refloat line
 {
-  const { pickRelease } = await import('../src/pkgui.js');
+  const { pickRelease, pickDev } = await import('../src/pkgui.js');
   const a = n => ({ name: n, browser_download_url: 'u/' + n });
   const r12 = pickRelease('1.2', { tag_name: 'v1.2.3-rf201', body: '', assets: [a('refloatglow.vescpkg'), a('SLCM.hex')] });
   if (r12.version !== '1.2.3-rf201' || r12.url !== 'u/refloatglow.vescpkg') throw new Error('1.2 release');
@@ -115,5 +115,11 @@ console.log('lcm tests passed');
   if (r13.version !== '1.3.1-rf10' || r13.url !== 'u/refloatglow13.vescpkg') throw new Error('1.3 release: ' + JSON.stringify(r13));
   if (!pickRelease('1.3', [list[0]]).none) throw new Error('no 1.3 release yet');
   if (!pickRelease('1.3', [{ tag_name: 'v1.3.1-rf3', assets: [a('refloatglow.vescpkg')] }]).error) throw new Error('1.3 release without the 1.3 file');
+  // no reviewed release yet: the line's test build (as GitHub has them now)
+  const d12 = pickDev('1.2', { tag_name: 'dev-build', name: 'DEV build 1.2.3-rf263 (5a07bd1) - bench testing only, NOT for riding', body: 'x', assets: [a('refloatglow-dev.vescpkg')] });
+  if (!d12.dev || d12.version !== '1.2.3-rf263' || d12.url !== 'u/refloatglow-dev.vescpkg') throw new Error('1.2 test build: ' + JSON.stringify(d12));
+  const d13 = pickDev('1.3', { tag_name: 'dev-build-1.3', name: 'DEV build Refloat Glow 1.3 1.3.1-rf36 (1a9b24f) - bench testing only', assets: [a('refloatglow13-dev.vescpkg')] });
+  if (!d13.dev || d13.version !== '1.3.1-rf36' || d13.url !== 'u/refloatglow13-dev.vescpkg') throw new Error('1.3 test build: ' + JSON.stringify(d13));
+  if (!pickDev('1.2', { name: 'DEV build 1.2.3-rf263', assets: [a('refloatglow13-dev.vescpkg')] }).none) throw new Error('1.2 must not get the 1.3 file');
   console.log('package line tests passed');
 }

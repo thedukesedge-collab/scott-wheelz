@@ -542,3 +542,8 @@ the board's own settings and features the way RF Glow's screen does.
   (Float / Refloat 1.1, 1.2.x) are told RF Glow 1.2.3 is recommended (rides
   like Refloat 1.2; 1.3 changes the riding feel a lot). The 1.3 line is only
   offered to boards already on Refloat 1.3 (unchanged; now tested).
+- PACKAGE: while there's no reviewed RF Glow release yet, LATEST RELEASE
+  shows the newest test build of the board's line (dev-build: RF Glow
+  1.2.3-rfN; dev-build-1.3 for boards on Refloat 1.3) marked TEST BUILD, with
+  a note and an install warning to try it with the wheel off the ground
+  first. Reviewed releases still come first once they exist.

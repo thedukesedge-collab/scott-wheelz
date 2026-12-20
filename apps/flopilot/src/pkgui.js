@@ -10,6 +10,9 @@ const API = 'https://api.github.com/repos/' + REPO + '/releases/latest';
 // v1.3.x-rfN, never GitHub's "latest" (that's the 1.2.3 line's)
 const API_LIST = 'https://api.github.com/repos/' + REPO + '/releases?per_page=40';
 const TAG13 = /^v1\.3\.(\d+)-rf(\d+)$/;
+// No reviewed release yet: the newest test build of the line (CI's dev-build /
+// dev-build-1.3 pre-releases), shown as TEST BUILD
+const DEV_API = line => 'https://api.github.com/repos/' + REPO + '/releases/tags/' + (line === '1.3' ? 'dev-build-1.3' : 'dev-build');
 const deflate = b => pako.deflate(b, { level: 9 });
 const inflate = b => pako.inflate(b);
 
@@ -68,13 +71,25 @@ export function pickRelease(line, data) {
   return best ? out(best) : { line, none: true };
 }
 
+// a line's test build (dev-build pre-release); pure (tested in scripts/test-pkg.mjs)
+export function pickDev(line, d) {
+  const name = line === '1.3' ? 'refloatglow13-dev.vescpkg' : 'refloatglow-dev.vescpkg';
+  const a = d && (d.assets || []).find(x => x.name === name);
+  const v = d && /(\d+\.\d+\.\d+-rf\d+)/.exec(d.name || '');
+  if (!a || !v) return { line, none: true };
+  return { line, dev: true, tag: d.tag_name, version: v[1], notes: String(d.body || '').slice(0, 1500), url: a.browser_download_url };
+}
+
 async function fetchLatest(line = boardLine()) {
   if (line === 'other') return { line, error: 'This board\'s Refloat version isn\'t supported by FloPilot yet (only 1.2 and 1.3)' };
   try {
     const r = await CapacitorHttp.get({ url: line === '1.3' ? API_LIST : API, headers: { Accept: 'application/vnd.github+json' } });
-    if (r.status === 404) return { line, none: true };
-    if (r.status !== 200) return { line, error: 'GitHub answered ' + r.status };
-    return pickRelease(line, typeof r.data === 'string' ? JSON.parse(r.data) : r.data);
+    if (r.status !== 200 && r.status !== 404) return { line, error: 'GitHub answered ' + r.status };
+    const rel = r.status === 404 ? { line, none: true } : pickRelease(line, typeof r.data === 'string' ? JSON.parse(r.data) : r.data);
+    if (!rel.none) return rel;
+    // no reviewed release yet: offer the newest test build
+    const d = await CapacitorHttp.get({ url: DEV_API(line), headers: { Accept: 'application/vnd.github+json' } });
+    return d.status === 200 ? pickDev(line, typeof d.data === 'string' ? JSON.parse(d.data) : d.data) : rel;
   } catch (e) {
     return { line, error: 'No internet? ' + (e && e.message || e) };
   }
@@ -106,7 +121,9 @@ function draw(pg) {
     + (!l ? '<p class="dim">Checking…</p>'
       : l.none ? '<p class="dim">No release yet' + (l.line === '1.3' ? ' for Refloat 1.3' : '') + '. Tested RF Glow releases show up here.</p>'
       : l.error ? '<p class="dim">' + esc(l.error) + '</p>'
-      : '<div class="big" style="margin-top:4px">RF Glow ' + esc(l.version) + '</div>' + (same ? '<p class="dim">Already on your board.</p>' : '')
+      : '<div class="big" style="margin-top:4px">RF Glow ' + esc(l.version) + (l.dev ? ' <span style="color:#ffb020;font-size:12px">TEST BUILD</span>' : '') + '</div>'
+        + (l.dev ? '<p class="dim" style="color:#ffb020">No reviewed release yet: this is the newest test build. Try it with the wheel off the ground before riding.</p>' : '')
+        + (same ? '<p class="dim">Already on your board.</p>' : '')
         + (l.notes ? '<div class="notes">' + esc(l.notes.replace(/Refloat Glow/g, 'RF Glow')) + '</div>' : ''))
     + '<div class="pills" style="margin-top:8px"><span class="pill" id="pkCheck">CHECK AGAIN</span>'
     + (l && l.url ? '<span class="pill on" id="pkInstall">' + (same ? 'REINSTALL' : 'INSTALL') + '</span>' : '') + '</div></div>';
@@ -135,8 +152,9 @@ const closeOverlay = () => { const o = document.getElementById('fpInst'); if (o)
 function confirmInstall(pg) {
   const why = blocked();
   if (why) return toast(why);
-  const o = overlay('<h3>INSTALL RF GLOW ' + esc(latest.version) + '</h3>'
+  const o = overlay('<h3>INSTALL RF GLOW ' + esc(latest.version) + (latest.dev ? ' (TEST BUILD)' : '') + '</h3>'
     + '<p>This replaces the package on your board. It takes about a minute.</p><ul>'
+    + (latest.dev ? '<li><b>Test build</b>: not reviewed yet. Check how the board behaves with the wheel off the ground before you ride.</li>' : '')
     + '<li>Board on a stand or on its side, <b>nobody on it</b>.</li>'
     + '<li>Keep the phone close and FloPilot open until it says done.</li>'
     + '<li>Your Refloat settings and tunes are kept.</li>'
