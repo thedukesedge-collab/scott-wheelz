@@ -68,7 +68,11 @@ static uint16_t ms16(float s) {
     if (ms < 0.0f) {
         return 0;
     }
-    return ms >= 65535.0f ? 0xFFFF : (uint16_t) (ms + 0.5f);
+    if (ms >= 65535.0f) {
+        return 0xFFFF;
+    }
+    uint32_t half = (uint32_t) (ms * 2.0f);  // round to nearest without libm
+    return (uint16_t) ((half + 1) / 2);
 }
 
 int lcm_diag_reply(LcmDiag *g, float now, const char *name, int reset, uint8_t *out, int max) {
@@ -96,8 +100,10 @@ int lcm_diag_reply(LcmDiag *g, float now, const char *name, int reset, uint8_t *
         n++;
     }
     out[i++] = (uint8_t) n;
-    memcpy(&out[i], name, n);
-    i += n;
+    if (n > 0) {
+        memcpy(&out[i], name, n);
+        i += n;
+    }
     if (reset) {
         reset_dt(g);
     }
