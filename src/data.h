@@ -37,7 +37,6 @@
 #include "konami.h"
 #include "latency_tracker.h"
 #include "lcm.h"
-#include "lcm_diag.h"
 #include "lcm_fw.h"
 #include "leds.h"
 #include "motor_control.h"
@@ -93,7 +92,6 @@ typedef struct {
     AirTime air_time;  // rf205: MAX AIR jumps, counted in aux_thd
     JumpLog
         jump_log;  // rf263 / 1.3.1-rf36: JUMP LOG flight recorder (ring + reply buffer malloc'd)
-    LcmDiag lcm_diag;  // 1.3.1-rf37: light module diagnostics (read only)
     KickHorn kick_horn;  // rf224: hands-free horn (tail kicks), in aux_thd
     // rf224: bit 0 on, bits 1-2 sensitivity (0 LOW, 1 MED, 2 HIGH); saved in
     // the horn settings (high byte of the buzz frequency half of word 1)

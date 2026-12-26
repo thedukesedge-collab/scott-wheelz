@@ -2666,12 +2666,3 @@ rider releases are tags `v1.3.x-rfN`, never marked "latest".
   balance or config writes.
 - Own allocation (2000 B ring + 336 B reply buffer); off if there's no
   memory; freed when the package stops. Command range check widened to 133.
-
-### LIGHT MODULE DIAG: why won't it turn off? (v1.3.1-rf37, same as 1.2.3-rf264)
-- Same as 1.2.3-rf264: new read-only `src/lcm_diag.c` / `.h` watches the
-  light module's polls (count, last one, shortest / average / longest gap,
-  name, up to 8 bytes after the name for a future SLCM) and answers command
-  134 (COMMAND_LCM_DIAG); range check to 134. Nothing is sent to the light
-  module, poll reply unchanged, no motor, balance or config writes.
-- Host unit test `tools/lcm_diag_test` (in CI). The app (FloPilot) has the
-  check: Settings › SETUP › WON'T TURN OFF?
