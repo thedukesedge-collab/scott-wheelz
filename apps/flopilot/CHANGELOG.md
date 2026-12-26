@@ -550,7 +550,7 @@ the board's own settings and features the way RF Glow's screen does.
 
 ## 2026-12-26 (Sat)
 
-**WON'T TURN OFF?** (needs RF Glow 1.2.3-rf264 / 1.3.1-rf37)
+**WON'T TURN OFF?** (full check: RF Glow 1.2.3-rf264+; basic check on the 1.3 line)
 - Settings › SETUP › WON'T TURN OFF? (under CONTROLLER): run it while the
   board refuses to power off with the button. For 8 s it watches the light
   module from the controller's side (package command 134: when it last
@@ -565,3 +565,8 @@ the board's own settings and features the way RF Glow's screen does.
 - Read only: nothing is written to the board or the light module.
 - Tests: parsing a reply made by the package's own C code, every verdict,
   drift / hiccup, report text.
+- The 1.3 package has no code space left for the diag (build 276 B over),
+  so it was taken back out of 1.3; there the check uses the light module
+  update STATUS the package already sends ("a light module talked in the
+  last 2 s") for a basic verdict: frozen / looks ridden / button isn't
+  getting through, without the timing check.

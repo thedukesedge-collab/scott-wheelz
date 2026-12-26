@@ -458,7 +458,7 @@ function addUi() {
   initControl(link, ledSync, toastMsg);
   initBackup(link, ledSync, toastMsg);
   initController(link, toastMsg);  // Settings › SETUP › CONTROLLER
-  initLcmDiag(link, toastMsg);  // Settings › SETUP › WON'T TURN OFF? (RF Glow rf264 / 1.3 rf37)
+  initLcmDiag(link, toastMsg);  // Settings › SETUP › WON'T TURN OFF? (full: RF Glow rf264+, basic: 1.3)
   initCompat(link);  // GET EVERY FEATURE: firmware / package too old for a feature
   initWatchdog(link, ledSync, toastMsg);
   initAir(link, toastMsg);

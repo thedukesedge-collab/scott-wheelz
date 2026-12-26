@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Settings › SETUP › WON'T TURN OFF?: for the moment a board won't power off
 // with the button. Watches the light module from the controller's side for a
-// few seconds (RF Glow 1.2.3-rf264 / 1.3.1-rf37 command 134, see the
+// few seconds (RF Glow 1.2.3-rf264 command 134; on the 1.3 line, which has no
+// room for it, the light module update STATUS polling flag, see the
 // package's src/lcm_diag.h) together with the controller's own state, and
 // says which part is the likely cause. Read only: it only asks; nothing is
 // written to the board or the light module.
@@ -36,7 +37,7 @@ export function lcmFirmware(name) {
 // board: { running, erpm, current, adc1, adc2, footOn }, normal: poll gap (ms) saved when it worked
 export function diagnose(first, last, board, normal) {
   const why = [];
-  if (!last) return { level: 'old', verdict: 'This package can\'t run the check', why: ['Needs RF Glow 1.2.3-rf264 or 1.3.1-rf37 or newer (Settings › PACKAGE).'] };
+  if (!last) return { level: 'old', verdict: 'This package can\'t run the check', why: ['Needs RF Glow 1.2.3-rf264 or newer (Settings › PACKAGE).'] };
   if (last.age === null) {
     return { level: 'bad', verdict: 'No light module has talked to the controller', why: ['Since the package started, no light module asked for data. It may run firmware that never asks (some stock ones), be unplugged, or have stopped before the package started.'] };
   }
@@ -61,6 +62,24 @@ export function diagnose(first, last, board, normal) {
     if (last.max > 3 * Math.max(last.avg, 1)) why.push('It had a hiccup: one gap of ' + last.max + ' ms (normally ' + last.avg + ' ms).');
   }
   if (last.extra.length) why.push('The light module also reports: ' + last.extra.map(x => x.toString(16).padStart(2, '0')).join(' '));
+  return { level: 'warn', verdict: 'The light module is alive, the button isn\'t getting through', why };
+}
+
+// without the package's diag (1.3 line): only "polled in the last 2 s" (null = unknown)
+export function diagnoseBasic(polling, board, name) {
+  const why = [];
+  if (polling === null) return { level: 'old', verdict: 'This package can\'t run the check', why: ['Needs RF Glow (1.2.3-rf264 or newer for the full check).'] };
+  if (!polling) {
+    why.push('No message from the light module in the last 2 s: it has stopped (frozen or lost its link). That points to the light module itself.');
+    return { level: 'bad', verdict: 'The light module stopped talking', why };
+  }
+  const moving = board && (board.running || Math.abs(board.erpm || 0) > 200 || board.footOn);
+  if (moving) {
+    why.push('The controller says the board is ' + (board.running ? 'balancing' : board.footOn ? 'with a footpad pressed' : 'moving') + ' (ERPM ' + Math.round(board.erpm || 0) + '). Light modules refuse power-off while the board may be ridden.');
+    return { level: 'warn', verdict: 'The board looks like it\'s being ridden', why };
+  }
+  why.push('The light module is still talking and the controller is idle: nothing from the controller is stopping power-off, so the button press isn\'t getting through (button, wire / plug, moisture, or the light module\'s button input / firmware).');
+  why.push('Basic check: this package has no room for the timing check (drift, hiccups); RF Glow 1.2.3 has it.');
   return { level: 'warn', verdict: 'The light module is alive, the button isn\'t getting through', why };
 }
 
@@ -96,6 +115,20 @@ export function initLcmDiag(link, toast) {
       b.app([134]);
     });
   }
+  // packages without command 134 (RF Glow 1.3 line, older 1.2.3): the light
+  // module update STATUS (128, 3) has "a light module polled in the last 2 s"
+  function askPolling(b) {
+    return new Promise(done => {
+      const prev = b.onLcmFw;
+      const t = setTimeout(() => { b.onLcmFw = prev; done(null); }, 1500);
+      b.onLcmFw = p => {
+        if (prev) prev(p);
+        if (p[1] !== 3 || p.length < 12) return;
+        clearTimeout(t); b.onLcmFw = prev; done(p.length > 12 ? !!(p[12] & 4) : null);
+      };
+      b.app([128, 3]);
+    });
+  }
   function boardNow() {
     const S = window.__sim || {}, b = link.board;
     return { running: !!(b && b.pkgState === Rf.sRunning), erpm: +S.erpm || 0, current: +S.motorA || 0, adc1: +S.adc1 || 0, adc2: +S.adc2 || 0,
@@ -111,8 +144,9 @@ export function initLcmDiag(link, toast) {
     const first = await ask(b);
     await new Promise(r => setTimeout(r, SECS * 1000));
     const end = await ask(b), board = boardNow(), normal = normals()[id()] || 0;
+    const polling = end ? null : await askPolling(b);
     last = { at: Date.now(), first, last: end, board, normal, boardName: link.name, pkg: b.pkg ? b.pkg.name + ' ' + b.pkg.version : '',
-      res: diagnose(first, end, board, normal) };
+      res: end ? diagnose(first, end, board, normal) : diagnoseBasic(polling, board, b.lcmName) };
     busy = false; card(box);
   }
   function card(box) {

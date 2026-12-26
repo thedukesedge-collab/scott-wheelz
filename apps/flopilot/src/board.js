@@ -265,7 +265,7 @@ export class Board {
         this.kick = { cfg, count, dip, thr, riding, at: Date.now() };
       } catch (e) {}
     } else if (msg === 134) {
-      // RF Glow 1.2.3-rf264 / 1.3.1-rf37 COMMAND_LCM_DIAG (lcmdiag.js)
+      // RF Glow 1.2.3-rf264 COMMAND_LCM_DIAG (lcmdiag.js)
       try { const d = parseDiag(r.b.subarray(r.pos)); if (this.onLcmDiag) this.onLcmDiag(d); } catch (e) {}
     } else if (msg === 133) {
       // RF Glow rf263 COMMAND_JUMP_LOG: header + up to 32 samples (jumplog.js)
