@@ -1692,6 +1692,23 @@ static void jump_log_send(Data *d, unsigned char *buffer, unsigned int len) {
     VESC_IF->send_app_data(b, 2 + n);
 }
 
+// rf264: 101, 134, then lcm_diag_reply() (see lcm_diag.h); request byte 2 = 1
+// starts new poll interval stats after the reply
+static void lcm_diag_send(Data *d, unsigned char *buffer, unsigned int len) {
+    uint8_t b[2 + LCM_DIAG_REPLY_MAX];
+    b[0] = 101;
+    b[1] = 134;
+    int n = lcm_diag_reply(
+        &d->lcm_diag,
+        VESC_IF->system_time(),
+        d->lcm.name,
+        len > 2 && buffer[2] == 1,
+        &b[2],
+        LCM_DIAG_REPLY_MAX
+    );
+    VESC_IF->send_app_data(b, 2 + n);
+}
+
 // rf205: 101, 131, then air_time_pack() (version, seq, best, total, last jumps)
 static void air_time_reply(Data *d) {
     uint8_t b[2 + AIR_TIME_PACK_LENGTH];
@@ -1773,6 +1790,7 @@ static void data_init(Data *d) {
     air_time_init(&d->air_time);
     // rf263: JUMP LOG. Its own allocation: no memory = log off, nothing else changes
     jump_log_init(&d->jump_log, VESC_IF->malloc(JUMP_LOG_ALLOC));
+    lcm_diag_init(&d->lcm_diag);  // rf264
     kick_horn_init(&d->kick_horn);
     battery_curve_load(d);
     charging_init(&d->charging);
@@ -1846,6 +1864,7 @@ enum {
     COMMAND_AIR_TIME = 131,  // rf205: MAX AIR jumps since power-on, see air_time.h
     COMMAND_KICK_HORN = 132,  // rf224: hands-free horn status; [2] = 1: play it once (test)
     COMMAND_JUMP_LOG = 133,  // rf263: JUMP LOG, see jump_log.h
+    COMMAND_LCM_DIAG = 134,  // rf264: light module diagnostics, see lcm_diag.h
     COMMAND_LIVE_TONE = 125,  // melody tiles: u8 pitch level (0 = stop), resent every 100 ms
 
     // commands above 200 are unstable and can change protocol at any time
@@ -2784,6 +2803,7 @@ static void cmd_info(const Data *d, unsigned char *buf, int len) {
 // same reason as rm_command below
 static __attribute__((noinline)) void lcm_poll(Data *d, unsigned char *buffer, unsigned int len) {
     lcm_poll_request(&d->lcm, buffer, len);
+    lcm_diag_poll(&d->lcm_diag, VESC_IF->system_time(), buffer, len);  // rf264
     lcm_fw_poll_seen(&d->lcm_fw, &d->time);
     d->lcm.vp_update = lcm_fw_update_flag(&d->lcm_fw, &d->state, &d->time);
     d->lcm.vp_activity = !timer_older(&d->time, d->haptic_feedback.sound_time, 3.0f);
@@ -2938,6 +2958,10 @@ static __attribute__((noinline)) bool rm_command(
         jump_log_send(d, buffer, len);
         return true;
     }
+    case COMMAND_LCM_DIAG: {
+        lcm_diag_send(d, buffer, len);
+        return true;
+    }
     case COMMAND_KICK_HORN: {
         if (len >= 3 && buffer[2] == 1) {
             haptic_feedback_horn_pattern(&d->haptic_feedback, &d->time);
@@ -2981,7 +3005,7 @@ static void on_command_received(unsigned char *buffer, unsigned int len) {
     // rf256: 131 (AIR_TIME) and 132 (KICK_HORN) were added without widening
     // this range, so the app never got an answer for MAX AIR / hands-free horn.
     // rf263: 133 (JUMP_LOG)
-    if (command >= 120 && command <= 133 && rm_command(d, command, buffer, len)) {
+    if (command >= 120 && command <= 134 && rm_command(d, command, buffer, len)) {
         return;
     }
 

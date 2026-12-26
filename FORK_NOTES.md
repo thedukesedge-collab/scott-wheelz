@@ -3196,3 +3196,25 @@ UI only (ui.qml.in + simulator); no firmware change.
 - Host unit test `tools/jump_log_test` (in CI): sampling rate, kept
   landing spike, landing index, chunked download, wrong seq, held jumps
   ignore new landings, release on done / timeout, log off without memory.
+
+### LIGHT MODULE DIAG: why won't it turn off? (v1.2.3-rf264)
+- User: the XRV's light module sometimes won't turn off (button does
+  nothing, lights still work and still follow the app and footpads; cold
+  weather both times). Wants a diag tool for those moments.
+- New `src/lcm_diag.c` / `.h`: watches the light module's polls the package
+  already answers (COMMAND_LCM_POLL): count, time of the last one, shortest
+  / average / longest gap since the app last asked (a light module clock
+  drifting in the cold or hiccups show up here), its name (= which light
+  module firmware), and up to 8 bytes a light module sends after its name
+  (none do yet; kept for a future SLCM that reports its own mode and button
+  state - older packages already stop reading at the name's end, so such
+  an SLCM stays compatible with them).
+- Command 134 (COMMAND_LCM_DIAG): the app asks, the reply is described in
+  lcm_diag.h; request byte 1 = start new gap stats. Range check to 134.
+- Read only: nothing is sent to the light module, the poll reply is
+  unchanged (SLCM link rules), no motor, balance or config writes. Cost: a
+  few float operations per poll (about 10 per second), ~40 B in Data.
+- Host unit test `tools/lcm_diag_test` (in CI): never polled, gaps and the
+  longest hiccup, time since the last poll, reset, extra bytes after the
+  name (capped at 8), stock-style name without NUL.
+- The app (FloPilot) has the check: Settings › SETUP › WON'T TURN OFF?
