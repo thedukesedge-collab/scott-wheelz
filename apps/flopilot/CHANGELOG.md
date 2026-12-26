@@ -547,3 +547,21 @@ the board's own settings and features the way RF Glow's screen does.
   1.2.3-rfN; dev-build-1.3 for boards on Refloat 1.3) marked TEST BUILD, with
   a note and an install warning to try it with the wheel off the ground
   first. Reviewed releases still come first once they exist.
+
+## 2026-12-26 (Sat)
+
+**WON'T TURN OFF?** (needs RF Glow 1.2.3-rf264 / 1.3.1-rf37)
+- Settings › SETUP › WON'T TURN OFF? (under CONTROLLER): run it while the
+  board refuses to power off with the button. For 8 s it watches the light
+  module from the controller's side (package command 134: when it last
+  asked for data, how regular its messages are, which firmware it names)
+  plus the controller's own state, then says which part is the likely cause:
+  light module stopped talking (frozen), board looks ridden (balancing,
+  wheel turning, footpad pressed), or light module alive and controller idle
+  = the button press isn't getting through (button, wire / plug, moisture,
+  the light module's button input or firmware). With a saved "normal"
+  (IT WORKS NOW: SAVE AS NORMAL) it also spots clock drift from the cold;
+  long gaps show as hiccups. SHARE REPORT makes a text report.
+- Read only: nothing is written to the board or the light module.
+- Tests: parsing a reply made by the package's own C code, every verdict,
+  drift / hiccup, report text.

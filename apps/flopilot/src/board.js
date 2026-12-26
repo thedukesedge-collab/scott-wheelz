@@ -3,6 +3,7 @@
 // fields. Platform-free: the transport is passed in (send(bytes)).
 import { Comm, Rf, Reader, encodePacket, PacketDecoder, parseValuesSetup, cString } from './vesc.js';
 import { parseJump } from './jumplog.js';
+import { parseDiag } from './lcmdiag.js';
 
 const MPS_TO_MPH = 2.23694;
 const KMH_TO_MPH = 0.621371;
@@ -263,6 +264,9 @@ export class Board {
         const cfg = r.u8(), count = r.u8(), dip = ((r.u8() << 24) >> 24) / 10, thr = r.u8() / 10, riding = r.u8() !== 0;
         this.kick = { cfg, count, dip, thr, riding, at: Date.now() };
       } catch (e) {}
+    } else if (msg === 134) {
+      // RF Glow 1.2.3-rf264 / 1.3.1-rf37 COMMAND_LCM_DIAG (lcmdiag.js)
+      try { const d = parseDiag(r.b.subarray(r.pos)); if (this.onLcmDiag) this.onLcmDiag(d); } catch (e) {}
     } else if (msg === 133) {
       // RF Glow rf263 COMMAND_JUMP_LOG: header + up to 32 samples (jumplog.js)
       try { const h = parseJump(r.b.subarray(r.pos)); if (this.onJump) this.onJump(h); } catch (e) {}
