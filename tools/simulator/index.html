@@ -915,8 +915,8 @@ function modal(html, onOk) {
   return close;
 }
 $('btnEdit').onclick = () => {
-  modal('<h3>BOARD NAME</h3><input type="text" id="mName" maxlength="30" placeholder="NAME YOUR BOARD"><div class="hint" id="mNameN"></div><div class="btns"><button data-close>CANCEL</button><button class="pri" data-ok>SAVE</button></div>', () => { P.name = $('mName').value.trim() || 'Growler'; save(); });
-  $('mName').value = P.name;
+  modal('<h3>BOARD NAME</h3><input type="text" id="mName" maxlength="30" placeholder="NAME YOUR BOARD"><div class="hint" id="mNameN"></div><div class="btns"><button data-close>CANCEL</button><button class="pri" data-ok>SAVE</button></div>', () => { const v = $('mName').value.trim(); if (!(window.RF_LINK && window.RF_LINK.setName && window.RF_LINK.setName(v))) P.name = v || 'Growler'; save(); });  // FloPilot: names a connected board by its own id
+  $('mName').value = window.RF_LINK && window.RF_LINK.displayName ? window.RF_LINK.displayName(P.name) : P.name;
   const n = () => $('mNameN').textContent = $('mName').value.length + ' / 30 · shown at the top of the dashboard'; n(); $('mName').oninput = n;
 };
 // rf87: Neon Future tour (SETTINGS > PREFERENCES > SHOW TIPS & TRICKS), same pages as rinkTour in ui.qml.in

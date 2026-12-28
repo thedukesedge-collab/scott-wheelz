@@ -5,7 +5,7 @@
 import { BleClient } from '@capacitor-community/bluetooth-le';
 import { Board } from './board.js';
 import { initLock } from './lock.js';
-import { searchBoard, boardName } from './scan.js';
+import { searchBoard, boardName, ownName, setBoardName, shownName } from './scan.js';
 import { LedSync } from './ledsync.js';
 import { Sound } from './sound.js';
 import { initPkg } from './pkgui.js';
@@ -54,7 +54,17 @@ const link = {
 window.RF_LINK = link;
 // name at the top left: the one you gave it (pencil); until then, with a
 // board connected, its Bluetooth name instead of the demo's "Growler"
-link.displayName = name => (link.live && (!name || name === 'Growler') ? link.name || name : name);
+// connected: your name for this board (by its id), else the dashboard name you
+// set, else its Bluetooth name ('Growler' is only the simulator's default name)
+link.displayName = name => shownName(link.live, link.live && ownName(link.deviceId), name, link.name);
+// the BOARD NAME dialog while connected: saved for this board, so "Growler"
+// (or any name) sticks and each board keeps its own
+link.setName = v => {
+  if (!link.live || !link.deviceId) return false;
+  setBoardName(link.deviceId, v);
+  link.name = v || link.bleName || link.name;
+  return true;
+};
 // LEDS tab <-> Refloat's own LED settings on the board (stock Refloat 1.2.3 too)
 const ledSync = new LedSync({
   getP: () => (window.__simP ? window.__simP() : null),
@@ -180,6 +190,7 @@ async function connectOnce(deviceId, name) {
   await BleClient.connect(deviceId, () => onDisconnected(true), { timeout: 8000 });
   link.deviceId = deviceId;
   link.name = boardName(deviceId, name);
+  link.bleName = name;
   try {
     const mtu = await BleClient.getMtu(deviceId);
     link.chunk = Math.max(20, Math.min(244, mtu - 3));

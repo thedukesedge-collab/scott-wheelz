@@ -37,6 +37,20 @@ const css = `
 
 function names() { try { return JSON.parse(localStorage.getItem(NAMES) || '{}'); } catch (e) { return {}; } }
 export function boardName(id, fallback) { return names()[id] || fallback || 'VESC BOARD'; }
+// what the dashboard shows: your name for the connected board, else the
+// dashboard name (unless it's the simulator's default 'Growler'), else Bluetooth's
+export function shownName(live, own, dashName, linkName) {
+  if (!live) return dashName;
+  if (own) return own;
+  return !dashName || dashName === 'Growler' ? linkName || dashName : dashName;
+}
+export function ownName(id) { return (id && names()[id]) || ''; }
+// your name for a board ('' = back to its Bluetooth name)
+export function setBoardName(id, name) {
+  const o = names();
+  if (name) o[id] = name; else delete o[id];
+  try { localStorage.setItem(NAMES, JSON.stringify(o)); } catch (e) {}
+}
 
 function bars(rssi) {
   const n = rssi >= -60 ? 4 : rssi >= -70 ? 3 : rssi >= -80 ? 2 : rssi >= -90 ? 1 : 0;

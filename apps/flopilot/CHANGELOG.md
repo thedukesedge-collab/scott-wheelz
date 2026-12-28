@@ -570,3 +570,12 @@ the board's own settings and features the way RF Glow's screen does.
   update STATUS the package already sends ("a light module talked in the
   last 2 s") for a basic verdict: frozen / looks ridden / button isn't
   getting through, without the timing check.
+
+## 2026-12-28 (Mon)
+
+- Fix: naming a connected board "Growler" didn't stick (the dashboard kept
+  the Bluetooth name). "Growler" is the simulator's default name, so the app
+  took it for "no name set". BOARD NAME now saves the name for the connected
+  board itself (by its id): any name sticks, including "Growler", each board
+  keeps its own, and an empty name goes back to the Bluetooth name. The
+  dialog opens with the name you see. Tests: test-names.
