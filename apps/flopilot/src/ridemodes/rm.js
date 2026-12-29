@@ -418,11 +418,21 @@ function edit(n) { SV('pgTunes').classList.remove('rmList'); cur = n; w = clone(
 function back() { SV('pgTunes').classList.add('rmList'); SV('shEdit').style.display = 'none'; SV('shList').style.display = ''; list(); }
 // RFG segmented slider: 31 LED cells (one per step), lit like the speedometer segments.
 // The real <input type=range> sits on top, invisible, so dragging is native and smooth.
+// lit cells fade along the slider like an equalizer: cyan at the low end, green, yellow,
+// orange, hot pink at the top (stance: from level out to either end)
+const EQ = [[0, 185], [0.3, 140], [0.55, 75], [0.78, 30], [1, 320]];
+function eqCol(p) {
+  let i = 0; while (i < EQ.length - 2 && p > EQ[i + 1][0]) i++;
+  const [p0, h0] = EQ[i], [p1, h1] = EQ[i + 1], f = Math.max(0, Math.min(1, (p - p0) / (p1 - p0)));
+  let d = h1 - h0; if (d > 180) d -= 360; if (d < -180) d += 360;
+  return 'hsl(' + Math.round((h0 + d * f + 360) % 360) + ',100%,58%)';
+}
 function cells(k, val, dv) {
   let h = ''; const tl = isA(cur);  // archive tile: a line that stays where the tune itself sits
   for (let v = -LIM; v <= LIM; v++) {
     const lit = k === 'stance' ? (val >= 0 ? v >= 0 && v <= val : v <= 0 && v >= val) : v <= val;
-    h += '<b class="' + (lit ? 'l' : '') + (v === val ? ' cur' : '') + (v === 0 ? ' mid' : '') + (!tl && v === dv && dv !== val ? ' gh' : '') + (tl && v === dv ? ' tl' : '') + '"></b>';
+    const cc = lit || v === val ? ' style="--cc:' + eqCol(k === 'stance' ? Math.abs(v) / LIM : (v + LIM) / (2 * LIM)) + '"' : '';
+    h += '<b class="' + (lit ? 'l' : '') + (v === val ? ' cur' : '') + (v === 0 ? ' mid' : '') + (!tl && v === dv && dv !== val ? ' gh' : '') + (tl && v === dv ? ' tl' : '') + '"' + cc + '></b>';
   }
   return h;
 }

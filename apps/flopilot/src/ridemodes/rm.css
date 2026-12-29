@@ -104,11 +104,11 @@
 #shapeView .rsl{position:relative;height:26px;margin:7px 0 3px}
 #shapeView .cells{position:absolute;inset:0;display:flex;align-items:center;gap:2px;pointer-events:none}
 #shapeView .cells b{flex:1;height:12px;border-radius:2px;background:#24123f;box-shadow:inset 0 0 0 1px #b14cff30;transition:height .08s}
-#shapeView .cells b.l{background:linear-gradient(180deg,#7dffa8,#39ff7a 55%,#1db955);box-shadow:0 0 6px #39ff7a88}
+#shapeView .cells b.l{background:var(--cc,#39ff7a);background-image:linear-gradient(180deg,rgba(255,255,255,.35),rgba(255,255,255,0) 55%,rgba(0,0,0,.18));box-shadow:0 0 6px var(--cc,#39ff7a)}
 #shapeView .cells b.mid{height:18px;box-shadow:inset 0 0 0 1px #c98bffaa}
-#shapeView .cells b.mid.l{box-shadow:0 0 6px #39ff7a88,inset 0 0 0 1px #eafff0}
+#shapeView .cells b.mid.l{box-shadow:0 0 6px var(--cc,#39ff7a),inset 0 0 0 1px #eafff0}
 #shapeView .cells b.gh{height:22px;background:transparent;box-shadow:inset 0 0 0 1.5px #c98bff;opacity:.8}
-#shapeView .cells b.cur{height:26px;border-radius:3px;background:#eafff0;box-shadow:0 0 10px #39ff7a,0 0 18px #39ff7a88}
+#shapeView .cells b.cur{height:26px;border-radius:3px;background:#f4fff8;box-shadow:0 0 10px var(--cc,#39ff7a),0 0 18px var(--cc,#39ff7a)}
 #shapeView .rsl input{position:absolute;inset:-6px 0;width:100%;height:calc(100% + 12px);margin:0;opacity:0;cursor:pointer;z-index:2;touch-action:pan-y}
 #shapeView #sliders .ends{display:flex;justify-content:space-between;font:700 8px Orbitron,monospace;letter-spacing:.08em;color:#7d68ab;text-transform:uppercase;margin:0}
 #shapeView #sliders .ends span:nth-child(2){color:#c98bffaa}

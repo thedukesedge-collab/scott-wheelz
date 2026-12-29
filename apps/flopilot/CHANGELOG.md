@@ -660,3 +660,6 @@ the board's own settings and features the way RF Glow's screen does.
   follow it. RF Glow and its simulator keep the swatches.
 - Checked in Chrome: the amber stamp (REVERSE STOP +1), dragging the wheel
   (color kept, preview and name follow).
+- RIDE MODES sliders: the lit cells fade along the slider like an equalizer
+  (cyan at the low end, green, yellow, orange, hot pink at the top; STANCE
+  from level out to either end), and the marker glows in its cell's color.
