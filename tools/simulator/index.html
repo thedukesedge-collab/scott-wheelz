@@ -1091,9 +1091,7 @@ function disclaimerOpen() {
     + '</div><div class="btns"><button class="pri" data-ok>CONTINUE \u203A</button></div>', () => { if ($('dcHide').checked) { P.hideDisclaimerVer = PKG_VER; save(); } setTimeout(tourOpen, 200); });  // rf178: the tour follows every start notice; rf177: one page (the AI-code page and BACK TO REFLOAT 1.2.3 removed)
 }
 // rf104: again after every package update
-// FloPilot (window.RF_APP): no start-up disclaimer (user, 2026-12-28: the app is going stand-alone);
-// the RF Glow package and its simulator keep it. The version line still opens it.
-setTimeout(() => (window.RF_APP || P.hideDisclaimerVer === PKG_VER) ? (P.tourSeenVer !== PKG_VER && tourOpen()) : disclaimerOpen(), 600);
+setTimeout(() => P.hideDisclaimerVer === PKG_VER ? (P.tourSeenVer !== PKG_VER && tourOpen()) : disclaimerOpen(), 600);
 // rf141: tap the version line to read the notice again
 $('ver').style.cursor = 'pointer';
 $('ver').addEventListener('click', disclaimerOpen);
