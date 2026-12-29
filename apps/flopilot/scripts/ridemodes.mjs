@@ -43,8 +43,15 @@ function drawPitch(cx, sz, pit) {  // RIDE MODES: cx / sz / pit = draw the board
     "window.__rm = { get P() { return P; }, save: () => save(), modal: (h, f) => modal(h, f), NEON, tuneColorIdx: s => tuneColorIdx(s), editTune: s => editTune(s) };\n"
     + "function renderTunes() {\n  const box = $('tunes'); box.innerHTML = '';\n  if (window.__rmList) setTimeout(window.__rmList);");
   // the tune you're on: a small stamp by the board name
-  html = swap(html, '<div id="boardName"></div>', '<div id="boardName"></div><div id="tuneStamp"></div>');
+  html = swap(html, '<div id="boardName"></div>', '<div id="boardName"></div><div id="tuneStamp"></div><div id="ssStamp"></div>');
   html = swap(html, 'function toast(msg) {', 'window.toast = m => toast(m);\nfunction toast(msg) {');
+  // 2026-12-28: tune colors from a neon color wheel (any hue, kept as P.tuneHex[slot]);
+  // the eight swatches stay in RF Glow and its simulator
+  html = swap(html, "const tuneColorIdx = slot => {",
+    "const tuneColor = slot => (P.tuneHex && P.tuneHex[slot]) || NEON[tuneColorIdx(slot)];\nconst tuneColorIdx = slot => {");
+  html = swap(html, "const name = P.tunes[slot], col = NEON[tuneColorIdx(slot)], active", "const name = P.tunes[slot], col = tuneColor(slot), active");
+  html = swap(html, "tuneColorIdx: s => tuneColorIdx(s), editTune", "tuneColorIdx: s => tuneColorIdx(s), tuneColor: s => tuneColor(s), editTune");
+  html = swap(html, "  drawSw();\n  if ($('mErase'))", "  if (window.__colorWheel) window.__colorWheel(slot, () => renderTunes()); else drawSw();\n  if ($('mErase'))");
   // Onboarding Tour: a RIDE MODES page after PULL-UP SHEET, spotlighting the tiles
   html = swap(html, '  ["♫", "HORN", "HOME + CONTROL",',
     '  ["⇄", "RIDE MODES", "TUNES TAB", "Each tune you save, and each tune you add from the TUNE ARCHIVE (+ TILE), gets its own tile: swipe to the one you want to ride (saved to the board only while it\'s stopped); its name shows by the board name. Hold a tile to pick its picture (a scene or your own photo) and adjust its sliders: 15 = your board\'s stock tune; on an archive tile an orange line shows where that tune itself sits. MY TUNES, the last tile, is where you save and manage tunes."],\n'

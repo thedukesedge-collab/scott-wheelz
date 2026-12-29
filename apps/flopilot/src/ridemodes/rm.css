@@ -128,3 +128,8 @@ body.rmBlank #tuneStamp{display:none}
 #shapeView .cells b.tl{position:relative;overflow:visible}
 #shapeView .cells b.tl::after{content:'';position:absolute;left:50%;top:-7px;bottom:-7px;width:3px;margin-left:-1.5px;border-radius:2px;background:#ff8a1f;box-shadow:0 0 8px #ff8a1f;z-index:2}
 #shapeView #sliders .nm u.tlu{color:#ff8a1f;border:1px solid #ff8a1f88;box-shadow:0 0 6px #ff8a1f44}
+/* 2026-12-28: amber stamp under the board name when a START & STOP switch is changed from stock */
+#nameRow{position:relative}
+#ssStamp{display:none;position:absolute;left:4px;top:100%;margin-top:2px;z-index:5;transform:rotate(-4deg);font:700 9px Orbitron,monospace;letter-spacing:1px;color:#ffb020;border:1.5px solid #ffb020;border-radius:5px;padding:1px 6px;background:#0b0718;box-shadow:0 0 8px #ffb02099;text-shadow:0 0 5px #ffb020;white-space:nowrap;cursor:pointer}
+#ssStamp.on{display:block}
+body.rmBlank #ssStamp{display:none}

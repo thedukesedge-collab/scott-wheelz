@@ -649,3 +649,14 @@ the board's own settings and features the way RF Glow's screen does.
   VESC app, ride at your own risk) with a SOURCE CODE link. The RF Glow
   package and its web simulator keep their start page with the disclaimer
   and the Refloat credit.
+- Home Screen: a small amber stamp under the board name when a START & STOP
+  switch is changed from Refloat stock (reverse stop, simple start, push
+  start or dirty landings on, or quickstop off): one name, or the first
+  plus "+N"; tap it for the full list. Read from the board when connected,
+  from the tile you're on in DEMO.
+- EDIT TUNE: the eight color swatches are now a neon color wheel (any hue,
+  plus a DEEP / BRIGHT slider) with a live preview of the tune button and
+  its Home Screen stamp in the middle; the tune's buttons, tile and stamp
+  follow it. RF Glow and its simulator keep the swatches.
+- Checked in Chrome: the amber stamp (REVERSE STOP +1), dragging the wheel
+  (color kept, preview and name follow).

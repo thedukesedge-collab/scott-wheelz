@@ -150,7 +150,8 @@ const isA = k => !!k && k[0] === 'a' && !!st.arch[k.slice(1)];
 const slotOf = k => (k === 'cur' || isA(k) ? k : +k.slice(1));
 const nameOf = k => (k === 'cur' ? 'CUSTOM' : isA(k) ? st.arch[k.slice(1)].name : uName(+k.slice(1)));
 const ACOL = ['#ff8a1f', '#00f0ff', '#ff2bd6', '#f5ff3b', '#3b7bff', '#ff2b4f'];
-const colOf = k => (k === 'cur' ? '#39ff7a' : isA(k) ? ACOL[(+k.slice(1)) % ACOL.length] : SIM().NEON[SIM().tuneColorIdx(+k.slice(1))]);
+const colOf = k => (k === 'cur' ? '#39ff7a' : isA(k) ? ACOL[(+k.slice(1)) % ACOL.length] : tuneCol(+k.slice(1)));
+const tuneCol = s => (SIM().tuneColor ? SIM().tuneColor(s) : SIM().NEON[SIM().tuneColorIdx(s)]);
 // an archive tune as slider steps: Refloat stock + the tune (what APPLY with START FROM STOCK writes)
 const archVals = id => Object.assign({}, window.RF_ARCH && window.RF_ARCH.defaults ? window.RF_ARCH.defaults() : {}, st.arch[id].settings);
 const archBase = id => fromSettings(archVals(id));
@@ -360,6 +361,25 @@ function stamp() {  // small stamp by the board name on the Home Screen: the tun
   if (!k || !(isA(k) || (k[0] === 'u' && uName(+k.slice(1))))) { e.textContent = ''; e.style.display = 'none'; return; }
   e.style.display = ''; e.textContent = nm(k).toUpperCase(); e.style.setProperty('--c', colOf(k)); e.classList.toggle('md', modded(k));
 }
+// amber stamp: START & STOP switches changed from Refloat stock (quickstop on, the rest off)
+const SS_STOCK = [1, 0, 0, 0, 0], SS_SHORT = ['QUICKSTOP OFF', 'REVERSE STOP', 'SIMPLE START', 'PUSH START', 'DIRTY LANDINGS'];
+function ssNow() {  // on the board when connected, else the tile you're on (demo)
+  if (live() && window.RF_TUNES && window.RF_TUNES.current) {
+    const o = window.RF_TUNES.current(); if (!o) return null;
+    return TG.map(t => (o[t[2]] ? 1 : 0));
+  }
+  const k = st.active; if (!k) return null;
+  const m = cfg(k); return m && m.t ? m.t : null;
+}
+function ssStamp() {
+  const e = document.getElementById('ssStamp'); if (!e) return;
+  const t = ssNow(), on = t ? SS_SHORT.filter((s, i) => (t[i] ? 1 : 0) !== SS_STOCK[i]) : [];
+  e.classList.toggle('on', on.length > 0);
+  if (!on.length) return;
+  e.textContent = on.length === 1 ? on[0] : on[0] + ' +' + (on.length - 1);
+  e.onclick = () => say('Changed from stock: ' + on.join(', ').toLowerCase() + ' (TUNES › hold a tile › START & STOP)');
+}
+setInterval(ssStamp, 1500);
 function list() {
   const P = SIM().P; its = items();
   if (st.pat === undefined) st.pat = P.activeTune;
@@ -518,6 +538,45 @@ SV('shSave').onclick = () => {
   }
   if (PRESET[cur]) st.modes[cur] = clone(w); else st.user[slotOf(cur)] = clone(w); persist(); say((PRESET[cur] ? cur : nameOf(cur)) + ' saved'); draw(); };
 setInterval(() => { if (SV('shEdit').offsetParent) preview(); }, 600);  // follows BOARD STYLE changes
+// ---- EDIT TUNE: a neon color wheel (2026-12-28) ----
+const hex2 = n => Math.round(n).toString(16).padStart(2, '0');
+function hsl2hex(h, s, l) { s /= 100; l /= 100; const k = n => (n + h / 30) % 12, a = s * Math.min(l, 1 - l), f = n => l - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1)); return '#' + hex2(f(0) * 255) + hex2(f(8) * 255) + hex2(f(4) * 255); }
+function hex2hsl(x) { const r = parseInt(x.slice(1, 3), 16) / 255, g = parseInt(x.slice(3, 5), 16) / 255, b = parseInt(x.slice(5, 7), 16) / 255, mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2;
+  let h = 0; if (mx !== mn) { const d = mx - mn; h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h = (h * 60 + 360) % 360; } return [h, l * 100]; }
+window.__colorWheel = (slot, changed) => {
+  const box = SV('mSw'), nmEl = SV('mColName'); if (!box) return;
+  const P = SIM().P; P.tuneHex = P.tuneHex || {};
+  let [hue, lit] = hex2hsl(tuneCol(slot)); lit = Math.max(45, Math.min(75, lit || 55));
+  box.className = ''; box.style.cssText = 'display:flex;flex-direction:column;align-items:center;gap:8px;margin-top:6px';
+  box.innerHTML = '<div style="position:relative;width:220px;height:220px;touch-action:none"><canvas id="cwC" width="440" height="440" style="width:220px;height:220px"></canvas>'
+    + '<div id="cwPrev" style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:8px;pointer-events:none">'
+    + '<div id="cwBtn" style="font:700 12px Orbitron,monospace;letter-spacing:1px;border:2px solid;border-radius:10px;padding:10px 12px;max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:#0b0718"></div>'
+    + '<div id="cwStamp" style="font:700 9px Orbitron,monospace;letter-spacing:1px;border:1.5px solid;border-radius:5px;padding:1px 6px;transform:rotate(-8deg);background:#0b0718"></div></div></div>'
+    + '<div style="display:flex;align-items:center;gap:8px;width:220px;font:700 9px Orbitron,monospace;color:#c9a6ff">DEEP<input id="cwL" type="range" min="45" max="75" step="1" style="flex:1"><span>BRIGHT</span></div>';
+  const c = SV('cwC'), g = c.getContext('2d'), R = 220, r1 = 210, r0 = 150;
+  const nameNow = () => ((SV('mTune') && SV('mTune').value.trim()) || P.tunes[slot] || 'MY TUNE').toUpperCase();
+  function paint() {
+    g.clearRect(0, 0, 440, 440);
+    for (let d = 0; d < 360; d += 1) { g.beginPath(); g.arc(R, R, (r0 + r1) / 2, (d - 90.6) * Math.PI / 180, (d - 89) * Math.PI / 180); g.lineWidth = r1 - r0; g.strokeStyle = 'hsl(' + d + ',100%,' + lit + '%)'; g.stroke(); }
+    const a = (hue - 90) * Math.PI / 180, mx = R + Math.cos(a) * (r0 + r1) / 2, my = R + Math.sin(a) * (r0 + r1) / 2, col = hsl2hex(hue, 100, lit);
+    g.beginPath(); g.arc(mx, my, 26, 0, Math.PI * 2); g.fillStyle = col; g.shadowColor = '#fff'; g.shadowBlur = 16; g.fill(); g.shadowBlur = 0; g.lineWidth = 6; g.strokeStyle = '#ffffff'; g.stroke();
+    const b = SV('cwBtn'), st2 = SV('cwStamp'), n = nameNow();
+    b.textContent = n; b.style.color = col; b.style.borderColor = col; b.style.boxShadow = '0 0 14px ' + col + 'cc'; b.style.textShadow = '0 0 6px ' + col;
+    st2.textContent = n; st2.style.color = col; st2.style.borderColor = col; st2.style.boxShadow = '0 0 8px ' + col + '99'; st2.style.textShadow = '0 0 5px ' + col;
+    if (nmEl) { nmEl.textContent = col.toUpperCase(); nmEl.style.color = col; }
+    const Ls = SV('cwL'); if (Ls) Ls.style.accentColor = col;
+  }
+  const keep = () => { P.tuneHex[slot] = hsl2hex(hue, 100, lit); SIM().save(); if (changed) changed(); };
+  const at = ev => { const rc = c.getBoundingClientRect(), x = ev.clientX - rc.left - rc.width / 2, y = ev.clientY - rc.top - rc.height / 2;
+    hue = (Math.atan2(y, x) * 180 / Math.PI + 90 + 360) % 360; paint(); };
+  let down = false;
+  c.addEventListener('pointerdown', ev => { down = true; c.setPointerCapture(ev.pointerId); at(ev); });
+  c.addEventListener('pointermove', ev => { if (down) at(ev); });
+  c.addEventListener('pointerup', () => { if (down) { down = false; keep(); } });
+  const L = SV('cwL'); L.value = lit; L.oninput = () => { lit = +L.value; paint(); }; L.onchange = keep;
+  if (SV('mTune')) SV('mTune').addEventListener('input', paint);
+  paint();
+};
 SV('shapeView').style.display = ''; 
 setInterval(() => { if (cur && SV('shEdit').offsetParent && !PRESET[cur] && cur !== 'cur' && !isA(cur) && !uName(+cur.slice(1))) back(); }, 500);
 function modded2(m, d) { return S.some(s => !eq(m.v[s[0]], d.v[s[0]])) || m.t.some((x, i) => x !== d.t[i]) || m.pb !== d.pb; }
