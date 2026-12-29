@@ -13,22 +13,45 @@ const ic = {
   wave:'<path d="M3 18c4-6 8 6 13 0s9 6 13 0"/>', cruise:'<path d="M3 20h22"/><path d="M20 14l6 6-6 6"/><path d="M3 13h10"/>', trail:'<path d="M3 26l7-10 5 6 6-12 8 16"/>', star:'<path d="M16 4l3.5 8 8.5.7-6.5 5.6 2 8.3L16 22l-7.5 4.6 2-8.3L4 12.7l8.5-.7z"/>'
 };
 const svg = k => '<svg class="ic" viewBox="0 0 32 32">' + ic[k] + '</svg>';
-// SAFETY RULE: every slider is a whole step from -15 to +15. 0 = the baseline (center).
-// Each setting = center + steps x step, so the lowest and highest values (shown under the slider)
-// are fixed, checked safe limits inside Refloat's own ranges. No step can go past them.
-// key, name, left, right, Refloat label, [[setting, center, step]], decimals
+// SAFETY RULE: every slider is a whole step from -15 to +15. 0 = the baseline (center) = the
+// board's own default tune (BASES below). Each setting = center + steps x step, clamped to fixed,
+// checked safe limits [lo, hi] inside Refloat's own ranges (settings.xml): no step can go past them.
+// Steps and limits (2026-12-28) cover what the Float package Tune Archive's tunes actually use.
+// key, name, left, right, Refloat label, [[setting, step, lo, hi]], decimals
 const S = [
-  ['stiff','STIFFNESS','Soft','Firm','Angle P',[['kp',20,0.3]],1],
-  ['aggr','AGGRESSIVENESS','Smooth','Snappy','Rate P',[['kp2',0.6,0.01]],2],
-  ['up','UPHILL','Soft','Strong','ATR Uphill Strength',[['atr_strength_up',1,0.05]],2],
-  ['down','DOWNHILL','Soft','Strong','ATR Downhill Strength',[['atr_strength_down',0.5,0.03]],2],
-  ['carve','CARVE','Loose','Tight','Turn Tilt Strength',[['turntilt_strength',4,0.25]],2],
-  ['brake','BRAKING','Floaty','Planted','Angle P / Rate P (Braking)',[['kp_brake',1,0.015],['kp2_brake',1,0.015]],3],
-  ['torque','TORQUE TILT','Less','More','Torque Tilt Strength',[['torquetilt_strength',0.1,0.006]],3],
-  ['stance','STANCE ANGLE','Nose down','Nose up','Constant Tiltback (°)',[['tiltback_constant',0,0.1]],1],
-  ['btilt','BRAKE TILT','Less','More','Brake Tilt Strength',[['braketilt_strength',2,0.13]],2]
+  ['stiff','STIFFNESS','Soft','Firm','Angle P',[['kp',0.6,10,35]],1],                       // archive 10-33; Refloat 0-40
+  ['aggr','AGGRESSIVENESS','Smooth','Snappy','Rate P',[['kp2',0.04,0.2,1.4]],2],             // archive 0.3-1.3; Refloat 0-3
+  ['up','UPHILL','Soft','Strong','ATR Uphill Strength',[['atr_strength_up',0.07,0,2.2]],2],  // archive 0-1.9; Refloat 0-3.5
+  ['down','DOWNHILL','Soft','Strong','ATR Downhill Strength',[['atr_strength_down',0.07,0,2]],2], // archive 0-1.8
+  ['carve','CARVE','Loose','Tight','Turn Tilt Strength',[['turntilt_strength',0.45,-3,12]],2],  // archive -3-6.5; Refloat -30-30
+  ['brake','BRAKING','Floaty','Planted','Angle P / Rate P (Braking)',[['kp_brake',0.04,0.3,1.6],['kp2_brake',0.04,0.3,1.6]],2], // archive 0.1-1.2; Refloat 0.2 / 0-3
+  ['torque','TORQUE TILT','Less','More','Torque Tilt Strength',[['torquetilt_strength',0.012,0,0.3]],3], // archive 0-0.25; Refloat 0-1
+  ['stance','STANCE ANGLE','Nose down','Nose up','Constant Tiltback (°)',[['tiltback_constant',0.3,-4.5,4.5]],1], // archive -1.5-4.5; Refloat -10-10
+  ['btilt','BRAKE TILT','Less','More','Brake Tilt Strength',[['braketilt_strength',0.334,0,10]],2]   // archive 0-10; Refloat 0-20
 ];
-const LIM = 15, real = (p, v) => +(p[1] + v * p[2]).toFixed(4), rng = s => s[5].map(p => p[0] + ' ' + fmtD(real(p, -LIM), s[6]) + '–' + fmtD(real(p, LIM), s[6]))[0];
+// the board's own default tune = slider 15 ("STOCK"). Brake tilt has no negative side, so its
+// middle is 5 (half of the 0-10 the archive uses) on every board.
+const BASES = {
+  'REFLOAT STOCK':        { kp: 20, kp2: 0.6, atr_strength_up: 1,   atr_strength_down: 0.5, turntilt_strength: 4,   kp_brake: 1,   kp2_brake: 1,   torquetilt_strength: 0.1,  tiltback_constant: 0, braketilt_strength: 5 },
+  'FLOATWHEEL ADV':       { kp: 26, kp2: 0.7, atr_strength_up: 1.2, atr_strength_down: 1.2, turntilt_strength: 6.5, kp_brake: 1,   kp2_brake: 1,   torquetilt_strength: 0.15, tiltback_constant: 0, braketilt_strength: 5 },
+  'FUNWHEEL X7':          { kp: 30, kp2: 0.9, atr_strength_up: 0.7, atr_strength_down: 0.7, turntilt_strength: 4,   kp_brake: 1,   kp2_brake: 1,   torquetilt_strength: 0.07, tiltback_constant: 0, braketilt_strength: 5 },
+  'FLOATWHEEL ATOM':      { kp: 18, kp2: 0.4, atr_strength_up: 1.2, atr_strength_down: 0.8, turntilt_strength: 2,   kp_brake: 1.2, kp2_brake: 1.2, torquetilt_strength: 0.1,  tiltback_constant: 0, braketilt_strength: 5 }
+};
+const BASE_NOTE = { 'REFLOAT STOCK': 'Refloat stock', 'FLOATWHEEL ADV': 'Floatwheel XRV / GTV / PintV default', 'FUNWHEEL X7': 'Funwheel X7 default', 'FLOATWHEEL ATOM': 'Floatwheel Atom default' };
+// which board: your pick for this board, else a guess from the controller's hardware name
+const boardId = () => { const l = window.RF_LINK; return (l && l.live && (l.deviceId || l.name)) || 'demo'; };
+function autoBase() {
+  const l = window.RF_LINK, hw = (l && l.live && l.board && l.board.fw && l.board.fw.hw) || '';
+  if (/atom/i.test(hw)) return 'FLOATWHEEL ATOM';
+  if (/funwheel|x7/i.test(hw)) return 'FUNWHEEL X7';
+  if (/adv|floatwheel|xrv|gtv|pint/i.test(hw)) return 'FLOATWHEEL ADV';
+  return 'REFLOAT STOCK';
+}
+const baseName = () => { const b = (st.bases || {})[boardId()]; return BASES[b] ? b : autoBase(); };
+const center = n => BASES[baseName()][n];
+const LIM = 15, clampV = (p, x) => Math.max(p[2], Math.min(p[3], x));
+const real = (p, v) => +clampV(p, center(p[0]) + v * p[1]).toFixed(4);
+const rng = s => s[5].map(p => p[0] + ' ' + fmtD(real(p, -LIM), s[6]) + '–' + fmtD(real(p, LIM), s[6]))[0];
 const fmtD = (x, d) => (+x.toFixed(d)).toString();
 // shown numbers: 0..30 with the stock value at 15 (no negatives); only STANCE ANGLE keeps -15..+15 around level
 const dsp = (k, v) => k === 'stance' ? sg(v) : String(v + LIM);
@@ -43,16 +66,32 @@ const TG = [
 const mk = (v, t, pb) => ({ v, t, pb });
 const REF = { stiff:0, aggr:0, up:0, down:0, carve:0, brake:0, torque:0, stance:0, btilt:0 };
 const st9 = a => { const o = {}; S.forEach((s, i) => o[s[0]] = a[i]); return o; };  // stiff aggr up down carve brake torque stance btilt
+// steps from the board's default (2026-12-28 ranges: about the same changes as before in real units)
 const PRESET = {
-  CHILL:  ['wave',   'Soft and easy',    mk(st9([-5,-8,-4,-3,-6,-6,-8,0,-8]), [1,0,0,0,0], 1)],
-  CRUISE: ['cruise', 'Everyday balance', mk(st9([0,0,0,0,0,0,0,0,0]), [1,0,0,0,0], 1)],
-  CARVE:  ['carve',  'Locked-in turns',  mk(st9([0,3,0,0,12,0,0,3,0]), [1,0,0,0,0], 1)],
-  SEND:   ['aggr',   'Stiff and punchy', mk(st9([10,12,6,3,4,10,8,6,8]), [1,0,0,0,1], 1)],
-  TRAIL:  ['trail',  'Hills and dirt',   mk(st9([5,0,15,12,-4,6,15,10,0]), [1,0,0,0,1], 1)]
+  CHILL:  ['wave',   'Soft and easy',    mk(st9([-3,-2,-3,-1,-3,-2,-4,0,-12]), [1,0,0,0,0], 1)],
+  CRUISE: ['cruise', 'Everyday balance', mk(st9([0,0,0,0,0,0,0,0,-9]), [1,0,0,0,0], 1)],
+  CARVE:  ['carve',  'Locked-in turns',  mk(st9([0,1,0,0,7,0,0,1,-9]), [1,0,0,0,0], 1)],
+  SEND:   ['aggr',   'Stiff and punchy', mk(st9([5,3,4,1,2,4,4,2,-6]), [1,0,0,0,1], 1)],
+  TRAIL:  ['trail',  'Hills and dirt',   mk(st9([3,0,11,5,-2,2,8,3,-9]), [1,0,0,0,1], 1)]
 };
 const clone = o => JSON.parse(JSON.stringify(o));
-let st = { modes: {}, user: {}, active: 'CRUISE' };
+let st = { modes: {}, user: {}, active: 'CRUISE', bases: {} };
 try { st = Object.assign(st, JSON.parse(localStorage.getItem('rgModes2') || '{}')); } catch (e) {}
+// 2026-12-28 (v3): new centers / steps. Modes saved with the old ones: converted to the
+// same real values (old: Refloat-stock centers), clamped to the new limits.
+if (st.ver !== 3) {
+  const OLD = { stiff: [20, 0.3], aggr: [0.6, 0.01], up: [1, 0.05], down: [0.5, 0.03], carve: [4, 0.25], brake: [1, 0.015], torque: [0.1, 0.006], stance: [0, 0.1], btilt: [2, 0.13] };
+  const conv = m => { if (!m || !m.v) return m; S.forEach(s => { const o = OLD[s[0]], p = s[5][0], x = o[0] + (m.v[s[0]] || 0) * o[1];
+    const c = BASES['REFLOAT STOCK'][p[0]]; m.v[s[0]] = Math.max(-15, Math.min(15, Math.round((clampV(p, x) - c) / p[1]))); }); return m; };
+  const OLDP = { CHILL: [-5,-8,-4,-3,-6,-6,-8,0,-8], CRUISE: [0,0,0,0,0,0,0,0,0], CARVE: [0,3,0,0,12,0,0,3,0], SEND: [10,12,6,3,4,10,8,6,8], TRAIL: [5,0,15,12,-4,6,15,10,0] };
+  Object.keys(st.modes || {}).forEach(n => {  // untouched presets: the new preset; modded ones: converted
+    const m = st.modes[n], o = OLDP[n];
+    if (o && PRESET[n] && m && m.v && S.every((s, i) => (m.v[s[0]] || 0) === o[i])) { m.v = clone(PRESET[n][2].v); return; }
+    st.modes[n] = conv(m);
+  });
+  Object.keys(st.user || {}).forEach(n => { st.user[n] = conv(st.user[n]); });
+  st.ver = 3; st.bases = st.bases || {};
+}
 Object.keys(PRESET).forEach(n => { if (!st.modes[n]) st.modes[n] = clone(PRESET[n][2]); });
 delete st.modes['MY MODE'];
 const SIM = () => window.__rm;
@@ -71,7 +110,7 @@ function modeVals(m) {
 // a saved tune's Refloat settings as slider steps (shown pinned at the ends if outside)
 function fromSettings(o) {
   const v = {};
-  S.forEach(s => { const p = s[5][0]; v[s[0]] = typeof o[p[0]] === 'number' ? clampStep((o[p[0]] - p[1]) / p[2]) : 0; });
+  S.forEach(s => { const p = s[5][0]; v[s[0]] = typeof o[p[0]] === 'number' ? clampStep((o[p[0]] - center(p[0])) / p[1]) : 0; });
   return mk(v, TG.map(t => (o[t[2]] === undefined ? 0 : o[t[2]] ? 1 : 0)), typeof o.parking_brake_mode === 'number' ? o.parking_brake_mode : 1);
 }
 // only what the rider changed (a saved tune keeps everything else exactly)
@@ -317,7 +356,14 @@ function bindRows(pre, d) {
     e.onchange = () => draw();
   });
 }
+function drawBase() {  // what slider 15 ("STOCK") is: this board's default tune; tap to change
+  const e = SV('shBase'); if (!e) return;
+  const b = baseName(), own = (st.bases || {})[boardId()];
+  e.innerHTML = 'STOCK = <em>' + BASE_NOTE[b] + '</em>' + (own ? '' : ' (auto)') + ' ›';
+  e.onclick = () => { const k = Object.keys(BASES), n = k[(k.indexOf(b) + 1) % k.length]; st.bases = st.bases || {}; st.bases[boardId()] = n; persist(); w = clone(cfg(cur)); draw(); say('Stock = ' + BASE_NOTE[n] + ': the sliders now center on it'); };
+}
 function draw() {
+  drawBase();
   const pre = !!PRESET[cur], d = base(cur), isMod = pre && (S.some(s => !eq(w.v[s[0]], d.v[s[0]])) || w.t.some((x, i) => x !== d.t[i]) || w.pb !== d.pb);
   SV('shTtl').innerHTML = (pre ? cur : uName(+cur.slice(1)).toUpperCase()) + (isMod ? '<span class="mod">MODDED</span>' : '');
   SV('sliders').innerHTML = S.map(s => '<div class="row" data-k="' + s[0] + '">' + rowHTML(s, pre, d) + '</div>').join('');

@@ -579,3 +579,33 @@ the board's own settings and features the way RF Glow's screen does.
   board itself (by its id): any name sticks, including "Growler", each board
   keeps its own, and an empty name goes back to the Bluetooth name. The
   dialog opens with the name you see. Tests: test-names.
+
+**Tunes: what the Tune Archive taught us** (2026-12-28)
+- RIDE MODES: the middle of each slider (15, "STOCK") is now the board's own
+  default tune: Refloat stock, Floatwheel XRV / GTV / PintV, Funwheel X7 or
+  Floatwheel Atom (guessed from the controller's hardware name; tap "STOCK =
+  ..." above the sliders to change it, kept per board). Wider ranges, taken
+  from what the archive's tunes really use, each clamped to fixed limits
+  inside Refloat's own: stiffness 10-35 (kp, 0.6 a step), aggressiveness
+  0.2-1.4, uphill 0-2.2, downhill 0-2, carve -3-12, braking 0.3-1.6, torque
+  tilt 0-0.3, stance -4.5-+4.5 deg, brake tilt 0-10 (its middle is 5: it has
+  no negative side). Presets keep about the same real changes as before;
+  saved modes are converted to the same real values.
+- RIDE MODES: a stance other than level also sets nose angling speed to
+  Refloat stock (5 deg/s) when the board has it at 0 (otherwise the stance
+  never moves, as in the archive's Bowl Tune).
+- TUNE ARCHIVE: START FROM STOCK (on by default: settings a tune leaves blank
+  go back to Refloat stock first, so it rides as its author made it); the
+  tune's motor calibration (ATR amps ratios) is kept from your board unless
+  you choose it; safety settings (fault angles / delays, start-up, brake
+  current) are listed old -> new and only applied if you choose; warnings
+  for settings that can't work (stance or turn tilt with speed 0), very low
+  stiffness and big boosters, with FIX IT for the dead speeds. CHECK MY
+  CURRENT TUNE runs the same check on the board as it is.
+- Refloat's default values come from its settings.xml (scripts/gen-defaults.mjs
+  -> src/refloat-defaults.json, 1.2 and 1.3).
+- Tests: test-tunecheck (archive tunes: motor / safety kept, clean apply,
+  dead-speed and low-stiffness checks, stance fix; every Ride Modes range
+  inside Refloat's limits and the archive's values reachable). Checked the
+  Ride Modes sliders and the STOCK switch in Chrome. The archive dialog needs
+  a board: not checked live.

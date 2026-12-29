@@ -16,6 +16,7 @@ import { CapacitorHttp } from '@capacitor/core';
 import { Rf } from './vesc.js';
 import { isTune } from './ledsync.js';
 import { lineOf } from './refcfg.js';
+import { planTune, checkTune, fixes, fixStance } from './tunecheck.js';
 
 const ARCHIVE = 'https://us-central1-mimetic-union-377520.cloudfunctions.net/float_package_tunes_via_http';
 const KEY = 'fpTunes';
@@ -192,6 +193,8 @@ export function initControl(link, ledSync, toast) {
     apply(vals, label, done) {
       const v = {};
       for (const [k, x] of Object.entries(vals)) if (isTune(k)) v[k] = x;
+      // a stance other than level only works with a nose angling speed above 0
+      fixStance(v, k => (ledSync.cfg.has(k) ? ledSync.cfg.get(k) : undefined), lineOf(ledSync.cfg));
       return ledSync.writeValues(v, label + ' applied', ok => {
         if (!ok) toast(label + ': the board didn\'t confirm, check it in VESC Tool');
         if (done) done(ok);
@@ -218,18 +221,64 @@ export function initControl(link, ledSync, toast) {
   function drawArchive(msg) {
     const list = archive || [];
     const o = overlay(H3('TUNE ARCHIVE') + '<p style="text-align:center;color:#b98cff;font-size:11px">' + esc(msg || (list.length + ' tunes from the Float package archive')) + '</p>'
+      + (ledSync.cfg ? '<div style="display:flex;margin:4px 0 8px">' + BTN('taK', 'CHECK MY CURRENT TUNE') + '</div>' : '')
       + list.map((t, i) => '<div data-i="' + i + '" style="border:1.5px solid ' + NEON[i % 8] + ';border-radius:10px;padding:10px;margin:6px 0;font:700 12px Orbitron,monospace;color:' + NEON[i % 8] + '">' + esc(t.name.toUpperCase()) + '</div>').join('')
       + '<div style="display:flex;gap:8px;margin-top:10px">' + BTN('taR', 'REFRESH') + BTN('taC', 'CLOSE', true) + '</div>');
     o.querySelector('#taC').onclick = close;
     o.querySelector('#taR').onclick = () => { archive = null; openArchive(); };
+    const k = o.querySelector('#taK');
+    if (k) k.onclick = () => checkCurrent();
     o.querySelectorAll('[data-i]').forEach(x => (x.onclick = () => confirmTune(list[+x.dataset.i])));
   }
+  // 2026-12-28 (tunecheck.js): motor calibration and safety settings are kept
+  // unless chosen, "start from stock" by default, and settings that can't work
+  // as set are pointed out (with a fix to choose)
+  const boardGet = k => (ledSync.cfg && ledSync.cfg.has(k) ? ledSync.cfg.get(k) : undefined);
+  const board = { get: boardGet, has: k => !!(ledSync.cfg && ledSync.cfg.has(k)) };
+  const tuneOpt = { clean: true, useMotor: false, useSafety: false, fix: false };
+  const SW = (id, on, title, sub) => '<div data-sw="' + id + '" style="display:flex;gap:10px;align-items:center;margin:8px 0;cursor:pointer">'
+    + '<span style="flex:none;width:34px;height:18px;border-radius:9px;border:2px solid ' + (on ? '#39ff7a;background:#39ff7a55' : '#b14cff') + ';position:relative"><span style="position:absolute;top:1px;' + (on ? 'right' : 'left') + ':1px;width:12px;height:12px;border-radius:50%;background:' + (on ? '#39ff7a' : '#b14cff') + '"></span></span>'
+    + '<span><b style="font:700 11px Orbitron,monospace;letter-spacing:.5px">' + title + '</b><br><small style="color:#b98cff">' + sub + '</small></span></div>';
+  const WARN = s => '<p style="color:#ffb020;margin:6px 0">&#9888; ' + esc(s) + '</p>';
   function confirmTune(t) {
-    const n = Object.keys(t.settings).filter(isTune).length;
-    const o = overlay(H3('APPLY TUNE') + '<p style="text-align:center"><b>' + esc(t.name) + '</b></p><p>Changes ' + n + ' tune settings on your board. LEDs, pushback, haptic and safety settings stay as they are. Board stopped only.</p>'
-      + '<div style="display:flex;gap:8px;margin-top:10px">' + BTN('tcN', 'CANCEL') + BTN('tcY', 'APPLY', true) + '</div>');
+    if (!ledSync.cfg) { toast("Refloat's settings aren't loaded yet"); return; }
+    const line = lineOf(ledSync.cfg), keys = [...new Set((archive || []).flatMap(x => Object.keys(x.settings)))];
+    const plan = planTune(t.settings, board, isTune, { line, keys, ...tuneOpt });
+    const after = k => (plan.vals[k] !== undefined ? plan.vals[k] : boardGet(k));
+    const warns = checkTune(after), fx = fixes(warns, line);
+    if (tuneOpt.fix) Object.assign(plan.vals, fx);
+    const n = Object.keys(plan.vals).length;
+    let h = H3('APPLY TUNE') + '<p style="text-align:center"><b>' + esc(t.name) + '</b></p>'
+      + '<p>Writes ' + n + ' settings. LEDs, pushback and haptic settings stay as they are. Board stopped only.</p>'
+      + SW('clean', tuneOpt.clean, 'START FROM STOCK', 'Settings this tune leaves blank go back to Refloat stock first, so it rides as its author made it (off: they keep your current values)');
+    if (plan.motor.length) h += SW('motor', tuneOpt.useMotor, "USE ITS MOTOR CALIBRATION", 'ATR amps ratio ' + plan.motor.map(m => m.from + ' → ' + m.to).join(', ') + ': made for another motor or tire. Off = keep yours (recommended)');
+    if (plan.safety.length) {
+      h += SW('safety', tuneOpt.useSafety, 'ALSO APPLY ITS SAFETY SETTINGS', 'Off = keep yours. This tune would change:')
+        + '<div style="font-size:12px;margin:-4px 0 6px 44px;color:#ead6ff">' + plan.safety.map(s => esc(s.word) + ': ' + esc(String(s.from)) + ' → <b>' + esc(String(s.to)) + '</b>').join('<br>') + '</div>';
+    }
+    if (warns.length) h += warns.map(w => WARN(w.text)).join('') + (Object.keys(fx).length ? SW('fix', tuneOpt.fix, 'FIX IT', 'Set the speed that is 0 to Refloat stock (' + Object.entries(fx).map(([k, v]) => k + ' ' + v).join(', ') + ')') : '');
+    h += '<div style="display:flex;gap:8px;margin-top:10px">' + BTN('tcN', 'CANCEL') + BTN('tcY', 'APPLY', true) + '</div>';
+    const o = overlay(h);
+    o.querySelectorAll('[data-sw]').forEach(e => (e.onclick = () => {
+      const id = e.dataset.sw, key = { clean: 'clean', motor: 'useMotor', safety: 'useSafety', fix: 'fix' }[id];
+      tuneOpt[key] = !tuneOpt[key]; confirmTune(t);
+    }));
     o.querySelector('#tcN').onclick = () => drawArchive();
-    o.querySelector('#tcY').onclick = () => { close(); const why = crossLine('1.2'); if (why) toast(why); else applyValues(t.settings, t.name); };
+    o.querySelector('#tcY').onclick = () => { close(); const why = crossLine('1.2'); if (why) toast(why); else applyPlanned(plan.vals, t.name); };
+  }
+  function applyPlanned(vals, label) {
+    const e = ledSync.writeValues(vals, label + ' applied', ok => { if (!ok) toast(label + ': the board didn\'t confirm, check it in VESC Tool'); });
+    if (e) toast(e);
+  }
+  // the board's tune as it is now
+  function checkCurrent() {
+    const line = lineOf(ledSync.cfg), warns = checkTune(boardGet), fx = fixes(warns, line);
+    let h = H3('TUNE CHECK') + (warns.length ? warns.map(w => WARN(w.text)).join('') : '<p style="color:#39ff7a;text-align:center">Nothing found: every set feature can work.</p>');
+    h += '<div style="display:flex;gap:8px;margin-top:10px">' + BTN('tkB', 'BACK') + (Object.keys(fx).length ? BTN('tkF', 'FIX IT', true) : '') + '</div>';
+    const o = overlay(h);
+    o.querySelector('#tkB').onclick = () => drawArchive();
+    const f = o.querySelector('#tkF');
+    if (f) f.onclick = () => { close(); applyPlanned(fx, 'Tune fix'); };
   }
   async function openArchive() {
     if (archive) return drawArchive();

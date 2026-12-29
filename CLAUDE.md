@@ -296,6 +296,12 @@ package rf194** (user flashed twice in a row from the app). From here on:
   inside Refloat's own ranges; nothing a slider does may go past them. Applies
   to every slider of this kind, now and later. RIDE MODES are in FloPilot
   first (apps/flopilot/src/ridemodes); the package gets them when there's room.
+  (user, 2026-12-28) The baseline at 15 is the BOARD'S OWN default tune
+  (Refloat stock, Floatwheel XRV / GTV / PintV, Funwheel X7, Floatwheel Atom;
+  guessed from the hardware name, rider can change it), not always Refloat
+  stock. Ranges cover what the Float package Tune Archive's tunes use, clamped
+  to fixed checked limits inside Refloat's ranges (tests: test-tunecheck).
+  Brake tilt has no negative side: its middle is 5 of 0-10 on every board.
 - FloPilot app updates (user, 2026-11-23): every few changes give a brief
   summary of the day's app changes; over time roll up to daily, then weekly,
   then milestone summaries. Keep the log in `apps/flopilot/CHANGELOG.md`
