@@ -663,3 +663,25 @@ the board's own settings and features the way RF Glow's screen does.
 - RIDE MODES sliders: the lit cells fade along the slider like an equalizer
   (cyan at the low end, green, yellow, orange, hot pink at the top; STANCE
   from level out to either end), and the marker glows in its cell's color.
+
+## 2026-12-29 (Tue)
+
+- TestFlight build 102 (color wheel, amber START & STOP stamp, slider fade)
+  went through on the second try; build 101 was cancelled (GitHub had no Mac
+  runner free; 102 has everything 101 had).
+- Settings › SETUP › MOTOR CHECK (Board Setup wizard, step 1, read only):
+  reads the motor detection saved on the board (VESC motor settings) and
+  compares resistance, inductance and flux linkage (and Ld-Lq for the
+  Hypercore) with typical values for the rider's motor: Hypercore,
+  Hypercore S-Series, Cannon Core V1 / V2 / V3, Superflux Mk1 / HS / HT,
+  Superflux 5" HS / HT, Sidewinder, BabyCore. Green = normal, amber = a
+  little off (usually fine), red = doesn't look right. Guesses the motor
+  from the values (the rider can pick, saved per board), says when another
+  motor fits better, and notes when values fit more than one motor. Also
+  checks FOC mode, 30 poles, the hall sensor table and the motor current
+  limit against what's usual. SHARE REPORT. Nothing is written to the
+  board. Typical values: FloPilot's own table from community detection
+  results (Float Hub, pev.dev), credited on the card.
+- Checked in Chrome with a stand-in board: Hypercore values green, a 140 A
+  current limit amber, wrong motor picked (Superflux HT) red with "fits a
+  Hypercore better". Not tested on a real board.
