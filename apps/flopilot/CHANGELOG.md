@@ -626,3 +626,14 @@ the board's own settings and features the way RF Glow's screen does.
   and MY TUNES.
 - Checked in Chrome: tiles from saved tunes, CUSTOM with none, picking a
   scene, a photo drawn on its tile. Not checked with a board.
+- Tiles from the TUNE ARCHIVE: + TILE on a tune's APPLY screen adds it as a
+  tile (named like FUNWHEEL X7 STOCK TUNE, GTV / PINTV / XRV STOCK TUNE,
+  BOWL TUNE, FULL SEND; a matching scene picked as its picture). Riding it
+  writes the tune like APPLY (start from stock, your motor calibration and
+  safety settings kept) plus only the sliders you tweaked. Tweaks are kept
+  per tile (TWEAKED badge, DEFAULT takes them off, REMOVE TILE). On every
+  slider an orange line stays where the tune itself sits, with its name and
+  value; a tune value past the slider's range is shown at the end and
+  ridden as the tune's own value until you move that slider.
+- Checked in Chrome: archive tiles added, the X7 tune's sliders and line,
+  a tweak kept after SAVE. Riding an archive tile needs a board: not checked.

@@ -124,3 +124,7 @@ body.rmBlank #tuneStamp{display:none}
 #shapeView .ia canvas{width:100%;height:100%;display:block}
 #shapeView .ia span{position:absolute;left:0;right:0;bottom:0;font:700 8px Orbitron,monospace;letter-spacing:1px;text-align:center;color:#fff;background:#05060dcc;padding:2px 0}
 #shapeView .ia .up{display:flex;align-items:center;justify-content:center;height:100%;font:700 26px Orbitron,monospace;color:#b14cff}
+/* 2026-12-28: archive tiles: an orange line where the tune itself sits */
+#shapeView .cells b.tl{position:relative;overflow:visible}
+#shapeView .cells b.tl::after{content:'';position:absolute;left:50%;top:-7px;bottom:-7px;width:3px;margin-left:-1.5px;border-radius:2px;background:#ff8a1f;box-shadow:0 0 8px #ff8a1f;z-index:2}
+#shapeView #sliders .nm u.tlu{color:#ff8a1f;border:1px solid #ff8a1f88;box-shadow:0 0 6px #ff8a1f44}

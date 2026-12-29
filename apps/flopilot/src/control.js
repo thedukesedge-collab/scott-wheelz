@@ -16,7 +16,7 @@ import { CapacitorHttp } from '@capacitor/core';
 import { Rf } from './vesc.js';
 import { isTune } from './ledsync.js';
 import { lineOf } from './refcfg.js';
-import { planTune, checkTune, fixes, fixStance } from './tunecheck.js';
+import { planTune, checkTune, fixes, fixStance, defaultsFor } from './tunecheck.js';
 
 const ARCHIVE = 'https://us-central1-mimetic-union-377520.cloudfunctions.net/float_package_tunes_via_http';
 const KEY = 'fpTunes';
@@ -204,6 +204,26 @@ export function initControl(link, ledSync, toast) {
     },
   };
 
+  // ---------- RIDE MODES: tiles from the Tune Archive (rm.js) ----------
+  // A tile keeps the archive tune's settings; riding it writes the tune the
+  // same way as APPLY (start from stock, your motor calibration and safety
+  // settings kept), plus only the sliders you tweaked on that tile.
+  window.RF_ARCH = {
+    live: () => !!(link.live && link.board && ledSync.cfg),
+    defaults: () => defaultsFor(ledSync.cfg ? lineOf(ledSync.cfg) : '1.2'),
+    apply(tile, overrides, label, done) {
+      if (!ledSync.cfg) return "Refloat's settings aren't loaded yet";
+      const why = crossLine('1.2'); if (why) return why;
+      const line = lineOf(ledSync.cfg), plan = planTune(tile.settings, board, isTune, { line, clean: true, keys: tile.keys || Object.keys(tile.settings) });
+      const v = Object.assign(plan.vals, overrides || {});
+      fixStance(v, boardGet, line);
+      return ledSync.writeValues(v, label + ' applied', ok => {
+        if (!ok) toast(label + ': the board didn\'t confirm, check it in VESC Tool');
+        if (done) done(ok);
+      });
+    },
+  };
+
   let archive = null;
   function overlay(html) {
     let o = document.getElementById('fpTa');
@@ -259,8 +279,14 @@ export function initControl(link, ledSync, toast) {
         + '<div style="font-size:12px;margin:-4px 0 6px 44px;color:#ead6ff">' + plan.safety.map(s => esc(s.word) + ': ' + esc(String(s.from)) + ' → <b>' + esc(String(s.to)) + '</b>').join('<br>') + '</div>';
     }
     if (warns.length) h += warns.map(w => WARN(w.text)).join('') + (Object.keys(fx).length ? SW('fix', tuneOpt.fix, 'FIX IT', 'Set the speed that is 0 to Refloat stock (' + Object.entries(fx).map(([k, v]) => k + ' ' + v).join(', ') + ')') : '');
-    h += '<div style="display:flex;gap:8px;margin-top:10px">' + BTN('tcN', 'CANCEL') + BTN('tcY', 'APPLY', true) + '</div>';
+    h += '<div style="display:flex;gap:8px;margin-top:10px">' + BTN('tcN', 'CANCEL') + BTN('tcT', '+ TILE') + BTN('tcY', 'APPLY', true) + '</div>'
+      + '<p style="font-size:11px;color:#b98cff;margin:6px 0 0">+ TILE adds it to your tune tiles to ride and tweak later (motor calibration and safety settings stay yours).</p>';
     const o = overlay(h);
+    o.querySelector('#tcT').onclick = () => {
+      if (!window.__rmAddArch) { toast('Tune tiles aren\'t ready yet'); return; }
+      window.__rmAddArch({ name: t.name, settings: t.settings, keys });
+      toast(t.name + ' added as a tile: swipe to it in TUNES'); drawArchive();
+    };
     o.querySelectorAll('[data-sw]').forEach(e => (e.onclick = () => {
       const id = e.dataset.sw, key = { clean: 'clean', motor: 'useMotor', safety: 'useSafety', fix: 'fix' }[id];
       tuneOpt[key] = !tuneOpt[key]; confirmTune(t);
