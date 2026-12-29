@@ -305,8 +305,9 @@ package rf194** (user flashed twice in a row from the app). From here on:
 - FloPilot start-up disclaimer (user, 2026-12-28): FloPilot doesn't show the
   "BEFORE YOU START" disclaimer at start (it's going stand-alone); the RF Glow
   package (ui.qml.in) and its web simulator keep it, and the release-doc
-  disclaimer rules above still apply to RF Glow. In FloPilot the credits /
-  notice stay reachable by tapping the version line.
+  disclaimer rules above still apply to RF Glow. In FloPilot the thank-you,
+  the optional DONATE TO REFLOAT link and the GPL notice live in Settings ›
+  ABOUT (src/about.js); tapping the version line also still shows them.
 - FloPilot app updates (user, 2026-11-23): every few changes give a brief
   summary of the day's app changes; over time roll up to daily, then weekly,
   then milestone summaries. Keep the log in `apps/flopilot/CHANGELOG.md`

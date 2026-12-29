@@ -641,3 +641,11 @@ the board's own settings and features the way RF Glow's screen does.
   stand-alone); the Onboarding Tour still opens on first start, and tapping
   the version line still shows the credits and notice. The RF Glow package
   and its web simulator keep the disclaimer.
+- No "BEFORE YOU START" page at start any more (the app is going
+  stand-alone). New Settings › ABOUT instead: a short thank-you to Lukáš
+  Hrázký (Refloat), Mitch Lustig, Dado Mista and Nico Aleman (Float) and
+  Benjamin Vedder (VESC), the optional DONATE TO REFLOAT link, and the
+  license notice (GPL-3.0 or later, no warranty, not an official Refloat or
+  VESC app, ride at your own risk) with a SOURCE CODE link. The RF Glow
+  package and its web simulator keep their start page with the disclaimer
+  and the Refloat credit.

@@ -24,6 +24,7 @@ import { initProfiles } from './profile.js';
 import { checkExpiry } from './expiry.js';
 import { initCompat } from './compat.js';
 import { initLcmDiag } from './lcmdiag.js';
+import { initAbout } from './about.js';
 
 const NUS = '6e400001-b5a3-f393-e0a9-e50e24dcca9e';
 const RX = '6e400002-b5a3-f393-e0a9-e50e24dcca9e';  // phone -> VESC
@@ -470,6 +471,7 @@ function addUi() {
   initBackup(link, ledSync, toastMsg);
   initController(link, toastMsg);  // Settings › SETUP › CONTROLLER
   initLcmDiag(link, toastMsg);  // Settings › SETUP › WON'T TURN OFF? (full: RF Glow rf264+, basic: 1.3)
+  initAbout();  // Settings › ABOUT: thanks, donate to Refloat, license
   initCompat(link);  // GET EVERY FEATURE: firmware / package too old for a feature
   initWatchdog(link, ledSync, toastMsg);
   initAir(link, toastMsg);
