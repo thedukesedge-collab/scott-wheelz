@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // RIDE MODES in the app (FloPilot only, not in the RF Glow package yet): the
 // approved mock-up (src/ridemodes) added to the simulator page at build time.
-// The TUNES tab becomes swipeable tiles (CHILL / CRUISE / CARVE / SEND / TRAIL,
-// your own tune tiles, MY TUNES = the old tune page); hold a tile for its
+// The TUNES tab becomes swipeable tiles (2026-12-28: one per saved tune, each
+// with a picture you pick, then MY TUNES = the old tune page); hold a tile for its
 // sliders. Every anchor below must exist once, or the build stops.
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -47,7 +47,7 @@ function drawPitch(cx, sz, pit) {  // RIDE MODES: cx / sz / pit = draw the board
   html = swap(html, 'function toast(msg) {', 'window.toast = m => toast(m);\nfunction toast(msg) {');
   // Onboarding Tour: a RIDE MODES page after PULL-UP SHEET, spotlighting the tiles
   html = swap(html, '  ["♫", "HORN", "HOME + CONTROL",',
-    '  ["⇄", "RIDE MODES", "TUNES TAB", "Swipe the tiles: CHILL, CRUISE, CARVE, SEND, TRAIL. The one you stop on is what you ride (saved to the board only while it\'s stopped); its name shows by the board name. Hold a tile for its sliders: 15 = your board\'s stock tune, a dashed cell = the default, DEFAULT puts it back. MY TUNES, the last tile, has your saved tunes and + NEW TILE."],\n'
+    '  ["⇄", "RIDE MODES", "TUNES TAB", "Each tune you save gets its own tile: swipe to the one you want to ride (saved to the board only while it\'s stopped); its name shows by the board name. Hold a tile to pick its picture (a scene or your own photo) and adjust its sliders: 15 = your board\'s stock tune. MY TUNES, the last tile, is where you save and manage tunes."],\n'
     + '  ["♫", "HORN", "HOME + CONTROL",');
   html = swap(html, "const TOUR_STEPS = [null, [-1, ['speedoWrap']], [0, ['tabs']], [-1, ['horn']],",
     "const TOUR_STEPS = [null, [-1, ['speedoWrap']], [0, ['tabs']], [0, ['rail']], [-1, ['horn']],");

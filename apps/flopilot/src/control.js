@@ -168,6 +168,8 @@ export function initControl(link, ledSync, toast) {
     // RIDE MODES (ridemodes/rm.js): a saved tune's settings, and changing
     // some of them (its tile's sliders) while keeping the rest exactly
     get(slot) { return link.live ? stored()[slot] || null : null; },
+    // CUSTOM tile (no saved tunes): the tune on the board right now
+    current() { return link.live && ledSync.cfg ? ledSync.tuneValues() : null; },
     patch(slot, vals) {
       const all = stored(), t = all[slot];
       if (!t) return;
@@ -182,7 +184,7 @@ export function initControl(link, ledSync, toast) {
   };
 
   // ---------- RIDE MODES (ridemodes/rm.js) ----------
-  // CHILL / CRUISE / CARVE / SEND / TRAIL: a handful of Refloat's own tune
+  // (2026-12-28: tiles = your saved tunes, or CUSTOM = the board's tune now) a handful of Refloat's own tune
   // settings (Angle P, Rate P, ATR, turn / torque / brake tilt, constant
   // tiltback, start / stop switches, parking brake), each kept inside its
   // slider's checked safe limits by rm.js. Same write as a tune: only these

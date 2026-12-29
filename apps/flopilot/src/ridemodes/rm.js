@@ -67,15 +67,18 @@ const mk = (v, t, pb) => ({ v, t, pb });
 const REF = { stiff:0, aggr:0, up:0, down:0, carve:0, brake:0, torque:0, stance:0, btilt:0 };
 const st9 = a => { const o = {}; S.forEach((s, i) => o[s[0]] = a[i]); return o; };  // stiff aggr up down carve brake torque stance btilt
 // steps from the board's default (2026-12-28 ranges: about the same changes as before in real units)
-const PRESET = {
+// (user, 2026-12-28) no built-in ride modes for now: the tiles are the rider's own saved tunes.
+// The old presets stay listed here only to convert modes saved before (OLDP below).
+const PRESET_OLD = {
   CHILL:  ['wave',   'Soft and easy',    mk(st9([-3,-2,-3,-1,-3,-2,-4,0,-12]), [1,0,0,0,0], 1)],
   CRUISE: ['cruise', 'Everyday balance', mk(st9([0,0,0,0,0,0,0,0,-9]), [1,0,0,0,0], 1)],
   CARVE:  ['carve',  'Locked-in turns',  mk(st9([0,1,0,0,7,0,0,1,-9]), [1,0,0,0,0], 1)],
   SEND:   ['aggr',   'Stiff and punchy', mk(st9([5,3,4,1,2,4,4,2,-6]), [1,0,0,0,1], 1)],
   TRAIL:  ['trail',  'Hills and dirt',   mk(st9([3,0,11,5,-2,2,8,3,-9]), [1,0,0,0,1], 1)]
 };
+const PRESET = {};
 const clone = o => JSON.parse(JSON.stringify(o));
-let st = { modes: {}, user: {}, active: 'CRUISE', bases: {} };
+let st = { modes: {}, user: {}, active: '', bases: {}, img: {} };
 try { st = Object.assign(st, JSON.parse(localStorage.getItem('rgModes2') || '{}')); } catch (e) {}
 // 2026-12-28 (v3): new centers / steps. Modes saved with the old ones: converted to the
 // same real values (old: Refloat-stock centers), clamped to the new limits.
@@ -86,14 +89,15 @@ if (st.ver !== 3) {
   const OLDP = { CHILL: [-5,-8,-4,-3,-6,-6,-8,0,-8], CRUISE: [0,0,0,0,0,0,0,0,0], CARVE: [0,3,0,0,12,0,0,3,0], SEND: [10,12,6,3,4,10,8,6,8], TRAIL: [5,0,15,12,-4,6,15,10,0] };
   Object.keys(st.modes || {}).forEach(n => {  // untouched presets: the new preset; modded ones: converted
     const m = st.modes[n], o = OLDP[n];
-    if (o && PRESET[n] && m && m.v && S.every((s, i) => (m.v[s[0]] || 0) === o[i])) { m.v = clone(PRESET[n][2].v); return; }
+    if (o && PRESET_OLD[n] && m && m.v && S.every((s, i) => (m.v[s[0]] || 0) === o[i])) { m.v = clone(PRESET_OLD[n][2].v); return; }
     st.modes[n] = conv(m);
   });
   Object.keys(st.user || {}).forEach(n => { st.user[n] = conv(st.user[n]); });
   st.ver = 3; st.bases = st.bases || {};
 }
-Object.keys(PRESET).forEach(n => { if (!st.modes[n]) st.modes[n] = clone(PRESET[n][2]); });
 delete st.modes['MY MODE'];
+st.img = st.img || {};
+if (st.active && st.active[0] !== 'u') st.active = '';  // a built-in mode was active: none now
 const SIM = () => window.__rm;
 // FloPilot with a board: RF_MODES (control.js) writes Refloat's own settings,
 // board stopped only; RF_TUNES keeps MY TUNES. No board / DEMO: the simulator.
@@ -127,12 +131,24 @@ const uBase = s => {  // a saved tune = the board's settings when it was saved
   if (t && t.settings) return fromSettings(t.settings);
   return st.user[s] || (st.user[s] = mk(Object.assign({}, REF), [1,0,0,0,0], 1));
 };
-const items = () => { const a = Object.keys(PRESET).map(n => ({ k: n, n, pre: 1 }));
-  st.tiles = (st.tiles || []).filter(s => uName(s));
-  st.tiles.forEach(s => a.push({ k: 'u' + s, n: uName(s).toUpperCase(), slot: s }));
+// one tile per saved tune (MY TUNES slots 1-4), then MY TUNES itself (save / manage tunes)
+const SLOTS = [1, 2, 3, 4];
+// no saved tunes: one CUSTOM tile = the tune on the board right now (sliders change it directly)
+const items = () => { const a = [];
+  SLOTS.forEach(s => { if (uName(s)) a.push({ k: 'u' + s, n: uName(s).toUpperCase(), slot: s }); });
+  if (!a.length) a.push({ k: 'cur', n: 'CUSTOM', slot: 'cur' });
   a.push({ k: 'my', my: 1 }); return a; };
-const cfg = k => k[0] === 'u' ? uBase(+k.slice(1)) : st.modes[k];
-const base = k => k[0] === 'u' ? uBase(+k.slice(1)) : PRESET[k][2];
+const refloatOn = () => !window.RF_LINK || !window.RF_LINK.live || live();  // demo, or a board whose Refloat settings loaded
+const curBase = () => {
+  const t = live() && window.RF_TUNES && window.RF_TUNES.current ? window.RF_TUNES.current() : null;
+  if (t) return fromSettings(t);
+  return st.user.cur || (st.user.cur = mk(Object.assign({}, REF), [1,0,0,0,0], 1));
+};
+const slotOf = k => (k === 'cur' ? 'cur' : +k.slice(1));
+const nameOf = k => (k === 'cur' ? 'CUSTOM' : uName(+k.slice(1)));
+const colOf = k => (k === 'cur' ? '#39ff7a' : SIM().NEON[SIM().tuneColorIdx(+k.slice(1))]);
+const cfg = k => k === 'cur' ? curBase() : k[0] === 'u' ? uBase(+k.slice(1)) : st.modes[k];
+const base = k => k === 'cur' ? curBase() : k[0] === 'u' ? uBase(+k.slice(1)) : PRESET[k][2];
 const persist = () => { try { localStorage.setItem('rgModes2', JSON.stringify(st)); } catch (e) {} };
 const eq = (a, b) => Math.abs(a - b) < 1e-6;
 const modded = n => { if (!PRESET[n]) return false; const m = st.modes[n], d = PRESET[n][2]; return S.some(s => !eq(m.v[s[0]], d.v[s[0]])) || m.t.some((x, i) => x !== d.t[i]) || m.pb !== d.pb; };
@@ -141,6 +157,37 @@ const say = m => { if (window.toast) window.toast(m); };
 
 // ---- scene thumbnails (your BOARD STYLE drawn into each) ----
 const TH = { CHILL: ['#00f0ff', 0], CRUISE: ['#39ff7a', 0], CARVE: ['#ff2bd6', 6], SEND: ['#ff8a1f', 18], TRAIL: ['#f5ff3b', -12] };
+// pictures a tile can have: the drawn scenes, or the rider's own photo (st.img[slot])
+const ART = [['u', 'EQUALIZER'], ['CHILL', 'WAVES'], ['CRUISE', 'ROAD'], ['CARVE', 'CARVE'], ['SEND', 'JUMP'], ['TRAIL', 'HILLS']];
+const imgOf = s => st.img[s] || { art: 'u' };
+const photos = {};  // decoded photos, by slot
+function tilePic(c, s, col) {
+  const im = imgOf(s);
+  if (!im.photo) { thumb(c, ART.some(a => a[0] === im.art) ? im.art : 'u', col); return; }
+  const draw = img => { const g = c.getContext('2d'), W = c.width, H = c.height, r = Math.max(W / img.width, H / img.height);
+    g.clearRect(0, 0, W, H); g.drawImage(img, (W - img.width * r) / 2, (H - img.height * r) / 2, img.width * r, img.height * r);
+    const gr = g.createLinearGradient(0, H * .45, 0, H); gr.addColorStop(0, 'rgba(5,3,14,0)'); gr.addColorStop(1, 'rgba(5,3,14,.85)'); g.fillStyle = gr; g.fillRect(0, 0, W, H); };
+  const p = photos[s];
+  if (p && p.src === im.photo) { if (p.complete) draw(p); else p.addEventListener('load', () => draw(p)); return; }
+  const img = new Image(); img.onload = () => draw(img); img.src = im.photo; photos[s] = img;
+}
+// a photo from the phone, made small enough to keep (max 640 px, JPEG)
+function pickPhoto(s, done) {
+  const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*';
+  inp.onchange = () => {
+    const f = inp.files && inp.files[0]; if (!f) return;
+    const rd = new FileReader();
+    rd.onload = () => { const img = new Image(); img.onload = () => {
+      const r = Math.min(1, 640 / Math.max(img.width, img.height)), c = document.createElement('canvas');
+      c.width = Math.round(img.width * r); c.height = Math.round(img.height * r); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      const old = st.img[s]; st.img[s] = { photo: c.toDataURL('image/jpeg', 0.8) };
+      try { localStorage.setItem('rgModes2', JSON.stringify(st)); } catch (e) { st.img[s] = old; say('Not enough space on the phone for this photo'); return; }
+      done();
+    }; img.onerror = () => say('That file isn\'t a picture the app can read'); img.src = rd.result; };
+    rd.readAsDataURL(f);
+  };
+  inp.click();
+}
 function board(g, x, y, ang, sz) {
   if (!window.__drawBoard) return; const o = document.createElement('canvas'); o.width = o.height = 240;
   window.__noLbl = 1; window.__drawBoard(o.getContext('2d'), 240, ang); window.__noLbl = 0;
@@ -250,9 +297,10 @@ const SLOTV = SV('slotView'), TAO = SV('taOpen');  // kept as nodes: moved into 
 const RL = SV('rail'), TK = SV('track'), step = () => RL.clientWidth + 12;
 const place = (px, anim) => { TK.style.transition = anim ? 'transform .45s cubic-bezier(.22,1.35,.36,1)' : 'none'; TK.style.transform = 'translate3d(' + px + 'px,0,0)'; };
 const dot = () => SV('dots').querySelectorAll('i').forEach((e, i) => { e.classList.toggle('on', i === pg); const t = TK.children[i]; if (t) e.style.setProperty('--dc', t.style.getPropertyValue('--c') || '#b14cff'); });
-const nm = k => PRESET[k] ? k : uName(+k.slice(1));
+const nm = k => PRESET[k] ? k : nameOf(k);
 function setActive(k) { const P = SIM().P; st.active = k; P.activeTune = k[0] === 'u' ? +k.slice(1) : 0; st.pat = P.activeTune; SIM().save(); persist(); list(); }
 function ride(k) {
+  if (k === 'cur') { say(refloatOn() ? 'CUSTOM is the tune on your board now: hold it to adjust' : 'Tuning needs Refloat or Refloat Glow on the board'); return; }
   if (st.active === k) return;
   if (live()) {
     // a saved tune: MY TUNES' own apply (the whole tune); a ride mode: only its settings
@@ -265,7 +313,7 @@ function ride(k) {
 }
 // swiping onto a tile picks it once it settles (MY TUNES picks nothing; tap a slot in it)
 const go = (i, anim = true, pick = anim) => { pg = Math.max(0, Math.min(TK.children.length - 1, i)); place(-pg * step(), anim); dot();
-  clearTimeout(pickT); if (pick && its[pg] && !its[pg].my) { const want = pg; pickT = setTimeout(() => { if (pg === want && !drag) ride(its[want].k); }, 550); } };
+  clearTimeout(pickT); if (pick && its[pg] && !its[pg].my && its[pg].k !== 'cur') { const want = pg; pickT = setTimeout(() => { if (pg === want && !drag) ride(its[want].k); }, 550); } };
 // magnet pager: the tile follows your finger sideways only, then snaps fully centered.
 RL.addEventListener('pointerdown', ev => { moved = false; clearTimeout(pickT); drag = { x: ev.clientX, y: ev.clientY, t: performance.now(), dx: 0, h: null }; });
 window.addEventListener('pointermove', ev => { if (!drag) return; const dx = ev.clientX - drag.x, dy = ev.clientY - drag.y;
@@ -279,38 +327,33 @@ window.addEventListener('resize', () => { if (SV('shList').offsetParent) list();
 let lastH = 0; setInterval(() => { const h = RL.clientHeight; if (h && h !== lastH) { lastH = h; if (SV('shList').offsetParent) list(); } }, 400);  // tile size follows the SUW height
 function stamp() {  // small stamp by the board name on the Home Screen: the tune you are on
   const e = document.getElementById('tuneStamp'); if (!e) return;
-  const k = st.active, col = k[0] === 'u' ? SIM().NEON[SIM().tuneColorIdx(+k.slice(1))] : TH[k][0];
-  e.textContent = nm(k).toUpperCase(); e.style.setProperty('--c', col); e.classList.toggle('md', modded(k));
-}
-function newTile() {
-  const free = []; for (let s = 1; s <= 4; s++) if (uName(s) && !st.tiles.includes(s)) free.push(s);
-  const close = SIM().modal('<h3>NEW TILE</h3><div style="font-size:13px;margin-bottom:10px">' + (free.length ? 'Pick one of your tunes to give it its own tile:' : 'All your saved tunes have a tile. Hold an empty slot in MY TUNES to save another tune first.') + '</div><div class="pills" style="flex-wrap:wrap;gap:8px">'
-    + free.map(s => '<div class="pill" data-s="' + s + '" style="border-color:' + SIM().NEON[SIM().tuneColorIdx(s)] + ';color:' + SIM().NEON[SIM().tuneColorIdx(s)] + '">' + uName(s).toUpperCase() + '</div>').join('') + '</div><div class="btns"><button data-close>CLOSE</button></div>', () => {});
-  document.querySelectorAll('#modalBox [data-s]').forEach(e => e.onclick = () => { const s = +e.dataset.s; st.tiles.push(s); persist(); close(); list(); go(items().findIndex(x => x.k === 'u' + s), true, false); say(uName(s) + ' tile added'); });
+  const k = st.active;
+  if (!k || k[0] !== 'u' || !uName(+k.slice(1))) { e.textContent = ''; e.style.display = 'none'; return; }
+  e.style.display = ''; e.textContent = nm(k).toUpperCase(); e.style.setProperty('--c', SIM().NEON[SIM().tuneColorIdx(+k.slice(1))]); e.classList.remove('md');
 }
 function list() {
   const P = SIM().P; its = items();
   if (st.pat === undefined) st.pat = P.activeTune;
   if (P.activeTune !== st.pat) { st.pat = P.activeTune; if (P.activeTune) { st.active = 'u' + P.activeTune; persist(); } }  // a tune slot tapped in MY TUNES
-  if (st.active[0] === 'u' && !uName(+st.active.slice(1))) st.active = 'CRUISE';
+  if (st.active && !uName(+st.active.slice(1))) st.active = '';
   TK.innerHTML = its.map(it => {
-    if (it.my) return '<div class="rm my" data-k="my" style="--c:#b14cff"><div class="myh"><b>MY TUNES</b><span class="pill newT">+ NEW TILE</span><span class="mySlot"></span></div><div class="myBox"></div></div>';
-    const m = cfg(it.k), on = st.active === it.k, col = it.pre ? '' : SIM().NEON[SIM().tuneColorIdx(it.slot)];
-    const bars = ['stiff','aggr','up','carve','brake'].map(k => '<div><em><i style="height:' + Math.round(8 + 92 * (m.v[k] + LIM) / (2 * LIM)) + '%"></i></em></div>').join('');
-    return '<div class="rm' + (on ? ' on' : '') + '" data-k="' + it.k + '" style="--c:' + (col || TH[it.k][0]) + '"><span class="kind">' + (it.pre ? 'RIDE MODE' : 'YOUR TUNE') + '</span>' + (modded(it.k) ? '<span class="mod">MODDED</span>' : '')
+    if (it.my) return '<div class="rm my" data-k="my" style="--c:#b14cff"><div class="myh"><b>MY TUNES</b><span class="mySlot"></span></div>'
+      + (its.length === 1 ? '<div style="font-size:11px;color:#c9a6ff;margin:2px 0 6px">Hold an empty slot to save the board\'s tune: each saved tune gets its own tile</div>' : '') + '<div class="myBox"></div></div>';
+    const on = st.active === it.k || it.k === 'cur', col = it.pre ? '' : colOf(it.k);
+    return '<div class="rm' + (on ? ' on' : '') + '" data-k="' + it.k + '" style="--c:' + (col || TH[it.k][0]) + '"><span class="kind">' + (it.pre ? 'RIDE MODE' : it.k === 'cur' ? 'ON THE BOARD' : 'YOUR TUNE') + '</span>' + (modded(it.k) ? '<span class="mod">MODDED</span>' : '')
       + '<canvas class="th"></canvas><div class="ov"><div class="n">' + it.n + '</div>'
       + (on ? '<div class="act">ACTIVE</div>' : '') + '</div></div>';
   }).join('');
   const my = TK.querySelector('.rm.my'); my.querySelector('.myBox').appendChild(SLOTV); SLOTV.style.display = ''; my.querySelector('.mySlot').appendChild(TAO);
   my.querySelector('.myBox').addEventListener('pointerup', ev => { if (moved) ev.stopPropagation(); }, true);  // a swipe over the slots never taps one
-  my.querySelector('.newT').onclick = () => { if (!moved) newTile(); };
   SV('dots').innerHTML = its.map(it => '<i class="' + (it.pre ? '' : 'u') + '"></i>').join('');
   SV('dots').querySelectorAll('i').forEach((e, i) => e.onclick = () => go(i));
   TK.querySelectorAll('.rm:not(.my)').forEach(e => {
     let held = false; const it = its.find(x => x.k === e.dataset.k);
     const c = e.querySelector('.th'), wd = Math.max(1, e.clientWidth), ht = Math.max(1, e.clientHeight); c.width = 600; c.height = Math.round(600 * ht / wd);
-    thumb(c, it.pre ? it.k : 'u', e.style.getPropertyValue('--c'));
-    e.onpointerdown = () => { held = false; clearTimeout(holdT); holdT = setTimeout(() => { if (!moved) { held = true; clearTimeout(pickT); edit(it.k); } }, 500); };
+    tilePic(c, it.slot, e.style.getPropertyValue('--c'));
+    e.onpointerdown = () => { held = false; clearTimeout(holdT); holdT = setTimeout(() => { if (!moved) { held = true; clearTimeout(pickT);
+      if (it.k === 'cur' && !refloatOn()) { say('Tuning needs Refloat or Refloat Glow on the board'); return; } edit(it.k); } }, 500); };
     e.onpointerup = e.onpointerleave = () => clearTimeout(holdT);
     e.onclick = () => { if (!held && !moved) ride(it.k); };
     e.oncontextmenu = ev => ev.preventDefault(); e.ondragstart = ev => ev.preventDefault();
@@ -363,9 +406,9 @@ function drawBase() {  // what slider 15 ("STOCK") is: this board's default tune
   e.onclick = () => { const k = Object.keys(BASES), n = k[(k.indexOf(b) + 1) % k.length]; st.bases = st.bases || {}; st.bases[boardId()] = n; persist(); w = clone(cfg(cur)); draw(); say('Stock = ' + BASE_NOTE[n] + ': the sliders now center on it'); };
 }
 function draw() {
-  drawBase();
+  drawBase(); drawImg();
   const pre = !!PRESET[cur], d = base(cur), isMod = pre && (S.some(s => !eq(w.v[s[0]], d.v[s[0]])) || w.t.some((x, i) => x !== d.t[i]) || w.pb !== d.pb);
-  SV('shTtl').innerHTML = (pre ? cur : uName(+cur.slice(1)).toUpperCase()) + (isMod ? '<span class="mod">MODDED</span>' : '');
+  SV('shTtl').innerHTML = (pre ? cur : nameOf(cur).toUpperCase()) + (isMod ? '<span class="mod">MODDED</span>' : '');
   SV('sliders').innerHTML = S.map(s => '<div class="row" data-k="' + s[0] + '">' + rowHTML(s, pre, d) + '</div>').join('');
   bindRows(pre, d);
   SV('toggles').innerHTML = TG.map((t, i) => '<div class="tg"><div>' + t[0] + (t[3] ? '<span class="tag">' + t[3] + '</span>' : '') + '<small>' + t[1] + ' · ' + t[2] + (w.t[i] !== d.t[i] ? ' · <span style="color:#b14cff">' + (pre ? 'default ' : 'saved ') + (d.t[i] ? 'on' : 'off') + '</span>' : '') + '</small></div><div class="sw' + (w.t[i] ? ' on' : '') + '" data-i="' + i + '"></div></div>').join('');
@@ -377,8 +420,8 @@ function draw() {
   if (w.pb !== d.pb) out.push('<span class="k">parking_brake_mode</span> ' + ['Always','Idle','Never'][d.pb] + ' → <span class="n">' + ['Always','Idle','Never'][w.pb] + '</span>');
   SV('diff').innerHTML = out.length ? out.join('<br>') : '<span class="k">' + (pre ? 'Same as the default ' + cur : 'No changes yet') + '</span>';
   SV('diffT').textContent = pre ? 'CHANGED FROM DEFAULT' : 'CHANGES';
-  SV('shDef').style.display = pre ? '' : 'none'; SV('shNm').style.display = SV('shRm').style.display = pre ? 'none' : '';
-  SV('shNote').textContent = pre ? 'DEFAULT puts this mode back to how it came · saved only when the board is stopped' : 'Your own tune: faint dot = how it was saved · saved only when the board is stopped';
+  SV('shDef').style.display = pre ? '' : 'none'; SV('shNm').style.display = pre || cur === 'cur' ? 'none' : '';
+  SV('shNote').textContent = pre ? 'DEFAULT puts this mode back to how it came · saved only when the board is stopped' : cur === 'cur' ? 'CUSTOM = the tune on your board now: SAVE changes it on the board (stopped only) · to keep it as a tune, hold an empty slot in MY TUNES' : 'Your own tune: faint dot = how it was saved · saved only when the board is stopped';
   preview();
 }
 function preview() {  // small side view for STANCE ANGLE only: your BOARD STYLE, nose / tail labeled
@@ -390,10 +433,33 @@ function preview() {  // small side view for STANCE ANGLE only: your BOARD STYLE
 }
 SV('shBack').onclick = () => { back(); };
 SV('shNm').onclick = () => SIM().editTune(+cur.slice(1));
-SV('shRm').onclick = () => { const s = +cur.slice(1); st.tiles = st.tiles.filter(x => x !== s); persist(); say(uName(s) + ' tile removed (tune kept in MY TUNES)'); back(); };
+// the tile's picture: a drawn scene or your own photo
+function drawImg() {
+  const box = SV('shImg'); if (!box || !cur || (cur[0] !== 'u' && cur !== 'cur')) return;
+  const s = slotOf(cur), im = imgOf(s), col = colOf(cur);
+  box.innerHTML = '<div class="imgs">' + ART.map(a => '<div class="ia' + (!im.photo && im.art === a[0] ? ' on' : '') + '" data-a="' + a[0] + '"><canvas width="300" height="170"></canvas><span>' + a[1] + '</span></div>').join('')
+    + '<div class="ia ph' + (im.photo ? ' on' : '') + '" data-a="photo">' + (im.photo ? '<canvas width="300" height="170"></canvas>' : '<div class="up">+</div>') + '<span>' + (im.photo ? 'YOUR PHOTO' : 'UPLOAD PHOTO') + '</span></div></div>'
+    + (im.photo ? '<div class="btns"><div class="btn" id="imUp">NEW PHOTO</div></div>' : '');
+  box.querySelectorAll('.ia').forEach(e => {
+    const c = e.querySelector('canvas');
+    if (c) { if (e.dataset.a === 'photo') tilePic(c, s, col); else thumb(c, e.dataset.a, col); }
+    e.onclick = () => {
+      if (e.dataset.a === 'photo') { if (im.photo) return; pickPhoto(s, () => { drawImg(); say('Photo set for ' + nameOf(cur)); }); return; }
+      st.img[s] = { art: e.dataset.a }; persist(); drawImg();
+    };
+  });
+  const up = SV('imUp'); if (up) up.onclick = () => pickPhoto(s, () => { drawImg(); say('Photo set for ' + nameOf(cur)); });
+}
 SV('shDef').onclick = () => { w = clone(PRESET[cur][2]); draw(); say(cur + ' back to default (SAVE to keep)'); };
 SV('shSave').onclick = () => {
   setTimeout(stamp);
+  if (live() && cur === 'cur') {  // CUSTOM: only what you changed, straight to the board (stopped only)
+    const vals = changedVals(w, base(cur));
+    if (!Object.keys(vals).length) { say('Nothing changed'); return; }
+    const e = window.RF_MODES.apply(vals, 'CUSTOM', ok => { if (ok) setTimeout(() => { w = clone(cfg(cur)); draw(); }, 600); });
+    if (e) say(e);
+    return;
+  }
   if (live()) {
     const pre = !!PRESET[cur], d = pre ? st.modes[cur] : base(cur), vals = pre ? modeVals(w) : changedVals(w, d), on = st.active === cur;
     const keep = () => { if (pre) st.modes[cur] = clone(w); else if (window.RF_TUNES.patch) window.RF_TUNES.patch(+cur.slice(1), vals); persist(); draw(); };
@@ -402,10 +468,10 @@ SV('shSave').onclick = () => {
     if (e) say(e);
     return;
   }
-  if (PRESET[cur]) st.modes[cur] = clone(w); else st.user[+cur.slice(1)] = clone(w); persist(); say((PRESET[cur] ? cur : uName(+cur.slice(1))) + ' saved'); draw(); };
+  if (PRESET[cur]) st.modes[cur] = clone(w); else st.user[slotOf(cur)] = clone(w); persist(); say((PRESET[cur] ? cur : nameOf(cur)) + ' saved'); draw(); };
 setInterval(() => { if (SV('shEdit').offsetParent) preview(); }, 600);  // follows BOARD STYLE changes
 SV('shapeView').style.display = ''; 
-setInterval(() => { if (cur && SV('shEdit').offsetParent && !PRESET[cur] && !uName(+cur.slice(1))) back(); }, 500);
+setInterval(() => { if (cur && SV('shEdit').offsetParent && !PRESET[cur] && cur !== 'cur' && !uName(+cur.slice(1))) back(); }, 500);
 SV('pgTunes').classList.add('rmList'); SV('pgTunes').addEventListener('scroll', e => { if (SV('pgTunes').classList.contains('rmList')) SV('pgTunes').scrollTop = 0; });  // tune erased while open
 list();
 })();

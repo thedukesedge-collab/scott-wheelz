@@ -609,3 +609,20 @@ the board's own settings and features the way RF Glow's screen does.
   inside Refloat's limits and the archive's values reachable). Checked the
   Ride Modes sliders and the STOCK switch in Chrome. The archive dialog needs
   a board: not checked live.
+
+**RIDE MODES: your own tunes, your own pictures** (2026-12-28, later)
+- The built-in tiles (CHILL, CRUISE, CARVE, SEND, TRAIL) are gone for now.
+  Every tune saved in MY TUNES gets its own tile automatically (no more
+  + NEW TILE); MY TUNES stays the last tile, where tunes are saved and
+  managed.
+- No saved tunes (or a new board): one CUSTOM tile = the tune on the board
+  right now. Hold it to adjust: SAVE changes only what you moved, straight
+  on the board (stopped only). On a board without Refloat / Refloat Glow
+  settings, CUSTOM says tuning needs Refloat.
+- Hold a tile: new PICTURE card. Pick a drawn scene (equalizer, waves, road,
+  carve, jump, hills) or UPLOAD PHOTO from the phone (made small, max 640 px
+  JPEG, kept on the phone; NEW PHOTO to change it).
+- Onboarding Tour: the RIDE MODES page now describes tune tiles, pictures
+  and MY TUNES.
+- Checked in Chrome: tiles from saved tunes, CUSTOM with none, picking a
+  scene, a photo drawn on its tile. Not checked with a board.
