@@ -637,3 +637,7 @@ the board's own settings and features the way RF Glow's screen does.
   ridden as the tune's own value until you move that slider.
 - Checked in Chrome: archive tiles added, the X7 tune's sliders and line,
   a tweak kept after SAVE. Riding an archive tile needs a board: not checked.
+- No "BEFORE YOU START" disclaimer at start any more (the app is going
+  stand-alone); the Onboarding Tour still opens on first start, and tapping
+  the version line still shows the credits and notice. The RF Glow package
+  and its web simulator keep the disclaimer.
