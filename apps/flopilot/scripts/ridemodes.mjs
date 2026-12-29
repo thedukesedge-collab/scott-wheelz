@@ -47,7 +47,7 @@ function drawPitch(cx, sz, pit) {  // RIDE MODES: cx / sz / pit = draw the board
   html = swap(html, 'function toast(msg) {', 'window.toast = m => toast(m);\nfunction toast(msg) {');
   // Onboarding Tour: a RIDE MODES page after PULL-UP SHEET, spotlighting the tiles
   html = swap(html, '  ["♫", "HORN", "HOME + CONTROL",',
-    '  ["⇄", "RIDE MODES", "TUNES TAB", "Swipe the tiles: CHILL, CRUISE, CARVE, SEND, TRAIL. The one you stop on is what you ride (saved to the board only while it\'s stopped); its name shows by the board name. Hold a tile for its sliders: 15 = stock, a dashed cell = the default, DEFAULT puts it back. MY TUNES, the last tile, has your saved tunes and + NEW TILE."],\n'
+    '  ["⇄", "RIDE MODES", "TUNES TAB", "Swipe the tiles: CHILL, CRUISE, CARVE, SEND, TRAIL. The one you stop on is what you ride (saved to the board only while it\'s stopped); its name shows by the board name. Hold a tile for its sliders: 15 = your board\'s stock tune, a dashed cell = the default, DEFAULT puts it back. MY TUNES, the last tile, has your saved tunes and + NEW TILE."],\n'
     + '  ["♫", "HORN", "HOME + CONTROL",');
   html = swap(html, "const TOUR_STEPS = [null, [-1, ['speedoWrap']], [0, ['tabs']], [-1, ['horn']],",
     "const TOUR_STEPS = [null, [-1, ['speedoWrap']], [0, ['tabs']], [0, ['rail']], [-1, ['horn']],");
