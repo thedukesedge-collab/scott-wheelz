@@ -302,6 +302,11 @@ package rf194** (user flashed twice in a row from the app). From here on:
   stock. Ranges cover what the Float package Tune Archive's tunes use, clamped
   to fixed checked limits inside Refloat's ranges (tests: test-tunecheck).
   Brake tilt has no negative side: its middle is 5 of 0-10 on every board.
+- FloPilot start-up disclaimer (user, 2026-12-28): FloPilot doesn't show the
+  "BEFORE YOU START" disclaimer at start (it's going stand-alone); the RF Glow
+  package (ui.qml.in) and its web simulator keep it, and the release-doc
+  disclaimer rules above still apply to RF Glow. In FloPilot the credits /
+  notice stay reachable by tapping the version line.
 - FloPilot app updates (user, 2026-11-23): every few changes give a brief
   summary of the day's app changes; over time roll up to daily, then weekly,
   then milestone summaries. Keep the log in `apps/flopilot/CHANGELOG.md`
