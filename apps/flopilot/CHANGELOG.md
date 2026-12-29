@@ -685,3 +685,17 @@ the board's own settings and features the way RF Glow's screen does.
 - Checked in Chrome with a stand-in board: Hypercore values green, a 140 A
   current limit amber, wrong motor picked (Superflux HT) red with "fits a
   Hypercore better". Not tested on a real board.
+- NEW BOARD setup: the first time FloPilot connects to a board it hasn't
+  set up before, a short setup opens (after the Onboarding Tour if that's
+  showing): NAME, RAILS (STRAIGHT / WTF / ATOM / X7), TIRE (TREADED /
+  SLICK), then ALL SET. Rails and tire only change how the board looks on
+  screen; the wheel size on the board isn't touched. The board's current
+  tune is kept as the starting point. Motor and battery only come up when
+  the board's motor settings are still VESC factory values (no motor
+  detection; 3 cells / ~10 V cut-off), as a warning not to ride yet and
+  where to set them up for now. SKIP is always there; nothing is written
+  to the board. Boards FloPilot already knew (named or with saved settings)
+  don't get it. Run it again from Settings › SETUP › NEW BOARD SETUP.
+- Checked in Chrome with a stand-in brand-new board (factory values): all
+  four pages, name / rails / tire saved for that board, the not-set-up
+  warning, not shown again for the same board. Not tested on a real board.
