@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// MOTOR CHECK (src/motorcheck.js): motor detection values against the typical table.
+// MOTOR SETUP (src/motorcheck.js): motor detection values against the typical table.
 import assert from 'node:assert/strict';
 import { MOTORS, grade, matchMotor, checkMotor, readValues, reportText } from '../src/motorcheck.js';
 

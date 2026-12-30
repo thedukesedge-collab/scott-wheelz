@@ -669,7 +669,8 @@ the board's own settings and features the way RF Glow's screen does.
 - TestFlight build 102 (color wheel, amber START & STOP stamp, slider fade)
   went through on the second try; build 101 was cancelled (GitHub had no Mac
   runner free; 102 has everything 101 had).
-- Settings › SETUP › MOTOR CHECK (Board Setup wizard, step 1, read only):
+- Settings › SETUP › MOTOR SETUP (called MOTOR CHECK at first; Board Setup
+  wizard, step 1, read only):
   reads the motor detection saved on the board (VESC motor settings) and
   compares resistance, inductance and flux linkage (and Ld-Lq for the
   Hypercore) with typical values for the rider's motor: Hypercore,
@@ -699,3 +700,5 @@ the board's own settings and features the way RF Glow's screen does.
 - Checked in Chrome with a stand-in brand-new board (factory values): all
   four pages, name / rails / tire saved for that board, the not-set-up
   warning, not shown again for the same board. Not tested on a real board.
+- MOTOR CHECK renamed MOTOR SETUP (card title, report title and file name);
+  the motor detection step will go in the same card.

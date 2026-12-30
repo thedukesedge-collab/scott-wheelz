@@ -17,7 +17,7 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;',
 
 export function initBackup(link, ledSync, toast) {
   const mc = new McConf(link, toast);
-  window.RF_MC = mc;  // shared: one reader per board (Settings › SETUP › MOTOR CHECK uses it too)
+  window.RF_MC = mc;  // shared: one reader per board (Settings › SETUP › MOTOR SETUP uses it too)
   setInterval(() => mc.attach(link.live ? link.board : null), 500);
   const all = () => { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { return {}; } };
   const keep = o => { try { localStorage.setItem(KEY, JSON.stringify(o)); return true; } catch (e) { return false; } };

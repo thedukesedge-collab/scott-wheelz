@@ -98,7 +98,7 @@ export function initNewBoard(link) {
           h += '<p style="color:#ffb020;font-weight:700;margin-bottom:4px">This board isn\'t set up yet</p><ul style="padding-left:18px;margin:4px 0;color:#ffb020">'
             + (st.need.motor ? '<li>Motor: no motor detection saved (factory values). Don\'t ride until the motor is detected.</li>' : '')
             + (st.need.battery ? '<li>Battery: cell count and cut-off voltages are still factory values. Set them before riding.</li>' : '')
-            + '</ul><p style="font-size:12px;opacity:.8">For now set these up in VESC Tool (motor wizard, Motor Settings › Additional Info and battery). Motor detection and battery setup in FloPilot are coming next. Settings › SETUP › MOTOR CHECK shows the motor\'s state.</p>';
+            + '</ul><p style="font-size:12px;opacity:.8">For now set these up in VESC Tool (motor wizard, Motor Settings › Additional Info and battery). Motor detection and battery setup in FloPilot are coming next. Settings › SETUP › MOTOR SETUP shows the motor\'s state.</p>';
         }
       }
       h += dots() + '<div style="display:flex;justify-content:space-between;gap:8px;margin-top:8px">'

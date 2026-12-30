@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Settings › SETUP › MOTOR CHECK: reads the motor settings already saved on
+// Settings › SETUP › MOTOR SETUP: reads the motor settings already saved on
 // the board (COMM_GET_MCCONF, see mcconf.js) and compares the motor
 // detection results with typical values for the rider's motor. Read only:
 // nothing is written to the board. Running a new detection is a separate,
@@ -102,7 +102,7 @@ export function checkMotor(v, motorId) {
 }
 
 export function reportText(r, v, boardName) {
-  const L = ['FloPilot motor check', new Date().toString(), 'Board: ' + (boardName || ''), 'Motor: ' + (r.motor ? r.motor.name : '?'), r.verdict, ''];
+  const L = ['FloPilot motor setup', new Date().toString(), 'Board: ' + (boardName || ''), 'Motor: ' + (r.motor ? r.motor.name : '?'), r.verdict, ''];
   r.rows.forEach(x => L.push(x.label + ': ' + x.value + ' ' + x.unit + ' (typical ' + x.range + ') ' + x.grade.toUpperCase()));
   r.notes.forEach(n => L.push('- ' + n.text));
   L.push('', 'Raw: R ' + v.r.toFixed(2) + ' mΩ, L ' + v.l.toFixed(2) + ' µH, Ld-Lq ' + v.ldlq.toFixed(2) + ' µH, flux ' + v.flux.toFixed(3) + ' mWb, poles ' + v.poles + ', hall ' + (v.hall || []).join(',') + ', I max ' + v.iMax + ' A, abs ' + v.iAbs + ' A');
@@ -130,7 +130,7 @@ export function initMotorCheck(link, mc) {
     busy = false; card(box);
   }
   function card(box) {
-    let h = '<b>MOTOR CHECK</b><p>Reads the motor detection saved on your board and compares it with typical values for your motor. Read only: nothing is changed.</p>'
+    let h = '<b>MOTOR SETUP</b><p>Reads the motor detection saved on your board and compares it with typical values for your motor. Read only: nothing is changed.</p>'
       + '<div style="text-align:center"><span class="nb" id="mcRun">' + (busy ? 'READING…' : vals ? 'CHECK AGAIN' : 'CHECK MOTOR') + '</span></div>';
     if (err) h += '<p style="color:#ffb020;margin-top:10px">' + esc(err) + '</p>';
     if (vals) {
@@ -150,7 +150,7 @@ export function initMotorCheck(link, mc) {
         + '<p style="opacity:.6;font-size:11px;margin-top:8px">Typical values come from community motor detection results (Float Hub and pev.dev). A value a little outside isn\'t a problem on its own.</p>';
       box.innerHTML = h;
       box.querySelector('#mcPick').onchange = e => { const o = picks(); o[id()] = e.target.value; try { localStorage.setItem(KEY, JSON.stringify(o)); } catch (x) {} card(box); };
-      box.querySelector('#mcShare').onclick = () => share('motor-check-' + new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-') + '.txt', reportText(r, vals, link.name));
+      box.querySelector('#mcShare').onclick = () => share('motor-setup-' + new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-') + '.txt', reportText(r, vals, link.name));
     } else box.innerHTML = h;
     box.querySelector('#mcRun').onclick = () => run(box);
   }

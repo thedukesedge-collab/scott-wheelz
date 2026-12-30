@@ -472,7 +472,7 @@ function addUi() {
   initControl(link, ledSync, toastMsg);
   initBackup(link, ledSync, toastMsg);
   initController(link, toastMsg);  // Settings › SETUP › CONTROLLER
-  initMotorCheck(link, window.RF_MC);  // Settings › SETUP › MOTOR CHECK (read only)
+  initMotorCheck(link, window.RF_MC);  // Settings › SETUP › MOTOR SETUP (read only)
   initNewBoard(link);  // NEW BOARD setup on first connect (name, rails, tire)
   initLcmDiag(link, toastMsg);  // Settings › SETUP › WON'T TURN OFF? (full: RF Glow rf264+, basic: 1.3)
   initAbout();  // Settings › ABOUT: thanks, donate to Refloat, license
