@@ -43,7 +43,7 @@ html = html.split(BRAND_OLD).join(BRAND_NEW)
   // the package: "RF Glow", so package and app are easy to tell apart
   // the app keeps DATA in the gear icon, not in the swipe-up window
   // the app keeps DATA and BOARD STYLE in the gear icon, not in the swipe-up window
-  .replace('Drag the sheet up for TUNES, CONTROL, MIXER, DATA, BOARD STYLE and LEDS.', 'Drag the sheet up for TUNES, CONTROL, MIXER and LEDS. DATA and BOARD STYLE are in Settings (gear).')
+  .replace('Drag the sheet up for TUNES, CONTROL, MIXER, DATA, BOARD STYLE and LEDS.', 'Drag the sheet up for TUNES, CONTROL, MIXER and LEDS. DATA and BOARD STYLE are in Settings (gear); PREFERENCES › SWIPE-UP TABS puts them back here.')
   .replace('["◢", "BOARD STYLE", "BOARD STYLE TAB", "Pick rails, tire and colors so the board on screen looks like yours."]', '["◢", "BOARD STYLE", "SETTINGS › BOARD STYLE", "Tap the gear, then BOARD STYLE: pick rails, tire and view so the board on screen looks like yours."]')
   .replace("[4, ['pgStyle']]", "[-1, ['btnSettings']]")
   .replace(/Refloat Glow/g, 'RF Glow');

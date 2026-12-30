@@ -714,3 +714,12 @@ the board's own settings and features the way RF Glow's screen does.
   STYLE tab.
 - Checked in Chrome: swipe-up tabs, the Settings tab, picks saved, page put
   back after Settings closes, LEDS / MIXER pages still line up.
+- Settings › PREFERENCES › SWIPE-UP TABS (under the UI card with HOME
+  LAYOUT): DATA and BOARD STYLE can each go back into the swipe-up window
+  (lit) or stay in Settings (off, the default). Applies at once, kept after
+  a restart (app-wide). One shared module (suwtabs.js) now moves both tabs.
+  Onboarding Tour: the SWIPE UP page adds that PREFERENCES › SWIPE-UP TABS
+  puts them back.
+- Checked in Chrome: DATA lit -> in the swipe-up window (graph draws) and
+  gone from Settings; kept after a restart; DATA back to Settings and BOARD
+  STYLE to the swipe-up window; other swipe-up pages still line up.

@@ -18,6 +18,7 @@ import { initBackup } from './backup.js';
 import { initController } from './controller.js';
 import { initDataTab } from './datatab.js';
 import { initStyleTab } from './styletab.js';
+import { initSuwPrefs } from './suwtabs.js';
 import { initWatchdog } from './watchdog.js';
 import { initAir } from './airtime.js';
 import { initJumpLog } from './jumplog.js';
@@ -531,6 +532,7 @@ function addUi() {
   }
   initDataTab();
   initStyleTab();  // BOARD STYLE in Settings, not the swipe-up window
+  initSuwPrefs();  // PREFERENCES › SWIPE-UP TABS: put DATA / BOARD STYLE back in the swipe-up window
   reconnectSaved().then(ok => ok || (link.snap && scheduleRetry()));
 }
 
