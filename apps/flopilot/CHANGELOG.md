@@ -702,3 +702,15 @@ the board's own settings and features the way RF Glow's screen does.
   warning, not shown again for the same board. Not tested on a real board.
 - MOTOR CHECK renamed MOTOR SETUP (card title, report title and file name);
   the motor detection step will go in the same card.
+- BOARD STYLE (rails, tire, FLIP view) moved out of the swipe-up window
+  into Settings › BOARD STYLE (after DATA), the same way DATA moved. The
+  swipe-up window now has TUNES, CONTROL, MIXER and LEDS. Same picks, still
+  saved per board; the pills show what NEW BOARD set. Onboarding Tour: the
+  SWIPE UP page lists the four tabs and says DATA and BOARD STYLE are in
+  Settings; the BOARD STYLE page now says SETTINGS › BOARD STYLE and
+  spotlights the gear (it opened the old tab before), and says "view"
+  instead of "colors" (there are no colors on that page). The build stops
+  if those tour changes don't apply. The RF Glow package keeps its BOARD
+  STYLE tab.
+- Checked in Chrome: swipe-up tabs, the Settings tab, picks saved, page put
+  back after Settings closes, LEDS / MIXER pages still line up.

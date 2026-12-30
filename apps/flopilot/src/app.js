@@ -17,6 +17,7 @@ import { initControl } from './control.js';
 import { initBackup } from './backup.js';
 import { initController } from './controller.js';
 import { initDataTab } from './datatab.js';
+import { initStyleTab } from './styletab.js';
 import { initWatchdog } from './watchdog.js';
 import { initAir } from './airtime.js';
 import { initJumpLog } from './jumplog.js';
@@ -529,6 +530,7 @@ function addUi() {
     }).observe(phoneEl);
   }
   initDataTab();
+  initStyleTab();  // BOARD STYLE in Settings, not the swipe-up window
   reconnectSaved().then(ok => ok || (link.snap && scheduleRetry()));
 }
 

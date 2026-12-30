@@ -42,8 +42,12 @@ html = html.split(BRAND_OLD).join(BRAND_NEW)
   .replace('"New Refloat Glow releases show up here and install with one OK. SLCM light modules update here too, over Bluetooth (needs the SLCM base firmware)."', '"SLCM light modules update here, over Bluetooth (needs the SLCM base firmware). New RF Glow releases: gear icon › PACKAGE."')
   // the package: "RF Glow", so package and app are easy to tell apart
   // the app keeps DATA in the gear icon, not in the swipe-up window
-  .replace('Drag the sheet up for TUNES, CONTROL, MIXER, DATA, BOARD STYLE and LEDS.', 'Drag the sheet up for TUNES, CONTROL, MIXER, BOARD STYLE and LEDS. DATA is in Settings (gear).')
+  // the app keeps DATA and BOARD STYLE in the gear icon, not in the swipe-up window
+  .replace('Drag the sheet up for TUNES, CONTROL, MIXER, DATA, BOARD STYLE and LEDS.', 'Drag the sheet up for TUNES, CONTROL, MIXER and LEDS. DATA and BOARD STYLE are in Settings (gear).')
+  .replace('["◢", "BOARD STYLE", "BOARD STYLE TAB", "Pick rails, tire and colors so the board on screen looks like yours."]', '["◢", "BOARD STYLE", "SETTINGS › BOARD STYLE", "Tap the gear, then BOARD STYLE: pick rails, tire and view so the board on screen looks like yours."]')
+  .replace("[4, ['pgStyle']]", "[-1, ['btnSettings']]")
   .replace(/Refloat Glow/g, 'RF Glow');
+if (!html.includes('SETTINGS › BOARD STYLE') || !html.includes('DATA and BOARD STYLE are in Settings') || html.includes("[4, ['pgStyle']]")) throw new Error('app: BOARD STYLE tour page was not moved to Settings');
 if (!html.includes('New RF Glow releases: gear icon › PACKAGE.')) throw new Error('app naming: the UPDATES tour page was not changed');
 if (html === before || /Refloat Glow|REFLOAT GLOW|>GLOW</.test(html)) throw new Error('app naming: something was not renamed');
 
