@@ -5,6 +5,7 @@ import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { addRideModes } from './ridemodes.mjs';
+import { PACK } from '../src/melody-pack.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, '..');
@@ -43,11 +44,18 @@ html = html.split(BRAND_OLD).join(BRAND_NEW)
   // the package: "RF Glow", so package and app are easy to tell apart
   // the app keeps DATA in the gear icon, not in the swipe-up window
   // the app keeps DATA and BOARD STYLE in the gear icon, not in the swipe-up window
+  // melody pack (src/melody-pack.mjs): after the built-in presets, beat 0 = exact ms pairs, kept as they are
+  .replace("  ['Charge!', 160, [[3,1],[6,1],[8,1],[10,2],[8,1],[10,4]]]];", "  ['Charge!', 160, [[3,1],[6,1],[8,1],[10,2],[8,1],[10,4]]],\n" + PACK.map(m => '  [' + JSON.stringify(m.name) + ', 0, ' + JSON.stringify(m.notes) + ']').join(',\n') + '];')
+  .replace('<div class="pills" id="melPresets"></div>', '<div class="pills" id="melPresets"></div><div class="secTitle neonL" style="font-size:12px;text-align:center;margin-top:8px">MELODY PACK</div><div class="pills" id="melPack"></div>')
+  .replace("  $('melPresets').innerHTML = '';\n  MEL_PRESETS.forEach", "  $('melPresets').innerHTML = ''; $('melPack').innerHTML = '';\n  MEL_PRESETS.forEach")
+  .replace("    $('melPresets').appendChild(d);\n  });", "    (beat ? $('melPresets') : $('melPack')).appendChild(d);\n  });")
+  .replace("      const n = []; seq.forEach(([l, b]) => { n.push([l, Math.min(2000, Math.round(b * beat / 20) * 20 - 40)]); n.push([0, 40]); }); n.pop();", "      const n = []; if (!beat) seq.forEach(x => n.push([x[0], x[1]])); else { seq.forEach(([l, b]) => { n.push([l, Math.min(2000, Math.round(b * beat / 20) * 20 - 40)]); n.push([0, 40]); }); n.pop(); }")
   .replace('Drag the sheet up for TUNES, CONTROL, MIXER, DATA, BOARD STYLE and LEDS.', 'Drag the sheet up for TUNES, CONTROL, MIXER and LEDS. DATA and BOARD STYLE are in Settings (gear); PREFERENCES › SWIPE-UP TABS puts them back here.')
   .replace('["◢", "BOARD STYLE", "BOARD STYLE TAB", "Pick rails, tire and colors so the board on screen looks like yours."]', '["◢", "BOARD STYLE", "SETTINGS › BOARD STYLE", "Tap the gear, then BOARD STYLE: pick rails, tire and view so the board on screen looks like yours."]')
   .replace("[4, ['pgStyle']]", "[-1, ['btnSettings']]")
   .replace(/Refloat Glow/g, 'RF Glow');
 if (!html.includes('SETTINGS › BOARD STYLE') || !html.includes('DATA and BOARD STYLE are in Settings') || html.includes("[4, ['pgStyle']]")) throw new Error('app: BOARD STYLE tour page was not moved to Settings');
+if (!PACK.every(m => html.includes(JSON.stringify(m.name) + ', 0, ' + JSON.stringify(m.notes))) || !html.includes('if (!beat) seq.forEach') || !html.includes("(beat ? $('melPresets') : $('melPack')).appendChild(d)") || !html.includes("$('melPack').innerHTML = ''") || !html.includes('id="melPack"')) throw new Error('app: melody pack was not added to the presets');
 if (!html.includes('New RF Glow releases: gear icon › PACKAGE.')) throw new Error('app naming: the UPDATES tour page was not changed');
 if (html === before || /Refloat Glow|REFLOAT GLOW|>GLOW</.test(html)) throw new Error('app naming: something was not renamed');
 

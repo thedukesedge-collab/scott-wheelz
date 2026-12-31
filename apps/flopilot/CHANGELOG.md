@@ -723,3 +723,33 @@ the board's own settings and features the way RF Glow's screen does.
 - Checked in Chrome: DATA lit -> in the swipe-up window (graph draws) and
   gone from Settings; kept after a restart; DATA back to Settings and BOARD
   STYLE to the swipe-up window; other swipe-up pages still line up.
+
+## 2026-12-30 (Wed, evening)
+
+- MELODY PACK: 7 original presets from the supplied pack, in MY MELODIES
+  under a new MELODY PACK heading below CLASSICS, in the pack's order:
+  Kickflip Funk, Night Drive, Pixel Boost, Iron Fleet March, Sky Squadron,
+  Cantina Shuffle, Droid Signal. Names, note IDs, rests and millisecond
+  timing are exactly as supplied (src/melody-pack.mjs, the RFMELODY lines
+  are the source). Tapping one works like the CLASSICS: it plays a preview
+  and becomes the boot melody, saved once under MY MELODIES (no duplicates
+  on relaunch). Existing presets, saved melodies and the selected boot
+  melody are unchanged.
+- "Low Rider Bounce" from the pack is not included: its opening follows the
+  riff of War's "Low Rider" (1975), and presets must be public domain or
+  original.
+- Board playback notes (nothing changed in the package or firmware):
+  RF Glow's boot melody upload already rounds entries under 40 ms up to
+  40 ms (the package stops a melody at a shorter entry), so the 20 ms rests
+  in Kickflip Funk (2), Night Drive (4) and Pixel Boost (5) play 20 ms longer
+  each on the board; the app keeps the exact pack. On stock Refloat (the
+  app's Lisp tone path) sharps (IDs 12-17) play as rests, as for every
+  melody: Night Drive, Iron Fleet March, Sky Squadron, Cantina Shuffle and
+  Droid Signal use sharps. RF Glow (rf213+) plays them.
+- Tests: test-melodypack (exact arrays, names, order, pair counts and
+  totals against the supplied table; IDs 0-17 without 11; 20 ms steps;
+  notes under 2 s; at most 64 entries; under 3 s; board upload encoding).
+  The build stops if the pack isn't in the preset list. Chrome (no board):
+  all 7 listed, each loads its exact notes, saved once after two taps and
+  a restart, Ode to Joy unchanged, a rider's own melody and boot pick kept,
+  previews play the exact pitches. Not tested on a board.
