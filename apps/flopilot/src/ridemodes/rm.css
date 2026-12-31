@@ -123,6 +123,15 @@ body.rmBlank #tuneStamp{display:none}
 #shapeView .ia.on{border-color:#39ff7a;box-shadow:0 0 10px #39ff7a88}
 #shapeView .ia canvas{width:100%;height:100%;display:block}
 #shapeView .ia span{position:absolute;left:0;right:0;bottom:0;font:700 8px Orbitron,monospace;letter-spacing:1px;text-align:center;color:#fff;background:#05060dcc;padding:2px 0}
+#shapeView .picf{position:relative;display:flex;align-items:center;gap:10px;margin-top:8px;padding:6px 10px 6px 6px;border:1.5px solid #2bd9ff;border-radius:10px;background:#0b0718;cursor:pointer;box-shadow:0 0 8px #2bd9ff44}
+#shapeView .picf canvas{width:72px;height:41px;border-radius:6px;flex:none;display:block}
+#shapeView .picf span{flex:1;font:700 12px Orbitron,monospace;letter-spacing:1px;color:#fff}
+#shapeView .picf i{font:700 10px Orbitron,monospace;font-style:normal;letter-spacing:1px;color:#2bd9ff}
+#shapeView #picWin{position:fixed;inset:0;z-index:60;background:#05060dd9;display:flex;align-items:center;justify-content:center;padding:14px}
+#shapeView #picWin .pw{width:100%;max-width:420px;max-height:90vh;overflow:auto;background:#0d0820;border:1.5px solid #b14cff;border-radius:14px;padding:14px;box-shadow:0 0 18px #b14cff66}
+#shapeView #picWin .pw b{font:700 13px Orbitron,monospace;letter-spacing:2px;color:#39ff7a}
+#shapeView .imgs.big{grid-template-columns:repeat(2,1fr);gap:10px}
+#shapeView .imgs.big .ia span{font-size:10px;padding:4px 0}
 #shapeView .ia .up{display:flex;align-items:center;justify-content:center;height:100%;font:700 26px Orbitron,monospace;color:#b14cff}
 /* 2026-12-28: archive tiles: an orange line where the tune itself sits */
 #shapeView .cells b.tl{position:relative;overflow:visible}

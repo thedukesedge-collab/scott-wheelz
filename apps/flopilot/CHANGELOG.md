@@ -837,3 +837,10 @@ the board's own settings and features the way RF Glow's screen does.
   lift) and a red one under it (the push back). Icons only: no setting,
   range or step changed. Onboarding Tour checked: it doesn't show these
   icons; no change.
+- RIDE MODES editor PICTURE: one field now (small preview, the picture's
+  name, CHANGE ›) instead of the whole grid. Tapping it opens a larger
+  window with the pictures two to a row (EQUALIZER, WAVES, ROAD, CARVE,
+  JUMP, HILLS, UPLOAD PHOTO / YOUR PHOTO + NEW PHOTO); picking one closes
+  it and updates the field. CLOSE or a tap outside closes it without a
+  change. Same saved picture per tile as before. Onboarding Tour checked:
+  "hold a tile to pick its picture" still fits; no change.

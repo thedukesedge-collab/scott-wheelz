@@ -546,21 +546,43 @@ function preview() {  // small side view for STANCE ANGLE only: your BOARD STYLE
 SV('shBack').onclick = () => { back(); };
 SV('shNm').onclick = () => SIM().editTune(+cur.slice(1));
 // the tile's picture: a drawn scene or your own photo
+// PICTURE: one field with the tile's picture (name + small preview); tapping it opens a larger
+// window with every picture and UPLOAD PHOTO. Picking one closes the window.
 function drawImg() {
   const box = SV('shImg'); if (!box || !cur || (cur[0] !== 'u' && cur !== 'cur' && !isA(cur))) return;
   const s = slotOf(cur), im = imgOf(s), col = colOf(cur);
-  box.innerHTML = '<div class="imgs">' + ART.map(a => '<div class="ia' + (!im.photo && im.art === a[0] ? ' on' : '') + '" data-a="' + a[0] + '"><canvas width="300" height="170"></canvas><span>' + a[1] + '</span></div>').join('')
+  const art = ART.find(a => a[0] === im.art);
+  const label = im.photo ? 'YOUR PHOTO' : art ? art[1] : 'EQUALIZER';
+  box.innerHTML = '<div class="picf" role="button" tabindex="0" aria-label="Tune picture: ' + label + '. Tap to change"><canvas width="300" height="170"></canvas><span>' + label + '</span><i>CHANGE ›</i></div>';
+  const f = box.querySelector('.picf'), c = f.querySelector('canvas');
+  if (im.photo) tilePic(c, s, col); else thumb(c, im.art || 'u', col);
+  f.onclick = openPics;
+  f.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openPics(); } };
+}
+function openPics() {
+  if (!cur) return;
+  const s = slotOf(cur), im = imgOf(s), col = colOf(cur);
+  const host = SV('shapeView') || document.body;
+  let ov = SV('picWin'); if (ov) ov.remove();
+  ov = document.createElement('div'); ov.id = 'picWin';
+  ov.innerHTML = '<div class="pw"><b>PICTURE · ' + esc(nameOf(cur).toUpperCase()) + '</b><div class="imgs big">'
+    + ART.map(a => '<div class="ia' + (!im.photo && im.art === a[0] ? ' on' : '') + '" data-a="' + a[0] + '"><canvas width="300" height="170"></canvas><span>' + a[1] + '</span></div>').join('')
     + '<div class="ia ph' + (im.photo ? ' on' : '') + '" data-a="photo">' + (im.photo ? '<canvas width="300" height="170"></canvas>' : '<div class="up">+</div>') + '<span>' + (im.photo ? 'YOUR PHOTO' : 'UPLOAD PHOTO') + '</span></div></div>'
-    + (im.photo ? '<div class="btns"><div class="btn" id="imUp">NEW PHOTO</div></div>' : '');
-  box.querySelectorAll('.ia').forEach(e => {
+    + '<div class="btns">' + (im.photo ? '<div class="btn" id="imUp">NEW PHOTO</div>' : '') + '<div class="btn" id="imClose">CLOSE</div></div></div>';
+  host.appendChild(ov);
+  const close = () => ov.remove();
+  const done = () => { close(); drawImg(); };
+  ov.onclick = e => { if (e.target === ov) close(); };
+  ov.querySelectorAll('.ia').forEach(e => {
     const c = e.querySelector('canvas');
     if (c) { if (e.dataset.a === 'photo') tilePic(c, s, col); else thumb(c, e.dataset.a, col); }
     e.onclick = () => {
-      if (e.dataset.a === 'photo') { if (im.photo) return; pickPhoto(s, () => { drawImg(); say('Photo set for ' + nameOf(cur)); }); return; }
-      st.img[s] = { art: e.dataset.a }; persist(); drawImg();
+      if (e.dataset.a === 'photo') { if (im.photo) { done(); return; } pickPhoto(s, () => { done(); say('Photo set for ' + nameOf(cur)); }); return; }
+      st.img[s] = { art: e.dataset.a }; persist(); done();
     };
   });
-  const up = SV('imUp'); if (up) up.onclick = () => pickPhoto(s, () => { drawImg(); say('Photo set for ' + nameOf(cur)); });
+  SV('imClose').onclick = close;
+  const up = SV('imUp'); if (up) up.onclick = () => pickPhoto(s, () => { done(); say('Photo set for ' + nameOf(cur)); });
 }
 SV('shDef').onclick = () => { w = clone(isA(cur) ? base(cur) : PRESET[cur][2]); draw(); say(nameOf(cur) + ' back to the tune as it came (SAVE to keep)'); };
 SV('shRm').onclick = () => { if (!isA(cur)) return; const id = cur.slice(1), n = nameOf(cur); delete st.arch[id]; delete st.img[cur]; if (st.active === cur) st.active = ''; cur = ''; persist(); say(n + ' tile removed'); back(); };
