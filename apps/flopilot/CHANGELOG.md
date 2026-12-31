@@ -742,10 +742,10 @@ the board's own settings and features the way RF Glow's screen does.
   RF Glow's boot melody upload already rounds entries under 40 ms up to
   40 ms (the package stops a melody at a shorter entry), so the 20 ms rests
   in Kickflip Funk (2), Night Drive (4) and Pixel Boost (5) play 20 ms longer
-  each on the board; the app keeps the exact pack. On stock Refloat (the
-  app's Lisp tone path) sharps (IDs 12-17) play as rests, as for every
-  melody: Night Drive, Iron Fleet March, Sky Squadron, Cantina Shuffle and
-  Droid Signal use sharps. RF Glow (rf213+) plays them.
+  each on the board; the app keeps the exact pack. Sharps (IDs 12-17, used
+  by Night Drive, Iron Fleet March, Sky Squadron, Cantina Shuffle and Droid
+  Signal) play on RF Glow (rf213+) and, since the change below, on stock
+  Refloat too.
 - Tests: test-melodypack (exact arrays, names, order, pair counts and
   totals against the supplied table; IDs 0-17 without 11; 20 ms steps;
   notes under 2 s; at most 64 entries; under 3 s; board upload encoding).
@@ -753,3 +753,18 @@ the board's own settings and features the way RF Glow's screen does.
   all 7 listed, each loads its exact notes, saved once after two taps and
   a restart, Ode to Joy unchanged, a rider's own melody and boot pick kept,
   previews play the exact pitches. Not tested on a board.
+- Sharps on stock Refloat: the app's Lisp tone helper (sound.js, used on
+  boards without RF Glow and for melody previews) now has all 17 levels:
+  E4-G5, 11 = controller beep as a rest, 12-17 = F#4 G#4 A#4 C#5 D#5 F#5,
+  the same table as RF Glow's haptic_feedback.c. Before, sharps played as
+  rests there. The note table and melody player are sent again on every
+  connect (the helper is installed once per controller boot, so a board
+  with the older helper gets the sharps without a power cycle); that part
+  only redefines those two and starts nothing, and the watchdog still
+  starts only once. Unchanged: the 300-1000 Hz tone range (sharps are
+  370-740 Hz), the 2.5 V melody volume cap, the 4 s length, the stop when
+  the wheel turns, the keepalive watchdog. No package or firmware change.
+- Tests (test-protocol): the 17-entry table and its range, sharps sent as
+  12-17 with 11 and >17 as rests, and a board that already has the helper
+  gets only the melody part (no reset, no second watchdog). Lisp checked
+  for balanced brackets; not run on a controller (no hardware here).

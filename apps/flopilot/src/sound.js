@@ -40,10 +40,15 @@ const MIN_V = 0.4, MAX_V = 4, MEL_MAX_V = 2.5;
 // each ends with a marker the app waits for. fp-run 0 ends the watchdog.
 const INSTALL = [
   '(progn (define fp-k 0) (define fp-s 0) (define fp-c 0) (define fp-on 0) (define fp-run 1) (define fp-d 0)'
-  + " (define fp-hz '(330 349 392 440 494 523 587 659 698 784))"
   + ' (defun fp-t (hz v c) (progn (if (= fp-on 0) (progn (define fp-s (systime)) (define fp-c c) (define fp-on 1)))'
   + " (define fp-k (systime)) (if (< (secs-since fp-s) fp-c) (foc-play-tone 0 hz v) (foc-play-stop)))) 'fpi1)",
-  '(progn (defun fp-m (v n) (if (and n (< (abs (get-speed)) 0.5)) (progn (if (and (> (car n) 0) (< (car n) 11))'
+  // melodies: note table and player. Levels 1-10 white keys E4-G5, 11 = the
+  // controller beep (a rest here), 12-17 sharps F#4 G#4 A#4 C#5 D#5 F#5: the
+  // same table as RF Glow (haptic_feedback.c), all inside 300-1000 Hz.
+  // Sent again on every connect (it only redefines these two), so a board
+  // that still has an older helper from this boot gets the sharps too.
+  "(progn (define fp-hz '(330 349 392 440 494 523 587 659 698 784 0 370 415 466 554 622 740))"
+  + ' (defun fp-m (v n) (if (and n (< (abs (get-speed)) 0.5)) (progn (if (and (> (car n) 0) (and (< (car n) 18) (> (ix fp-hz (- (car n) 1)) 0)))'
   + ' (foc-play-tone 0 (ix fp-hz (- (car n) 1)) v) (foc-play-tone 0 300 0)) (sleep (* 0.02 (car (cdr n))))'
   + " (fp-m v (cdr (cdr n)))) (foc-play-stop))) 'fpi2)",
   // fp-d: the watchdog runs (spawned once, even if this command is sent twice)
@@ -116,8 +121,12 @@ export class Sound {
     if (w.tag === 'probe') {
       // "> 1": installed this boot with its watchdog running; else (not bound, 0): install
       this.waitReply = null;
-      this.state = /^>\s*1\b/.test(text) ? 'ready' : 'install';
-      this.step = 0;
+      // already installed: send the melody part again (note table with the
+      // sharps; an older app version may have installed it), then ready.
+      // The watchdog command after it starts nothing when fp-d is 1.
+      const have = /^>\s*1\b/.test(text);
+      this.state = 'install';
+      this.step = have ? 1 : 0;
     } else if (w.tag === 'install') {
       this.waitReply = null;
       if (text.includes(['fpi1', 'fpi2', 'fpok'][this.step])) {
@@ -141,13 +150,13 @@ export class Sound {
   melody(notes, volume) {
     if (this.state !== 'ready') { this.explain(); return true; }
     if (this.running()) return true;
-    // levels 1-10 and 20 ms units, as the MIXER records them (max 4 s); 11 = controller beep: a rest
+    // levels 1-10 and 12-17 (sharps), 20 ms units, as the MIXER records them (max 4 s); 11 = controller beep: a rest
     let total = 0;
     const flat = [];
     for (const [l, ms] of notes) {
       if (total >= 4000 || flat.join(' ').length > MAX_EXPR - 40) break;
       const u = Math.max(1, Math.round(Math.min(ms, 4000 - total) / 20));
-      flat.push(l >= 1 && l <= 10 ? l : 0, u);
+      flat.push((l >= 1 && l <= 10) || (l >= 12 && l <= 17) ? l : 0, u);  // 11 (controller beep) = rest
       total += u * 20;
     }
     this.mel = { v: clamp(volume, 0.25, MEL_MAX_V), list: flat, ms: total };

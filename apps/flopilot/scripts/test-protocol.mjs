@@ -113,6 +113,24 @@ for (const [k, mark] of [[0, 'fpi1'], [1, 'fpi2'], [2, 'fpok']]) {
 }
 assert.equal(snd.state, 'ready');
 assert.ok(INSTALL_CMDS.every(c => c.length < 500), 'each install command fits a VESC packet');
+// note table: 17 levels, 11 (controller beep) silent, sharps as RF Glow (haptic_feedback.c)
+const hzList = INSTALL_CMDS[1].match(/fp-hz '\(([^)]*)\)/)[1].split(' ').map(Number);
+assert.deepEqual(hzList, [330, 349, 392, 440, 494, 523, 587, 659, 698, 784, 0, 370, 415, 466, 554, 622, 740]);
+assert.ok(hzList.every(h => h === 0 || (h >= 300 && h <= 1000)), 'inside the safe tone range');
+assert.ok(INSTALL_CMDS[1].includes('(< (abs (get-speed)) 0.5)'), 'melodies still only on a stopped board');
+assert.ok(!INSTALL_CMDS[0].includes('fp-hz') && INSTALL_CMDS[2].includes('spawn'));
+// already installed this boot (an older helper too): only the melody part again, no second watchdog
+{
+  const s2 = new Sound(link, () => {}); clearInterval(s2.timer);
+  sent.length = 0; run(s2, 100); stats(50, 40); run(s2, 100);
+  assert.deepEqual(repl(), ['fp-d']);
+  print('> 1');
+  run(s2, REPL_GAP + 50); assert.equal(repl()[repl().length - 1], INSTALL_CMDS[1]); print('> fpi2');
+  run(s2, REPL_GAP + 50); assert.equal(repl()[repl().length - 1], INSTALL_CMDS[2]); print('> fpok');
+  assert.equal(s2.state, 'ready');
+  assert.ok(!repl().includes(INSTALL_CMDS[0]), 'state reset (fp-d 0) not sent again');
+  assert.ok(INSTALL_CMDS[2].startsWith('(progn (if (= fp-d 0)'), 'watchdog spawns only when fp-d is 0');
+}
 
 // horn: keepalives never closer than the firmware's 0.5 s, then a stop
 sent.length = 0; S.mode = 'running'; S.horn = true; run(snd, 2000); S.horn = false; run(snd, 1000);
@@ -139,6 +157,12 @@ assert.ok(repl().some(e => e.startsWith('(set-remote-state 0.280')));
 // tilt back to 0 is sent (and repeated)
 sent.length = 0; S.tilt = 0; run(snd, 3000);
 assert.ok(repl().filter(e => e === '(set-remote-state 0.000 0 0 0 0)').length >= 2);
+// sharps go to the board as they are (12-17); 11 and anything past 17 = rest
+sent.length = 0;
+assert.equal(snd.melody([[12, 100], [17, 100], [11, 100], [18, 100], [15, 100]], 2), true);
+run(snd, 700);
+assert.deepEqual(repl(), ["(fp-m 2.00 '(12 5 17 5 0 5 0 5 15 5))"]);
+run(snd, 1200);
 // a 64-entry MIXER take still fits one command
 sent.length = 0;
 snd.melody(Array.from({ length: 64 }, (_, k) => [k % 2 ? 0 : 10, 2000]), 1);

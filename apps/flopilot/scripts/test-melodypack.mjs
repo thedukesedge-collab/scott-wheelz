@@ -44,7 +44,7 @@ for (const m of PACK) {
 const bumped = PACK.map(m => [m.name, m.notes.filter(n => n[1] < 40).length]).filter(x => x[1]);
 assert.deepEqual(bumped, [['Kickflip Funk', 2], ['Night Drive', 4], ['Pixel Boost', 5]]);
 assert.ok(PACK.flatMap(m => m.notes).filter(n => n[1] < 40).every(n => n[0] === 0));  // all of them rests
-// sharps the board's Lisp tone path (stock Refloat) plays as rests
+// melodies with sharps (RF Glow and, since 2026-12-30, the Lisp tone path on stock Refloat play them)
 const withSharps = PACK.filter(m => m.notes.some(n => SHARP.includes(n[0]))).map(m => m.name);
 assert.deepEqual(withSharps, ['Night Drive', 'Iron Fleet March', 'Sky Squadron', 'Cantina Shuffle', 'Droid Signal']);
 assert.equal(PACK_LINES.length, 7);
