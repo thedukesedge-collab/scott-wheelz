@@ -1,26 +1,32 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Part of FloPilot (Refloat Glow), 2026. See CHANGELOG.md.
-// CHOIR (MIXER tab): one song, two boards, each playing its own part through
-// its motor. Board 1 is the board FloPilot is connected to; board 2 gets its
-// own Bluetooth link here (ADD BOARD). The phone runs the song and sends each
-// board RF Glow live tones (COMMAND_LIVE_TONE), refreshed every 100 ms. The
-// package plays them only while that board is stopped, caps a note at 2 s
-// and goes quiet 0.3 s after the last one, so a lost link ends in silence.
-// Any board rolling stops the song. No preview needs a board: PREVIEW plays
-// both parts on the phone.
+// CHOIR (MIXER tab): one song, up to three boards, each playing its own part
+// through its motor. Board 1 is the board FloPilot is connected to; boards 2
+// and 3 get their own Bluetooth links here (ADD BOARD). The phone runs one
+// shared timeline (choirplay.js) and sends each board RF Glow live tones
+// (COMMAND_LIVE_TONE), refreshed every 100 ms. The package plays them only
+// while that board is stopped (READY), caps a note at 2 s and goes quiet
+// 0.3 s after the last one, so a lost link ends in silence.
+// A board sings only when it's stopped, nobody is on it (both footpad
+// sensors off) and its data is fresh; any board rolling, stepped on, silent
+// or disconnected stops the song on every board. The package's own warnings
+// (duty, battery, faults) aren't touched and still come first: it plays live
+// tones only while READY. PREVIEW plays all parts on the phone, no board needed.
 import { BleClient } from '@capacitor-community/bluetooth-le';
 import { Board } from './board.js';
 import { Rf } from './vesc.js';
 import { searchBoard, boardName } from './scan.js';
-import { SONGS, HZ, partMs, noteAt } from './songs.js';
+import { SONGS, HZ, partMs, noteAt, songProblems } from './songs.js';
+import { makePlayer, LEAD_MS } from './choirplay.js';
 
 const NUS = '6e400001-b5a3-f393-e0a9-e50e24dcca9e';
 const RX = '6e400002-b5a3-f393-e0a9-e50e24dcca9e';
 const TX = '6e400003-b5a3-f393-e0a9-e50e24dcca9e';
 const LIVE_TONE = 125;
 const RF_GLOW = 'Refloat Glow';
-const SAVED2 = 'fpChoirB2';
-const LEAD_MS = 400;  // start this far ahead, so both boards get the first note together
+const SAVED = ['', 'fpChoirB2', 'fpChoirB3'];  // last board 2 / board 3
+const SONG_KEY = 'fpChoirSong';
+const FRESH_MS = 1500;  // a board's data must be this recent to sing
 
 const css = `
 #fpChoir { position: fixed; inset: 0; z-index: 70; background: rgba(4,2,10,.8); display: flex; align-items: center; justify-content: center; }
@@ -43,145 +49,186 @@ const css = `
 #fpChoir .btn { flex: 1; text-align: center; padding: 10px 6px; border-radius: 999px; font: 700 11px Orbitron, monospace; letter-spacing: 1px; border: 2px solid #b14cff; color: #ead6ff; }
 #fpChoir .btn.go { border-color: #39ff7a; color: #0b0718; background: #39ff7a; box-shadow: 0 0 10px rgba(57,255,122,.45); }
 #fpChoir .btn.off { opacity: .35; }
+#fpChoir .pick { display: flex; align-items: center; gap: 8px; }
+#fpChoir .pick .ar { font: 700 16px Orbitron, monospace; color: #39ff7a; padding: 2px 10px; border: 1.5px solid #39ff7a; border-radius: 8px; }
+#fpChoir .pick .mid { flex: 1; min-width: 0; }
+#fpChoir .warn { color: #ffb020; font-size: 11px; margin-top: 6px; }
+#fpChoir .tm { font-size: 10px; color: #7d68ab; margin-top: 6px; text-align: center; }
 #fpChoir .note { font-size: 11px; color: #7d68ab; text-align: center; margin-top: 8px; line-height: 1.4; }`;
 
-const COLORS = ['#39ff7a', '#ff8a1f'];
+const COLORS = ['#39ff7a', '#ff8a1f', '#2bd9ff'];
 
 export function initChoir(link, toast) {
-  // ---- board 2: its own link ----
-  const b2 = { id: null, name: '', board: null, poll: null, chunk: 20, writing: Promise.resolve(), state: 'none' };
-  const send2 = bytes => {
-    if (!b2.id) return;
-    const id = b2.id;
-    for (let i = 0; i < bytes.length; i += b2.chunk) {
-      const part = bytes.slice(i, i + b2.chunk);
-      b2.writing = b2.writing.then(() => BleClient.writeWithoutResponse(id, NUS, RX, new DataView(part.buffer, part.byteOffset, part.byteLength)))
-        .catch(e => console.warn('choir write failed', e));
-    }
-  };
-  const drop2 = () => {
-    clearInterval(b2.poll);
-    b2.poll = null; b2.board = null; b2.id = null;
-    b2.state = 'none';
+  // ---- boards 2 and 3: their own links ----
+  const mk = k => ({ k, id: null, name: '', board: null, poll: null, chunk: 20, writing: Promise.resolve(), state: 'none' });
+  const extra = [null, mk(1), mk(2)];
+  function sender(x) {
+    return bytes => {
+      if (!x.id) return;
+      const id = x.id;
+      for (let i = 0; i < bytes.length; i += x.chunk) {
+        const part = bytes.slice(i, i + x.chunk);
+        x.writing = x.writing.then(() => BleClient.writeWithoutResponse(id, NUS, RX, new DataView(part.buffer, part.byteOffset, part.byteLength)))
+          .catch(e => console.warn('choir write failed', e));
+      }
+    };
+  }
+  const drop = x => {
+    clearInterval(x.poll);
+    x.poll = null; x.board = null; x.id = null;
+    x.state = 'none';
     draw();
   };
-  async function connect2(dev) {
-    if (link.deviceId === dev.deviceId) { toast('That board is already board 1'); return; }
-    b2.state = 'connecting'; draw();
+  async function connect(x, dev) {
+    if (link.deviceId === dev.deviceId || extra.some(e => e && e !== x && e.id === dev.deviceId)) { toast('That board is already in the CHOIR'); return; }
+    x.state = 'connecting'; draw();
     try {
-      await BleClient.connect(dev.deviceId, () => { if (b2.id === dev.deviceId) { stopSong(); drop2(); toast('Board 2 disconnected'); } }, { timeout: 8000 });
-      b2.id = dev.deviceId;
-      b2.name = boardName(dev.deviceId, dev.name);
-      try { b2.chunk = Math.max(20, Math.min(244, (await BleClient.getMtu(dev.deviceId)) - 3)); } catch (e) { b2.chunk = 20; }
-      b2.board = new Board({ send: send2 });
+      await BleClient.connect(dev.deviceId, () => { if (x.id === dev.deviceId) { stopSong('Board ' + (x.k + 1) + ' disconnected'); drop(x); } }, { timeout: 8000 });
+      x.id = dev.deviceId;
+      x.name = boardName(dev.deviceId, dev.name);
+      try { x.chunk = Math.max(20, Math.min(244, (await BleClient.getMtu(dev.deviceId)) - 3)); } catch (e) { x.chunk = 20; }
+      x.board = new Board({ send: sender(x) });
       await BleClient.startNotifications(dev.deviceId, NUS, TX, dv => {
-        b2.board && b2.board.receive(new Uint8Array(dv.buffer, dv.byteOffset, dv.byteLength));
+        x.board && x.board.receive(new Uint8Array(dv.buffer, dv.byteOffset, dv.byteLength));
       });
-      b2.poll = setInterval(() => { if (b2.board) b2.board.tick(null); }, 100);
-      b2.state = 'on';
-      try { localStorage.setItem(SAVED2, JSON.stringify({ deviceId: dev.deviceId, name: b2.name })); } catch (e) {}
+      x.poll = setInterval(() => { if (x.board) x.board.tick(null); }, 100);
+      x.state = 'on';
+      try { localStorage.setItem(SAVED[x.k], JSON.stringify({ deviceId: dev.deviceId, name: x.name })); } catch (e) {}
     } catch (e) {
       console.warn(e);
-      b2.id = null; b2.state = 'none';
-      toast('Board 2: could not connect (' + (e && e.message || e) + '). Is its own phone still connected?');
+      x.id = null; x.state = 'none';
+      toast('Board ' + (x.k + 1) + ': could not connect (' + (e && e.message || e) + '). Is its own phone still connected?');
     }
     draw();
   }
-  async function remove2() {
+  async function remove(x) {
     stopSong();
-    const id = b2.id;
-    drop2();
+    const id = x.id;
+    drop(x);
     if (id) try { await BleClient.disconnect(id); } catch (e) {}
   }
 
+  // ---- the songs ----
+  let si = 0;
+  try { const id = localStorage.getItem(SONG_KEY); const j = SONGS.findIndex(x => x.id === id); if (j >= 0) si = j; } catch (e) {}
+  const song = () => SONGS[si];
+  const len = () => Math.max(...song().parts.map(p => partMs(p.notes)));
+
   // ---- who plays what ----
-  let swap = false;
+  let rot = 0;  // ROTATE PARTS
   const boards = () => [
-    { label: 'BOARD 1', board: link.live ? link.board : null, name: link.live ? (link.name || 'BOARD 1') : '' },
-    { label: 'BOARD 2', board: b2.board && b2.board.live ? b2.board : null, name: b2.id ? b2.name : '' },
+    { label: 'BOARD 1', board: link.live ? link.board : null, name: link.live ? (link.name || 'BOARD 1') : '', on: !!link.live },
+    ...[1, 2].map(k => ({ label: 'BOARD ' + (k + 1), board: extra[k].board && extra[k].board.live ? extra[k].board : null, name: extra[k].id ? extra[k].name : '', on: !!extra[k].id })),
   ];
-  const partOf = k => (k === 0) !== swap ? 0 : 1;  // board k -> part index
+  const nParts = () => song().parts.length;
+  const partOf = k => (k + rot) % 3 < nParts() ? (k + rot) % 3 : -1;  // board k -> part index, -1 = sits out
   const glow = b => !!(b && b.pkg && b.pkg.name === RF_GLOW);
-  const rolling = b => !!(b && b.pkgState === Rf.sRunning);
-  function status(k) {
+  // why board k can't sing right now ('' = it can)
+  function unfit(k) {
     const x = boards()[k];
-    if (k === 1 && b2.state === 'connecting') return 'CONNECTING…';
-    if (!x.name) return k === 0 ? 'Connect a board first (CONNECT at the top)' : 'Not added yet';
     if (!x.board) return 'Waiting for the board…';
     if (!glow(x.board)) return 'Needs Refloat Glow to sing';
-    if (rolling(x.board)) return 'Rolling: stop the board to sing';
-    return 'Ready to sing';
+    if (Date.now() - (x.board.lastRt || 0) > FRESH_MS) return 'No fresh data from the board';
+    if (x.board.pkgState === Rf.sRunning) return 'Rolling: stop the board to sing';
+    if (x.board.fpState) return 'Someone is on it: step off to sing';
+    return '';
   }
-  const ready = k => { const x = boards()[k]; return !!x.board && glow(x.board) && !rolling(x.board); };
+  function status(k) {
+    const x = boards()[k];
+    if (k && extra[k].state === 'connecting') return 'CONNECTING…';
+    if (!x.name) return k === 0 ? 'Connect a board first (CONNECT at the top)' : 'Not added yet';
+    if (partOf(k) < 0) return 'Sits out this song (' + nParts() + ' parts)';
+    return unfit(k) || 'Ready to sing';
+  }
+  const ready = k => !unfit(k);
 
-  // ---- the song ----
-  const song = SONGS[0];
-  const len = Math.max(...song.parts.map(p => partMs(p.notes)));
-  let play = null;  // { t0, phone, sent: [{level, at}], timer, ac, osc }
+  // ---- playing ----
+  let play = null;  // { player, phone, timer, ac, osc, singers }
+  let lastStats = null;
   function tone(b, level) { if (b) b.app([LIVE_TONE, level]); }
   function startSong(phone) {
     stopSong();
-    const singers = [0, 1].filter(ready);
-    if (!phone && !singers.length) { toast('No board ready to sing'); return; }
-    play = { t0: Date.now() + LEAD_MS, phone, singers, last: [{}, {}], timer: null, ac: null, osc: [] };
+    const sg = song();
+    const bs = boards();
+    if (!phone) {
+      const bad = songProblems(sg);
+      if (bad.length) { toast(sg.title + ' can\'t play on boards: ' + bad[0]); return; }
+      // every connected board that has a part must be fit, before anything starts
+      const cast = [0, 1, 2].filter(k => bs[k].on && partOf(k) >= 0);
+      if (!cast.length) { toast('No board ready to sing'); return; }
+      const notFit = cast.find(k => unfit(k));
+      if (notFit !== undefined) { toast('Board ' + (notFit + 1) + ': ' + unfit(notFit)); return; }
+    }
+    const t0 = Date.now() + LEAD_MS;
     if (phone) {
+      play = { phone: true, t0, timer: null, ac: null, osc: [] };
       try {
         const AC = window.AudioContext || window.webkitAudioContext;
         play.ac = new AC();
-        play.osc = song.parts.map((p, i) => {
+        play.osc = sg.parts.map((p, i) => {
           const o = play.ac.createOscillator(), g = play.ac.createGain();
-          o.type = i ? 'square' : 'sawtooth';
+          o.type = ['sawtooth', 'square', 'triangle'][i % 3];
           g.gain.value = 0;
           o.connect(g); g.connect(play.ac.destination); o.start();
           return { o, g };
         });
       } catch (e) { toast('Phone sound not available'); }
+      play.timer = setInterval(stepPhone, 20);
+    } else {
+      // all parts prepared before the start: one shared timeline, each board's notes fixed now
+      const cast = [0, 1, 2].filter(k => bs[k].on && partOf(k) >= 0);
+      const singers = cast.map(k => {
+        const b = bs[k].board;
+        return { id: 'BOARD ' + (k + 1), k, notes: sg.parts[partOf(k)].notes, send: lv => tone(b, lv),
+          check: () => { const why = unfit(k); return why ? 'Board ' + (k + 1) + ': ' + why : ''; } };
+      });
+      singers.forEach(s => s.send(0));  // wake every link before the count-in
+      const player = makePlayer(singers, t0);
+      play = { phone: false, t0, player, singers, timer: null };
+      play.timer = setInterval(() => {
+        if (!play || !play.player) return;
+        const go = play.player.step(Date.now());
+        bar(Date.now() - play.t0);
+        if (!go) {
+          const p = play.player;
+          lastStats = p.stats();
+          const why = p.reason;
+          clearInterval(play.timer); play = null;
+          if (why !== 'end') toast(why + ': CHOIR stopped');
+          draw();
+        }
+      }, 20);
     }
-    play.timer = setInterval(stepSong, 20);
     draw();
   }
-  function stepSong() {
+  function bar(t) { const el = document.querySelector('#fpChoir .bar i'); if (el) el.style.width = Math.max(0, Math.min(100, 100 * t / len())) + '%'; }
+  function stepPhone() {
     if (!play) return;
-    const now = Date.now(), t = now - play.t0;
-    if (t >= len + 200) { stopSong(); return; }
+    const t = Date.now() - play.t0;
+    if (t >= len() + 200) { stopSong(); return; }
     if (t < 0) return;
-    if (play.phone) {
-      song.parts.forEach((p, i) => {
-        const nt = noteAt(p.notes, t), v = play.osc[i];
-        if (!v) return;
-        if (nt.level) v.o.frequency.setValueAtTime(HZ[nt.level], play.ac.currentTime);
-        v.g.gain.setTargetAtTime(nt.level ? (i ? 0.05 : 0.07) : 0, play.ac.currentTime, 0.008);
-      });
-    } else {
-      const bs = boards();
-      for (const k of play.singers) {
-        const b = bs[k].board;
-        if (!b || rolling(b)) { stopSong(); toast('A board is rolling: CHOIR stopped'); return; }
-        const nt = noteAt(song.parts[partOf(k)].notes, t), last = play.last[k];
-        const fresh = nt.start !== last.start || nt.level !== last.level;
-        // a new note right away; the same one again every 100 ms (keepalive);
-        // a rest: 0 a few times, then quiet
-        if (nt.level) {
-          if (fresh || now - last.at >= 100) { tone(b, nt.level); play.last[k] = { start: nt.start, level: nt.level, at: now, zero: 0 }; }
-        } else if (fresh || (last.zero < 3 && now - last.at >= 60)) {
-          tone(b, 0);
-          play.last[k] = { start: nt.start, level: 0, at: now, zero: fresh ? 1 : last.zero + 1 };
-        }
-      }
-    }
-    const bar = document.querySelector('#fpChoir .bar i');
-    if (bar) bar.style.width = Math.min(100, 100 * t / len) + '%';
+    song().parts.forEach((p, i) => {
+      const nt = noteAt(p.notes, t), v = play.osc[i];
+      if (!v) return;
+      if (nt.level) v.o.frequency.setValueAtTime(HZ[nt.level], play.ac.currentTime);
+      // a short dip at each note start, so repeated notes are heard
+      const into = t - nt.start;
+      v.g.gain.setTargetAtTime(nt.level && into > 15 ? [0.07, 0.05, 0.06][i % 3] : 0, play.ac.currentTime, 0.008);
+    });
+    bar(t);
   }
-  function stopSong() {
+  function stopSong(why) {
     if (!play) return;
     clearInterval(play.timer);
     const p = play;
     play = null;
     if (p.ac) try { p.ac.close(); } catch (e) {}
-    if (!p.phone) {
-      const bs = boards();
-      // silence, sent a few times
-      for (let i = 0; i < 3; i++) setTimeout(() => p.singers.forEach(k => tone(bs[k].board, 0)), i * 60);
+    if (p.player) {
+      p.player.stop(why);
+      lastStats = p.player.stats();
+      // silence again, a few times (a stop can cross a keepalive)
+      for (let i = 1; i < 3; i++) setTimeout(() => p.singers.forEach(s => { try { s.send(0); } catch (e) {} }), i * 60);
+      if (why) toast(why + ': CHOIR stopped');
     }
     draw();
   }
@@ -193,43 +240,61 @@ export function initChoir(link, toast) {
 
   // ---- window ----
   let wrap = null;
+  function timing() {
+    const s = lastStats;
+    if (!s || !s.per.length) return '';
+    return '<div class="tm">Last play, phone timing: start skew ' + Math.round(s.startSkew) + ' ms · '
+      + s.per.map(x => x.id + ' late ≤' + Math.round(x.maxLag) + ' ms, drift ' + (x.drift >= 0 ? '+' : '') + Math.round(x.drift) + ' ms').join(' · ')
+      + '. Radio delay to each board isn\'t measured.</div>';
+  }
   function draw() {
     if (!wrap) return;
-    const bs = boards();
-    const rows = [0, 1].map(k => {
-      const pi = partOf(k), c = COLORS[pi];
-      const right = k === 1 ? (b2.id || b2.state === 'connecting' ? '<span class="sm" data-rm>REMOVE</span>' : '<span class="sm" data-add style="color:#39ff7a;border-color:#39ff7a">ADD BOARD</span>') : '';
+    const bs = boards(), sg = song(), bad = songProblems(sg);
+    const rows = [0, 1, 2].map(k => {
+      const pi = partOf(k), c = pi >= 0 ? COLORS[pi] : '#555';
+      const x = extra[k];
+      const right = k ? (x.id || x.state === 'connecting' ? '<span class="sm" data-rm>REMOVE</span>' : '<span class="sm" data-add style="color:#39ff7a;border-color:#39ff7a">ADD BOARD</span>') : '';
       return '<div class="bd" data-k="' + k + '"><span class="dot" style="background:' + c + ';box-shadow:0 0 8px ' + c + '"></span>'
-        + '<div class="n">' + (bs[k].name ? esc(bs[k].name) : bs[k].label) + ' <span class="part" style="background:' + c + '">' + song.parts[pi].name + '</span>'
-        + '<small>' + status(k) + (ready(k) ? ' · tap to find it' : '') + '</small></div>' + right + '</div>';
+        + '<div class="n">' + (bs[k].name ? esc(bs[k].name) : bs[k].label) + ' <span class="part" style="background:' + c + '">' + (pi >= 0 ? sg.parts[pi].name : 'SITS OUT') + '</span>'
+        + '<small>' + status(k) + (bs[k].name && pi >= 0 && ready(k) ? ' · tap to find it' : '') + '</small></div>' + right + '</div>';
     }).join('');
-    const can = [0, 1].some(ready);
+    const cast = [0, 1, 2].filter(k => bs[k].on && partOf(k) >= 0);
+    const can = !bad.length && cast.length && cast.every(ready);
+    const missing = sg.parts.map((p, i) => i).filter(i => ![0, 1, 2].some(k => bs[k].on && partOf(k) === i)).map(i => sg.parts[i].name);
     wrap.querySelector('#fcBody').innerHTML = rows
-      + '<div class="row"><div class="btn" id="fcSwap">⇅ SWAP PARTS</div></div>'
-      + '<div class="song"><b>♪ ' + song.title + '</b><small>' + song.by + ' · ' + Math.round(len / 1000) + ' s · two parts</small><div class="bar"><i></i></div></div>'
+      + '<div class="row"><div class="btn" id="fcSwap">⇅ ROTATE PARTS</div></div>'
+      + '<div class="song"><div class="pick"><span class="ar" id="fcPrevSong">‹</span><div class="mid"><b>♪ ' + esc(sg.title) + '</b><small>' + esc(sg.by) + ' · ' + (len() / 1000).toFixed(1) + ' s · ' + sg.parts.length + ' parts · ' + (si + 1) + ' / ' + SONGS.length + '</small></div><span class="ar" id="fcNextSong">›</span></div>'
+      + (bad.length ? '<div class="warn">Phone preview only: ' + esc(bad.join('; ')) + '. Notes are never cut to fit.</div>' : '')
+      + (!bad.length && cast.length && missing.length ? '<div class="warn">No board for: ' + missing.join(', ') + ' (that part stays silent)</div>' : '')
+      + '<div class="bar"><i></i></div></div>'
       + '<div class="row">' + (play
         ? '<div class="btn go" id="fcStop">■ STOP</div>'
         : '<div class="btn" id="fcPrev">PREVIEW ON PHONE</div><div class="btn go' + (can ? '' : ' off') + '" id="fcPlay">▶ PLAY ON BOARDS</div>') + '</div>'
-      + '<div class="note">Boards stopped (READY) only: a board that starts rolling stops the song. Keep this window open while it plays.</div>'
+      + timing()
+      + '<div class="note">Boards stopped (READY) with nobody on them only: a board that starts rolling, gets stepped on or drops its link stops the song on every board. Two notes of the same pitch in a row get a tiny re-start, so they sound as two. Keep this window open while it plays.</div>'
       + '<div class="row"><div class="btn" id="fcClose">CLOSE</div></div>';
     const $ = id => wrap.querySelector('#' + id);
     wrap.querySelectorAll('.bd').forEach(r => r.onclick = e => {
-      if (e.target.dataset.add !== undefined) { addBoard(); return; }
-      if (e.target.dataset.rm !== undefined) { remove2(); return; }
-      chirp(+r.dataset.k);
+      const k = +r.dataset.k;
+      if (e.target.dataset.add !== undefined) { addBoard(extra[k]); return; }
+      if (e.target.dataset.rm !== undefined) { remove(extra[k]); return; }
+      chirp(k);
     });
-    $('fcSwap').onclick = () => { if (play) return; swap = !swap; draw(); };
-    if ($('fcStop')) $('fcStop').onclick = stopSong;
+    $('fcSwap').onclick = () => { if (play) return; rot = (rot + 1) % 3; draw(); };
+    const pickSong = d => { if (play) return; si = (si + d + SONGS.length) % SONGS.length; try { localStorage.setItem(SONG_KEY, song().id); } catch (e) {} lastStats = null; draw(); };
+    $('fcPrevSong').onclick = () => pickSong(-1);
+    $('fcNextSong').onclick = () => pickSong(1);
+    if ($('fcStop')) $('fcStop').onclick = () => stopSong();
     if ($('fcPrev')) $('fcPrev').onclick = () => startSong(true);
-    if ($('fcPlay')) $('fcPlay').onclick = () => startSong(false);
+    if ($('fcPlay')) $('fcPlay').onclick = () => { if (!can) { const k = cast.find(j => !ready(j)); toast(bad.length ? 'Phone preview only: ' + bad[0] : k !== undefined ? 'Board ' + (k + 1) + ': ' + unfit(k) : 'No board ready to sing'); return; } startSong(false); };
     $('fcClose').onclick = close;
   }
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  async function addBoard() {
+  async function addBoard(x) {
     let last = null;
-    try { last = JSON.parse(localStorage.getItem(SAVED2) || 'null'); } catch (e) {}
+    try { last = JSON.parse(localStorage.getItem(SAVED[x.k]) || 'null'); } catch (e) {}
     const dev = await searchBoard({ lastId: last && last.deviceId, toast });
-    if (dev) await connect2(dev);
+    if (dev) await connect(x, dev);
   }
   let tick = null;
   function open() {
@@ -239,7 +304,7 @@ export function initChoir(link, toast) {
     }
     wrap = document.createElement('div');
     wrap.id = 'fpChoir';
-    wrap.innerHTML = '<div class="box"><h3>CHOIR</h3><div class="sub">One song, two boards. Each board sings its own part.</div><div id="fcBody"></div></div>';
+    wrap.innerHTML = '<div class="box"><h3>CHOIR</h3><div class="sub">One song, up to three boards. Each board sings its own part.</div><div id="fcBody"></div></div>';
     document.body.appendChild(wrap);
     draw();
     tick = setInterval(() => { if (!play) draw(); }, 1000);  // board status

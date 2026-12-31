@@ -768,3 +768,49 @@ the board's own settings and features the way RF Glow's screen does.
   12-17 with 11 and >17 as rests, and a board that already has the helper
   gets only the melody part (no reset, no second watchdog). Lisp checked
   for balanced brackets; not run on a controller (no hardware here).
+- CHOIR, three boards and a song list: up to three boards (BOARD 2 and
+  BOARD 3 each get their own Bluetooth link; ADD BOARD / REMOVE), one shared
+  timeline on the phone (new src/choirplay.js), and ‹ › to pick the song
+  (kept). Songs: MARS (as before) plus the ten original trios from the
+  supplied pack (src/choir-pack.mjs, RFMELODY lines kept exactly, every
+  pair incl. leading / trailing rests): The Galactic March, Rise of the
+  Resistance, Twin Suns, Cantina Shuffle, Battle Above Endor, The Fallen
+  Knight, Droid Conversation, Hyperspace, Victory of the Republic, Duel of
+  Destiny. B1 = LEAD, B2 = HARMONY, B3 = LOW; ⇅ ROTATE PARTS moves them
+  round the boards (a 2-part song leaves one board SITTING OUT). A part
+  without a board stays silent and the window says which.
+- Board checks before and during a song (any one stops it on every board):
+  Refloat Glow, fresh data (last 1.5 s), stopped (not rolling), nobody on
+  it (both footpad sensors off; new), link up. All boards with a part must
+  pass before anything starts; every board gets a 0 first (wakes its link)
+  and the song starts 0.4 s later on the shared timeline. STOP, a
+  disconnect or a failed check sends 0 to every board (repeated). The
+  package's own rules still apply on each board (live tones only while
+  READY, 0.3 s quiet, 2 s cap), and its warnings come first as before.
+- Nothing is cut or changed to fit. Twin Suns is phone preview only: its
+  LOW part has two 2.88 s notes and boards stop a note at 2 s (firmware cap,
+  not changed); the window says so and PLAY ON BOARDS stays off for it.
+  Two notes of the same pitch in a row are sent as stop + note so the
+  second starts again as its own note (one Bluetooth packet of silence,
+  ~10-30 ms); without it the package would hold one long tone. Rise of the
+  Resistance, The Fallen Knight, Hyperspace and Duel of Destiny have such
+  pairs.
+- Timing after a board play: start skew and, per board, the latest a note
+  went out and the drift from the first to the last quarter of the song.
+  These are phone-side figures (when each note was sent against the shared
+  timeline); the radio delay to each board can't be measured (the package
+  doesn't send back a time).
+- PREVIEW ON PHONE plays all parts (3 voices), with a short dip at every
+  note start so repeated notes are heard.
+- Tests: test-choir (new): all 30 tracks equal the supplied lines and
+  totals, pack order, part names; all ten trios played on simulated boards
+  with a model of RF Glow's live tone (keepalive, 0.3 s quiet, 2 s cap,
+  restart on a new pitch or after a stop): every sounding moment matches the
+  score away from note edges, no keepalive hole near 0.3 s, ends silent,
+  re-start before repeated notes, skew and drift within a tick; Twin Suns
+  LOW shown to be cut on a board (why it's blocked); STOP mid-song;
+  disconnect, rolling and stepped-on mid-song stop all boards with only
+  stops after; a board unfit at the start gets no note. test-songs allows a
+  note over 2 s only in a song the board check blocks. Chrome: the window,
+  3 boards, 11 songs, Twin Suns preview-only, ROTATE, phone preview with 3
+  voices, STOP, CLOSE, song kept. Not tested on boards.
