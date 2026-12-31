@@ -826,3 +826,14 @@ the board's own settings and features the way RF Glow's screen does.
   that follows the slider: amber with the hanger leaning when loosened,
   green at stock, cyan with a bigger bushing when tightened. Onboarding
   Tour checked: it doesn't name the CARVE slider; no change.
+- RIDE MODES editor icons (designs picked today, apps/flopilot/assets):
+  TRUCKS now shows a bold center truck with two faint copies swung
+  equally both ways: wide when loosened (about 18 deg each way at 0),
+  about 9 deg at stock, closing in as it tightens and nearly merged only
+  at 30; amber / green / cyan as before (no bushing circle, no one-way
+  lean). BRAKING (name kept) gets a performance disc rotor with the
+  caliper over its top-right. TORQUE TILT gets a level board through the
+  wheel with the rider's legs and toes, a cyan arrow over the nose (the
+  lift) and a red one under it (the push back). Icons only: no setting,
+  range or step changed. Onboarding Tour checked: it doesn't show these
+  icons; no change.

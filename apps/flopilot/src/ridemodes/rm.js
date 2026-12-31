@@ -14,15 +14,44 @@ const ic = {
   wave:'<path d="M3 18c4-6 8 6 13 0s9 6 13 0"/>', cruise:'<path d="M3 20h22"/><path d="M20 14l6 6-6 6"/><path d="M3 13h10"/>', trail:'<path d="M3 26l7-10 5 6 6-12 8 16"/>', star:'<path d="M16 4l3.5 8 8.5.7-6.5 5.6 2 8.3L16 22l-7.5 4.6 2-8.3L4 12.7l8.5-.7z"/>'
 };
 const svg = k => '<svg class="ic" viewBox="0 0 32 32">' + ic[k] + '</svg>';
-// TRUCKS icon follows the slider: loosened = amber, hanger leaning; stock = green; tightened = cyan, bigger bushing
-const TRUCK_BASE = '<path d="M16 19.5v2.5" stroke="#b14cff"/><path d="M12 22h8l1.2 3.5H10.8z" stroke="#b14cff"/>';
+// TRUCKS icon follows the slider (0-30 shown; v here is -15..+15): a bold center truck and two
+// faint copies swung equally both ways. Looser = wider swing (about 18 deg each way at 0), stock
+// about 9 deg, nearly merged only at max tighten. Amber below stock, green at stock, cyan above.
+// Design: apps/flopilot/assets/trucks-icon-swing.md
+const T_HANG = '<rect x="1" y="9" width="5" height="10" rx="2"/><rect x="26" y="9" width="5" height="10" rx="2"/><path d="M6 14h2.5M23.5 14h2.5"/><path d="M9.5 12H22.5L23.5 13.5Q19.5 14.2 18 17L17.2 19.5H14.8L14 17Q12.5 14.2 8.5 13.5Z"/>';
 function truckSvg(v) {
-  const col = v < 0 ? '#ffb020' : v > 0 ? '#2bd9ff' : '';
-  const lean = v < 0 ? Math.max(-12, v * 0.8) : 0;
-  const top = '<rect x="1" y="9" width="5" height="10" rx="2"/><rect x="26" y="9" width="5" height="10" rx="2"/><path d="M6 14h2.5M23.5 14h2.5"/><path d="M9.5 12H22.5L23.5 13.5Q19.5 14.2 18 17L17.2 19.5H14.8L14 17Q12.5 14.2 8.5 13.5Z"/>'
-    + (v > 0 ? '<circle cx="16" cy="14.6" r="' + (1.2 + Math.min(1.3, v * 0.09)).toFixed(2) + '"/>' : '');
-  return '<svg class="ic" viewBox="0 0 32 32"' + (col ? ' style="stroke:' + col + '"' : '') + '><g transform="rotate(' + lean.toFixed(1) + ' 16 19.5)">' + top + '</g>' + TRUCK_BASE + '</svg>';
+  const n = v + 15, col = n < 15 ? '#ffb020' : n > 15 ? '#2bd9ff' : '#39ff7a';
+  const a = (0.8 + 17.2 * (30 - n) / 30).toFixed(1);
+  const ghost = ['-', ''].map(sg => '<g transform="rotate(' + sg + a + ' 16 19.5)" stroke-opacity="0.35" stroke-width="1.6">' + T_HANG + '</g>').join('');
+  return '<svg class="ic" viewBox="0 0 32 32"><g stroke="' + col + '">' + ghost + '<g stroke-width="2.4">' + T_HANG + '</g></g>'
+    + '<g stroke="#b14cff"><path d="M16 19.5v2.5"/><path d="M12 22h8l1.2 3.5H10.8z"/></g></svg>';
 }
+// BRAKING icon: performance disc rotor (green) with the caliper over its top-right (purple),
+// the 26 px version. Design: apps/flopilot/assets/braking-icon.md
+function brakingIcon() {
+  const cx = 15, cy = 17, G = '#39ff7a', P = '#b14cff';
+  const p = (r, d) => { const a = d * Math.PI / 180; return (cx + r * Math.cos(a)).toFixed(2) + ' ' + (cy + r * Math.sin(a)).toFixed(2); };
+  const under = d => { d = ((d % 360) + 360) % 360; return d >= 278 && d <= 352; };
+  const dot = (r, d, rr) => '<circle cx="' + (cx + r * Math.cos(d * Math.PI / 180)).toFixed(2) + '" cy="' + (cy + r * Math.sin(d * Math.PI / 180)).toFixed(2) + '" r="' + rr + '" fill="' + G + '" stroke="none"/>';
+  let o = '<circle cx="15" cy="17" r="11" stroke="' + G + '" stroke-width="1.5"/><circle cx="15" cy="17" r="5.2" stroke="' + G + '" stroke-width="1.35"/><circle cx="15" cy="17" r="2.2" stroke="' + G + '" stroke-width="1.35"/>';
+  for (let i = 0; i < 5; i++) o += dot(3.7, i * 72 - 90, 0.45);
+  for (let i = 0; i < 8; i++) { const d = i * 45 + 22; if (!under(d)) o += dot(8, d, 0.6); }
+  const a0 = -82, a1 = -8, ro = 13.2, ri = 7.4;
+  o += '<path d="M' + p(ri, a0) + ' L' + p(ro, a0) + ' A' + ro + ' ' + ro + ' 0 0 1 ' + p(ro, a1) + ' L' + p(ri, a1) + ' A' + ri + ' ' + ri + ' 0 0 0 ' + p(ri, a0) + ' Z" stroke="' + P + '" stroke-width="2"/>';
+  return o;
+}
+// TORQUE TILT icon: a level board (purple) through the wheel (green), the rider's legs and toes
+// (cyan), a cyan arrow over the nose (the lift) and a red one under it pushing back.
+const TORQUE_ICON = (() => {
+  const C = '#2bd9ff', toe = cx => '<path d="M' + (cx - 2.9) + ' 20 L' + (cx - 2.9) + ' 18.6 A2.9 2.9 0 0 1 ' + (cx + 2.9) + ' 18.6 L' + (cx + 2.9) + ' 20 Z" stroke="' + C + '" stroke-width="1.1"/>';
+  return '<path d="M7.6 15.7 L9.4 11 L14.6 6.4 L17.4 6.4 L22.6 11 L24.4 15.7" stroke="' + C + '" stroke-width="1.3"/>'
+    + '<path d="M3 20H29" stroke="#b14cff" stroke-width="2.3"/>' + toe(7.6) + toe(24.4)
+    + '<circle cx="16" cy="20" r="5" stroke="#39ff7a" stroke-width="2.2"/><circle cx="16" cy="20" r="1.4" fill="#39ff7a" stroke="none"/>'
+    + '<path d="M25.2 8.6A6.5 6.5 0 0 1 30.2 13.4" stroke="' + C + '" stroke-width="1.95"/><path d="M30.6 10.9l-0.3 2.7-2.5-0.9" stroke="' + C + '" stroke-width="1.95"/>'
+    + '<path d="M25.2 31.4A6.5 6.5 0 0 0 30.2 26.6" stroke="#ff2b6e" stroke-width="1.95"/><path d="M30.6 29.1l-0.3-2.7-2.5 0.9" stroke="#ff2b6e" stroke-width="1.95"/>';
+})();
+ic.brake = brakingIcon();
+ic.torque = TORQUE_ICON;
 const icoFor = (k, v) => (k === 'carve' ? truckSvg(v) : svg(k));
 // SAFETY RULE: every slider is a whole step from -15 to +15. 0 = the baseline (center) = the
 // board's own default tune (BASES below). Each setting = center + steps x step, clamped to fixed,
