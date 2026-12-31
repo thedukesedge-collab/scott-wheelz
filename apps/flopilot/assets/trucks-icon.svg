@@ -1,0 +1,25 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- FloPilot TRUCKS icon (original drawing, 2026-12-31): front view, wide hanger, short axle stems, wheels. -->
+<!-- Picked by the user for the planned TRUCKS control (turn tilt as loosen / tighten). States: stock green, loosened amber (hanger rotated -9 deg about 120,66), tightened cyan (bigger bushing). -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 100" width="240" height="100">
+  <g fill="none" stroke-linejoin="round" stroke-linecap="round">
+    <rect x="24" y="12" width="26" height="40" rx="9" stroke="#2bd9ff" stroke-width="3"/>
+    <line x1="30" y1="18" x2="30" y2="46" stroke="#2bd9ff" stroke-width="1.5" opacity="0.6"/>
+    <rect x="190" y="12" width="26" height="40" rx="9" stroke="#2bd9ff" stroke-width="3"/>
+    <line x1="210" y1="18" x2="210" y2="46" stroke="#2bd9ff" stroke-width="1.5" opacity="0.6"/>
+    <path d="M16 28 L20 27 L24 28 L24 36 L20 37 L16 36 Z" stroke="#2bd9ff" stroke-width="2"/>
+    <path d="M224 28 L220 27 L216 28 L216 36 L220 37 L224 36 Z" stroke="#2bd9ff" stroke-width="2"/>
+    <line x1="50" y1="32" x2="58" y2="32" stroke="#2bd9ff" stroke-width="3"/>
+    <line x1="182" y1="32" x2="190" y2="32" stroke="#2bd9ff" stroke-width="3"/>
+    <path d="M66 28 L174 28 Q182 28 182 34 L182 36 Q146 38 134 54 L127 66 L113 66 L106 54 Q94 38 58 36 L58 34 Q58 28 66 28 Z" stroke="#39ff7a" stroke-width="3"/>
+    <path d="M70 33 Q96 35 108 48" stroke="#39ff7a" stroke-width="1.5" opacity="0.7"/>
+    <path d="M170 33 Q144 35 132 48" stroke="#39ff7a" stroke-width="1.5" opacity="0.7"/>
+    <ellipse cx="120" cy="42" rx="12" ry="9" stroke="#b44bff" stroke-width="2.5"/>
+    <rect x="113" y="34" width="14" height="7" rx="2" stroke="#b44bff" stroke-width="2.5"/>
+    <rect x="116" y="30" width="8" height="4" rx="1" stroke="#b44bff" stroke-width="2"/>
+    <path d="M112 66 L128 66 L132 74 L108 74 Z" stroke="#39ff7a" stroke-width="2.5"/>
+    <path d="M90 74 L150 74 L154 88 L86 88 Z" stroke="#b44bff" stroke-width="3"/>
+    <circle cx="98" cy="81" r="2.5" stroke="#b44bff" stroke-width="2"/>
+    <circle cx="142" cy="81" r="2.5" stroke="#b44bff" stroke-width="2"/>
+  </g>
+</svg>
