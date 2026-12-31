@@ -5,7 +5,8 @@ const ic = {
   aggr:'<path d="M5 18h16"/><path d="M3 13h8M2 22h7"/><path d="M22 6l-4 8h5l-4 9"/>',
   up:'<path d="M3 26L29 12"/><path d="M10 18l12-6"/><path d="M24 4v7M21 7l3-3 3 3"/>',
   down:'<path d="M3 12L29 26"/><path d="M10 15l12 6"/><path d="M24 4v7M21 8l3 3 3-3"/>',
-  carve:'<path d="M5 26C9 12 23 20 27 6"/><path d="M11 14l7 4"/>',
+  // TRUCKS (turn tilt): front view of a skateboard truck, wheels on short axles (apps/flopilot/assets/trucks-icon.svg)
+  carve:'<rect x="1" y="9" width="5" height="10" rx="2"/><rect x="26" y="9" width="5" height="10" rx="2"/><path d="M6 14h2.5M23.5 14h2.5"/><path d="M9.5 12H22.5L23.5 13.5Q19.5 14.2 18 17L17.2 19.5H14.8L14 17Q12.5 14.2 8.5 13.5Z"/><path d="M16 19.5v2.5"/><path d="M12 22h8l1.2 3.5H10.8z"/>',
   brake:'<path d="M6 18h16"/><path d="M26 10v16"/><path d="M4 23l4-3"/>',
   torque:'<circle cx="11" cy="20" r="5"/><path d="M11 17v3l2 1"/><path d="M14 13l12-6"/><path d="M24 4l2 3-3 1"/>',
   stance:'<path d="M4 20h24"/><path d="M4 20L28 14" stroke-dasharray="2 3"/><circle cx="16" cy="20" r="3"/>',
@@ -13,6 +14,16 @@ const ic = {
   wave:'<path d="M3 18c4-6 8 6 13 0s9 6 13 0"/>', cruise:'<path d="M3 20h22"/><path d="M20 14l6 6-6 6"/><path d="M3 13h10"/>', trail:'<path d="M3 26l7-10 5 6 6-12 8 16"/>', star:'<path d="M16 4l3.5 8 8.5.7-6.5 5.6 2 8.3L16 22l-7.5 4.6 2-8.3L4 12.7l8.5-.7z"/>'
 };
 const svg = k => '<svg class="ic" viewBox="0 0 32 32">' + ic[k] + '</svg>';
+// TRUCKS icon follows the slider: loosened = amber, hanger leaning; stock = green; tightened = cyan, bigger bushing
+const TRUCK_BASE = '<path d="M16 19.5v2.5" stroke="#b14cff"/><path d="M12 22h8l1.2 3.5H10.8z" stroke="#b14cff"/>';
+function truckSvg(v) {
+  const col = v < 0 ? '#ffb020' : v > 0 ? '#2bd9ff' : '';
+  const lean = v < 0 ? Math.max(-12, v * 0.8) : 0;
+  const top = '<rect x="1" y="9" width="5" height="10" rx="2"/><rect x="26" y="9" width="5" height="10" rx="2"/><path d="M6 14h2.5M23.5 14h2.5"/><path d="M9.5 12H22.5L23.5 13.5Q19.5 14.2 18 17L17.2 19.5H14.8L14 17Q12.5 14.2 8.5 13.5Z"/>'
+    + (v > 0 ? '<circle cx="16" cy="14.6" r="' + (1.2 + Math.min(1.3, v * 0.09)).toFixed(2) + '"/>' : '');
+  return '<svg class="ic" viewBox="0 0 32 32"' + (col ? ' style="stroke:' + col + '"' : '') + '><g transform="rotate(' + lean.toFixed(1) + ' 16 19.5)">' + top + '</g>' + TRUCK_BASE + '</svg>';
+}
+const icoFor = (k, v) => (k === 'carve' ? truckSvg(v) : svg(k));
 // SAFETY RULE: every slider is a whole step from -15 to +15. 0 = the baseline (center) = the
 // board's own default tune (BASES below). Each setting = center + steps x step, clamped to fixed,
 // checked safe limits [lo, hi] inside Refloat's own ranges (settings.xml): no step can go past them.
@@ -23,7 +34,8 @@ const S = [
   ['aggr','AGGRESSIVENESS','Smooth','Snappy','Rate P',[['kp2',0.04,0.2,1.4]],2],             // archive 0.3-1.3; Refloat 0-3
   ['up','UPHILL','Soft','Strong','ATR Uphill Strength',[['atr_strength_up',0.07,0,2.2]],2],  // archive 0-1.9; Refloat 0-3.5
   ['down','DOWNHILL','Soft','Strong','ATR Downhill Strength',[['atr_strength_down',0.07,0,2]],2], // archive 0-1.8
-  ['carve','CARVE','Loose','Tight','Turn Tilt Strength',[['turntilt_strength',0.45,-3,12]],2],  // archive -3-6.5; Refloat -30-30
+  // TRUCKS (was CARVE; key stays 'carve' so saved tunes keep their value): turn tilt, loosen = nose drops into a carve, tighten = nose holds up
+  ['carve','TRUCKS','Loosen','Tighten','Turn Tilt Strength',[['turntilt_strength',0.45,-3,12]],2],  // archive -3-6.5; Refloat -30-30
   ['brake','BRAKING','Floaty','Planted','Angle P / Rate P (Braking)',[['kp_brake',0.04,0.3,1.6],['kp2_brake',0.04,0.3,1.6]],2], // archive 0.1-1.2; Refloat 0.2 / 0-3
   ['torque','TORQUE TILT','Less','More','Torque Tilt Strength',[['torquetilt_strength',0.012,0,0.3]],3], // archive 0-0.25; Refloat 0-1
   ['stance','STANCE ANGLE','Nose down','Nose up','Constant Tiltback (°)',[['tiltback_constant',0.3,-4.5,4.5]],1], // archive -1.5-4.5; Refloat -10-10
@@ -447,7 +459,7 @@ function tuneReal(s) {
 }
 function rowHTML(s, pre, d) {
   const k = s[0], val = w.v[k], dv = d.v[k];
-  return '<div class="ico">' + svg(k) + '</div><div class="bd"><div class="nm"><span>' + s[1] + '</span>'
+  return '<div class="ico">' + icoFor(k, val) + '</div><div class="bd"><div class="nm"><span>' + s[1] + '</span>'
     + (isA(cur) ? '<u class="tlu">' + esc(tuneTag()) + ' ' + dsp(k, dv) + '</u>' : val === dv ? '' : '<u>' + (pre ? 'DEFAULT ' : 'SAVED ') + dsp(k, dv) + '</u>') + '<i>' + dsp(k, val) + '</i></div>'
     + '<div class="rsl"><div class="cells">' + cells(k, val, dv) + '</div><input type="range" min="' + -LIM + '" max="' + LIM + '" step="1" value="' + val + '" data-k="' + k + '"></div>'
     + '<div class="ends"><span>' + s[2] + '</span><span>' + (k === 'stance' ? 'LEVEL' : 'STOCK') + '</span><span>' + s[3] + '</span></div>'
@@ -460,6 +472,7 @@ function bindRows(pre, d) {
       const k = e.dataset.k, s = S.find(x => x[0] === k), row = e.closest('.row'); w.v[k] = +e.value;
       row.querySelector('.cells').innerHTML = cells(k, w.v[k], d.v[k]);
       const nm = row.querySelector('.nm'); nm.querySelector('i').textContent = dsp(k, w.v[k]);
+      if (k === 'carve') row.querySelector('.ico').innerHTML = truckSvg(w.v[k]);
       let u = nm.querySelector('u'); if (!isA(cur)) { if (w.v[k] === d.v[k]) { if (u) u.remove(); } else { if (!u) { u = document.createElement('u'); nm.insertBefore(u, nm.querySelector('i')); } u.textContent = (pre ? 'DEFAULT ' : 'SAVED ') + dsp(k, d.v[k]); } }
       row.querySelector('.lim em').textContent = fmtD(real(s[5][0], w.v[k]), s[6]);
       if (k === 'stance') preview();

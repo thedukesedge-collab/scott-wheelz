@@ -814,3 +814,15 @@ the board's own settings and features the way RF Glow's screen does.
   note over 2 s only in a song the board check blocks. Chrome: the window,
   3 boards, 11 songs, Twin Suns preview-only, ROTATE, phone preview with 3
   voices, STOP, CLOSE, song kept. Not tested on boards.
+
+## 2026-12-31 (Thu)
+
+- RIDE MODES editor: CARVE is now TRUCKS (turn tilt as loosening /
+  tightening the trucks): LOOSEN on the left (nose drops into a carve),
+  TIGHTEN on the right (nose holds up). Same setting (Refloat Turn Tilt
+  Strength), same 31 steps, same checked limits and stock at 15; the
+  internal key stays 'carve', so every saved tune keeps its value. New
+  truck icon (front view, wheels; apps/flopilot/assets/trucks-icon.svg)
+  that follows the slider: amber with the hanger leaning when loosened,
+  green at stock, cyan with a bigger bushing when tightened. Onboarding
+  Tour checked: it doesn't name the CARVE slider; no change.
