@@ -898,3 +898,16 @@ the board's own settings and features the way RF Glow's screen does.
   controllers) use the same service, so "VESC Express" was misleading.
   The CONTROLLER card still says VESC Express only when the firmware
   reports one.
+- CHOIR: two new 2-part songs, arranged here from the public-domain scores:
+  FÜR ELISE (Beethoven, 1810: melody + folded left-hand arpeggios) and
+  FLIGHT OF THE BUMBLEBEE (Rimsky-Korsakov, 1900: chromatic runs + string
+  stabs). Both fit E4-G5 and stay inside RF Glow's 12 s tone budget.
+- CHOIR: + ADD MIDI FILE. Riders can load their own .mid files (up to 20,
+  kept on the phone, DELETE SONG removes one). The import keeps up to 3
+  parts (drums skipped; a single piano track becomes top + bottom notes),
+  makes chords single notes, moves parts by octaves into E4-G5, rounds to
+  the 20 ms grid and re-strikes notes over 2 s; the window lists what it
+  changed. Test: test-midi.
+- CHOIR: songs that would run into RF Glow 1.2.3's tone rest (12 s of tones,
+  0.5 s back per second of quiet) now say so. MARS does: both parts may go
+  quiet about 20 s in on RF Glow boards.

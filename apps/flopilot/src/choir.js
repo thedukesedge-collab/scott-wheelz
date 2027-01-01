@@ -16,7 +16,8 @@ import { BleClient } from '@capacitor-community/bluetooth-le';
 import { Board } from './board.js';
 import { Rf } from './vesc.js';
 import { searchBoard, boardName } from './scan.js';
-import { SONGS, HZ, partMs, noteAt, songProblems } from './songs.js';
+import { SONGS as BUILT_IN, HZ, partMs, noteAt, songProblems, songWarnings } from './songs.js';
+import { midiToSong, reportLines } from './midi.js';
 import { makePlayer, LEAD_MS } from './choirplay.js';
 
 const NUS = '6e400001-b5a3-f393-e0a9-e50e24dcca9e';
@@ -26,6 +27,13 @@ const LIVE_TONE = 125;
 const RF_GLOW = 'Refloat Glow';
 const SAVED = ['', 'fpChoirB2', 'fpChoirB3'];  // last board 2 / board 3
 const SONG_KEY = 'fpChoirSong';
+// the rider's own MIDI imports, kept on the phone (user, 2027-01-01)
+const USER_KEY = 'fpChoirUser', USER_MAX = 20;
+let userSongs = [];
+try { userSongs = JSON.parse(localStorage.getItem(USER_KEY) || '[]').filter(x => x && x.user && Array.isArray(x.parts)); } catch (e) { userSongs = []; }
+const saveUser = () => { try { localStorage.setItem(USER_KEY, JSON.stringify(userSongs)); return true; } catch (e) { return false; } };
+let SONGS = [...BUILT_IN, ...userSongs];
+const refreshSongs = () => { SONGS = [...BUILT_IN, ...userSongs]; };
 const FRESH_MS = 1500;  // a board's data must be this recent to sing
 
 const css = `
@@ -266,7 +274,10 @@ export function initChoir(link, toast) {
       + '<div class="song"><div class="pick"><span class="ar" id="fcPrevSong">‹</span><div class="mid"><b>♪ ' + esc(sg.title) + '</b><small>' + esc(sg.by) + ' · ' + (len() / 1000).toFixed(1) + ' s · ' + sg.parts.length + ' parts · ' + (si + 1) + ' / ' + SONGS.length + '</small></div><span class="ar" id="fcNextSong">›</span></div>'
       + (bad.length ? '<div class="warn">Phone preview only: ' + esc(bad.join('; ')) + '. Notes are never cut to fit.</div>' : '')
       + (!bad.length && cast.length && missing.length ? '<div class="warn">No board for: ' + missing.join(', ') + ' (that part stays silent)</div>' : '')
+      + songWarnings(sg).map(w => '<div class="warn">' + esc(w) + '</div>').join('')
+      + (imported && imported.id === sg.id ? imported.lines.map(l => '<div class="tm">' + esc(l) + '</div>').join('') : '')
       + '<div class="bar"><i></i></div></div>'
+      + '<div class="row"><div class="btn" id="fcImport">+ ADD MIDI FILE</div>' + (sg.user ? '<div class="btn" id="fcDelSong">DELETE SONG</div>' : '') + '</div>'
       + '<div class="row">' + (play
         ? '<div class="btn go" id="fcStop">■ STOP</div>'
         : '<div class="btn" id="fcPrev">PREVIEW ON PHONE</div><div class="btn go' + (can ? '' : ' off') + '" id="fcPlay">▶ PLAY ON BOARDS</div>') + '</div>'
@@ -293,7 +304,38 @@ export function initChoir(link, toast) {
     if ($('fcStop')) $('fcStop').onclick = () => stopSong();
     if ($('fcPrev')) $('fcPrev').onclick = () => startSong(true);
     if ($('fcPlay')) $('fcPlay').onclick = () => { if (!can) { const k = cast.find(j => !ready(j)); toast(bad.length ? 'Phone preview only: ' + bad[0] : k !== undefined ? 'Board ' + (k + 1) + ': ' + unfit(k) : 'No board ready to sing'); return; } startSong(false); };
+    $('fcImport').onclick = () => { if (play) return; pickMidi(); };
+    if ($('fcDelSong')) $('fcDelSong').onclick = () => {
+      if (play || !sg.user) return;
+      if (!confirm('Delete ' + sg.title + ' from this phone?')) return;
+      userSongs = userSongs.filter(x => x.id !== sg.id); saveUser(); refreshSongs();
+      si = Math.min(si, SONGS.length - 1); imported = null; draw();
+    };
     $('fcClose').onclick = close;
+  }
+  let imported = null;  // { id, lines }: what the last import changed
+  function pickMidi() {
+    const inp = document.createElement('input');
+    inp.type = 'file'; inp.accept = '.mid,.midi,audio/midi,audio/x-midi';
+    inp.onchange = async () => {
+      const f = inp.files && inp.files[0];
+      if (!f) return;
+      if (f.size > 512 * 1024) { toast('That file is too big (512 KB max)'); return; }
+      try {
+        const { song: sg, report } = midiToSong(new Uint8Array(await f.arrayBuffer()), f.name.replace(/\.(mid|midi)$/i, ''));
+        const bad = songProblems(sg);
+        if (bad.length) { toast('Can\'t use that file: ' + bad[0]); return; }
+        if (userSongs.length >= USER_MAX) { toast('20 songs max: delete one first'); return; }
+        userSongs.push(sg);
+        if (!saveUser()) { userSongs.pop(); toast('Not enough room on the phone for that song'); return; }
+        refreshSongs();
+        si = SONGS.findIndex(x => x.id === sg.id);
+        try { localStorage.setItem(SONG_KEY, sg.id); } catch (e) {}
+        imported = { id: sg.id, lines: ['Added from ' + f.name + ':', ...reportLines(report), 'Try PREVIEW ON PHONE first.'] };
+        lastStats = null; draw();
+      } catch (e) { toast('Can\'t read that file: ' + (e && e.message || e)); }
+    };
+    inp.click();
   }
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   async function addBoard(x) {

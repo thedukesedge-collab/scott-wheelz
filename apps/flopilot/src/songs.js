@@ -64,6 +64,76 @@ const MARS = [
   },
 ];
 
+// ---- two more 2-part songs, arranged here from the public-domain scores (user, 2027-01-01) ----
+// The boards cover E4-G5 with every sharp, so everything is folded into that span. Parts are
+// kept detached (a short gap after each note) so a board stays inside RF Glow's tone budget.
+const ID = { E4: 1, F4: 2, 'F#4': 12, G4: 3, 'G#4': 13, A4: 4, 'A#4': 14, B4: 5, C5: 6, 'C#5': 15, D5: 7, 'D#5': 16, E5: 8, F5: 9, 'F#5': 17, G5: 10 };
+// "E5 D#5 E5:2 r:3" -> [[id, on], [0, gap], ...]: units of u ms, each note sounds u*n - gap
+function line(txt, u, gap) {
+  const out = [];
+  for (const tok of txt.trim().split(/\s+/)) {
+    const [nm, k] = tok.split(':'), len = u * (+k || 1);
+    if (nm === 'r') { out.push([0, len]); continue; }
+    if (!ID[nm]) throw new Error('note ' + nm);
+    out.push([ID[nm], len - gap], [0, gap]);
+  }
+  return out;
+}
+
+// Beethoven, Für Elise (WoO 59, 1810): the A section twice (first and second ending).
+// MELODY = the right hand; the low C4 of the Am pick-ups is below the boards' range and is
+// left out (ARPEGGIO plays the C). ARPEGGIO = the left-hand broken chords, folded up:
+// Am = E4 A4 C5, E = E4 G#4 B4. One unit = a sixteenth, 150 ms.
+const FE_A = 'E5 D#5 E5 B4 D5 C5  A4:2 r:2 E4 A4  B4:2 r E4 G#4 B4  C5:2 r E4 E5 D#5  E5 D#5 E5 B4 D5 C5  A4:2 r:2 E4 A4  B4:2 r E4 C5 B4';
+const FE_L = 'r:6  E4 A4 C5 r:3  E4 G#4 B4 r:3  E4 A4 C5 r:3  r:6  E4 A4 C5 r:3  E4 G#4 B4 r:3';
+const FUR_ELISE = {
+  id: 'furelise', title: 'FÜR ELISE', by: 'Beethoven (1810)',
+  parts: [
+    { name: 'MELODY', notes: line('E5 D#5 ' + FE_A + '  A4:2 r:2 E5 D#5  ' + FE_A + '  A4:6', 150, 30) },
+    { name: 'ARPEGGIO', notes: line('r:2 ' + FE_L + '  E4 A4 C5 r:3  ' + FE_L + '  E4 A4 C5:4', 150, 30) },
+  ],
+};
+
+// Rimsky-Korsakov, Flight of the Bumblebee (1900): the opening chromatic run, the buzzing
+// theme and the climb back up, folded into E4-G5. BEE = the running line (sixteenths,
+// 100 ms); STRINGS = short off-beat stabs under it, two per bar.
+const BB_L = [
+  'E5 D#5 D5 C#5 D5 C#5 C5 B4', 'C5 B4 A#4 A4 G#4 G4 F#4 F4', 'E5 D#5 D5 C#5 C5 F5 E5 D#5', 'E5 D#5 D5 C#5 C5 F5 E5 D#5',
+  'A4 G#4 G4 F#4 F4 A#4 A4 G#4', 'A4 G#4 G4 F#4 F4 F#4 G4 G#4', 'A4 G#4 G4 F#4 F4 A#4 A4 G#4', 'A4 G#4 G4 F#4 F4 F#4 G4 G#4',
+  'A4 A#4 A4 G#4 A4 D5 C#5 C5', 'B4 C5 B4 A#4 B4 E5 D#5 D5', 'C5 C#5 C5 B4 C5 F5 E5 D#5', 'E5 F5 E5 D#5 E5 F5 E5 D#5',
+  'E5 D#5 D5 C#5 C5 B4 A#4 A4', 'A4:4 r:4',
+].join('  ');
+const stab = (a, b) => [[ID[a], 120], [0, 280], [ID[b], 120], [0, 280]];
+const BUMBLEBEE = {
+  id: 'bumblebee', title: 'FLIGHT OF THE BUMBLEBEE', by: 'Rimsky-Korsakov (1900)',
+  parts: [
+    { name: 'BEE', notes: line(BB_L, 100, 25) },
+    { name: 'STRINGS', notes: [
+      ...stab('E4', 'E4'), ...stab('E4', 'E4'), ...stab('E4', 'G#4'), ...stab('E4', 'G#4'),
+      ...stab('E4', 'C5'), ...stab('E4', 'C5'), ...stab('E4', 'C5'), ...stab('E4', 'B4'),
+      ...stab('D5', 'F4'), ...stab('E4', 'G#4'), ...stab('A4', 'C5'), ...stab('E4', 'G#4'),
+      ...stab('A4', 'E4'), [ID.A4, 300], [0, 500],
+    ] },
+  ],
+};
+
+// RF Glow (1.2.3) rests a board's motor after 12 s of tones: it earns 0.5 s back per second of
+// silence and plays again at 3 s. Where a part would run out, the window says so (older
+// packages have no budget). Returns the first time (ms) a part would go quiet, or null.
+export const TONE_BUDGET_S = 12, TONE_REFILL = 0.5, TONE_RESUME_S = 3;
+export function budgetOut(notes) {
+  let b = TONE_BUDGET_S, t = 0;
+  for (const [lv, ms] of notes) {
+    const s = ms / 1000;
+    if (lv) { if (b - s <= 0) return t + b * 1000; b -= s; } else b = Math.min(TONE_BUDGET_S, b + TONE_REFILL * s);
+    t += ms;
+  }
+  return null;
+}
+export function songWarnings(song) {
+  return song.parts.map(p => { const at = budgetOut(p.notes); return at === null ? null : p.name + ' may pause about ' + Math.round(at / 1000) + ' s in on RF Glow 1.2.3 boards (motor tone rest after 12 s of tones)'; }).filter(Boolean);
+}
+
 // the trio pack, grouped by title in the pack's order: B1 LEAD, B2 HARMONY, B3 LOW
 export const PART_NAMES = ['LEAD', 'HARMONY', 'LOW'];
 function trios() {
@@ -83,7 +153,7 @@ function trios() {
     parts: ps.map((notes, k) => ({ name: PART_NAMES[k], notes })),
   }));
 }
-export const SONGS = [...MARS, ...trios()];
+export const SONGS = [...MARS, FUR_ELISE, BUMBLEBEE, ...trios()];
 
 // what keeps a song off the boards (nothing is ever cut or changed to fit):
 // a note longer than the package's 2 s live-tone cap, an unknown note ID,
