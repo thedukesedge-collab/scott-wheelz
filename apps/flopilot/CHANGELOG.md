@@ -893,3 +893,8 @@ the board's own settings and features the way RF Glow's screen does.
   (src/bleinit.js), shared by the connect button, reconnect and every
   search; a failed setup is tried again next time. Test: test-bleinit.
   Likely cause, not confirmed on an iPhone yet.
+- Board search list: a board with the Bluetooth UART service now says
+  VESC BOARD, not VESC EXPRESS. Plain BLE modules (e.g. Floatwheel
+  controllers) use the same service, so "VESC Express" was misleading.
+  The CONTROLLER card still says VESC Express only when the firmware
+  reports one.

@@ -85,7 +85,7 @@ export function searchBoard({ lastId, toast, exclude = [] }) {
       $('fsSub').innerHTML = scanning ? '<span class="radar"></span>SCANNING…' : (list.length ? 'TAP YOUR BOARD' : 'SCAN FINISHED');
       $('fsAll').classList.toggle('on', all);
       if (!list.length) {
-        $('fsList').innerHTML = '<div class="empty">' + (scanning ? 'Looking for VESC Express boards…' :
+        $('fsList').innerHTML = '<div class="empty">' + (scanning ? 'Looking for VESC boards…' :
           'No board found.<br>Power the board on, keep the phone close, and make sure VESC Tool isn\'t connected to it.') + '</div>';
         return;
       }
@@ -96,7 +96,7 @@ export function searchBoard({ lastId, toast, exclude = [] }) {
         list.forEach(([id, d]) => {
           const row = $('fsList').querySelector('[data-id="' + id + '"]');
           if (!row) return;
-          const sm = row.querySelector('small'); if (sm) sm.textContent = (nm[id] && d.name ? d.name + ' · ' : '') + (d.nus ? 'VESC EXPRESS' : 'OTHER DEVICE') + ' · ' + d.rssi + ' dBm';
+          const sm = row.querySelector('small'); if (sm) sm.textContent = (nm[id] && d.name ? d.name + ' · ' : '') + (d.nus ? 'VESC BOARD' : 'OTHER DEVICE') + ' · ' + d.rssi + ' dBm';
           const b0 = row.firstElementChild; if (b0 && b0.outerHTML !== bars(d.rssi)) { const t = document.createElement('div'); t.innerHTML = bars(d.rssi); if (t.firstElementChild) b0.replaceWith(t.firstElementChild); }
         });
         return;
@@ -104,7 +104,7 @@ export function searchBoard({ lastId, toast, exclude = [] }) {
       shownSig = sig;
       $('fsList').innerHTML = list.map(([id, d]) => '<div class="dev" data-id="' + id + '">' + bars(d.rssi)
         + '<div class="n">' + escape(nm[id] || d.name || 'VESC BOARD') + (id === lastId ? '<span class="tag">LAST USED</span>' : '')
-        + '<small>' + escape(nm[id] && d.name ? d.name + ' · ' : '') + (d.nus ? 'VESC EXPRESS' : 'OTHER DEVICE') + ' · ' + d.rssi + ' dBm</small></div>'
+        + '<small>' + escape(nm[id] && d.name ? d.name + ' · ' : '') + (d.nus ? 'VESC BOARD' : 'OTHER DEVICE') + ' · ' + d.rssi + ' dBm</small></div>'
         + '<span class="ren" data-ren="' + id + '">RENAME</span></div>').join('');
       wrap.querySelectorAll('[data-id]').forEach(x => x.onclick = e => {
         if (e.target.dataset.ren) return;
@@ -131,7 +131,8 @@ export function searchBoard({ lastId, toast, exclude = [] }) {
       try {
         await initBle();
         scanning = true; draw();
-        // no service filter, so SHOW ALL works; VESC Express boards are picked out by their UART service
+        // no service filter, so SHOW ALL works; VESC boards are picked out by their UART service (VESC Express
+        // and plain BLE UART modules like Floatwheel's both use it, so the list says VESC BOARD)
         await BleClient.requestLEScan({ allowDuplicates: true }, r => {
           const id = r.device.deviceId;
           const nus = (r.uuids || []).some(u => u.toLowerCase().startsWith('6e400001'));
