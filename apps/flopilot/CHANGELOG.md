@@ -920,3 +920,12 @@ the board's own settings and features the way RF Glow's screen does.
   motor 75 °C or more (first 60 / 70, raised the same day to be less strict), won't start a song, and a song stops on every board
   if one gets there while playing (well under VESC's own thermal limits).
   No temperature reading = the package's own limits only. Test: test-choir.
+- CHOIR › HEAT TEST: plays tones on every ready Choir board for 5 min
+  (new pitch every 1.5 s), then stays quiet 2 min while still recording.
+  Every 250 ms per board: tone sent, controller and motor temperature,
+  motor and battery current, battery voltage. SHARE RESULTS gives a CSV
+  (summary + all data). The package's limits all stay on (its rests show
+  as tone sent with no current); the test stops at once if a board rolls,
+  gets stepped on, drops its link, reaches the Choir heat limits, or the
+  window closes. Tones only, nothing is written to the board.
+  Test: test-heattest.

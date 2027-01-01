@@ -18,6 +18,7 @@ import { Rf } from './vesc.js';
 import { searchBoard, boardName } from './scan.js';
 import { SONGS as BUILT_IN, HZ, partMs, noteAt, songProblems, songWarnings } from './songs.js';
 import { midiToSong, reportLines } from './midi.js';
+import { makeHeatTest, readBoard, PLAY_MS, COOL_MS } from './heattest.js';
 import { heatProblem, CHOIR_FET_MAX, CHOIR_MOTOR_MAX, makePlayer, LEAD_MS } from './choirplay.js';
 
 const NUS = '6e400001-b5a3-f393-e0a9-e50e24dcca9e';
@@ -157,6 +158,7 @@ export function initChoir(link, toast) {
   let lastStats = null;
   function tone(b, level) { if (b) b.app([LIVE_TONE, level]); }
   function startSong(phone) {
+    if (heat) return;
     stopSong();
     const sg = song();
     const bs = boards();
@@ -248,6 +250,74 @@ export function initChoir(link, toast) {
     [7, 0, 10, 0].forEach((lv, i) => setTimeout(() => tone(b, lv), i * 140));
   }
 
+  // ---- HEAT TEST (user, 2027-01-01): tones for 5 min, then 2 min quiet, all recorded ----
+  let heat = null;  // { test, timer, t0, names }
+  let heatDone = null;  // { test, meta } after it ends, for SHARE
+  function startHeat() {
+    if (play || heat) return;
+    const bs = boards();
+    const cast = [0, 1, 2].filter(k => bs[k].on);
+    if (!cast.length) { toast('Connect a board first'); return; }
+    const notFit = cast.find(k => unfit(k));
+    if (notFit !== undefined) { toast('Board ' + (notFit + 1) + ': ' + unfit(notFit)); return; }
+    if (!confirm('HEAT TEST: tones on ' + cast.length + ' board' + (cast.length > 1 ? 's' : '') + ' for 5 min, then 2 min quiet while it keeps recording. Boards stay parked with nobody on them. Keep this window open. Start?')) return;
+    const singers = cast.map(k => ({ id: 'BOARD ' + (k + 1), name: bs[k].name, board: bs[k].board, send: lv => tone(bs[k].board, lv),
+      check: () => { const why = unfit(k); return why ? 'Board ' + (k + 1) + ': ' + why : ''; } }));
+    const t0 = Date.now() + LEAD_MS;
+    const test = makeHeatTest(singers, t0);
+    const meta = { pkgs: cast.map(k => { const p = bs[k].board.pkg || {}; return (p.name || '') + ' ' + (p.version || ''); }) };
+    heat = { test, t0, meta, singers };
+    heatDone = null;
+    heat.timer = setInterval(() => {
+      if (!heat) return;
+      if (!test.step(Date.now())) endHeat();
+    }, 100);
+    draw();
+  }
+  function endHeat(why) {
+    if (!heat) return;
+    const h = heat;
+    clearInterval(h.timer);
+    if (why) h.test.stop(why);
+    heat = null;
+    for (let i = 1; i < 3; i++) setTimeout(() => h.singers.forEach(s => { try { s.send(0); } catch (e) {} }), i * 60);
+    heatDone = { test: h.test, meta: h.meta };
+    if (h.test.reason !== 'end') toast(h.test.reason + ': HEAT TEST stopped');
+    draw();
+  }
+  function heatLive() {
+    const el = wrap && wrap.querySelector('#fcHeatLive');
+    if (!el || !heat) return;
+    const t = Math.max(0, Date.now() - heat.t0), all = PLAY_MS + COOL_MS;
+    const f = x => (x === null ? '–' : Math.round(x) + '°');
+    el.textContent = heat.test.phase(Date.now()) + ' · ' + Math.floor(t / 60000) + ':' + String(Math.floor(t / 1000) % 60).padStart(2, '0') + ' / 7:00 · '
+      + heat.singers.map(s => { const r = readBoard(s.board); return s.id + ' ' + f(r.fet) + ' ctrl ' + f(r.motor) + ' motor'; }).join(' · ');
+    const b = wrap.querySelector('#fcHeatBar');
+    if (b) b.style.width = Math.min(100, 100 * t / all) + '%';
+  }
+  function heatHtml() {
+    if (heat) return '<div class="song"><b>HEAT TEST running</b><div class="tm" id="fcHeatLive"></div><div class="bar"><i id="fcHeatBar"></i></div></div>'
+      + '<div class="row"><div class="btn go" id="fcHeatStop">■ STOP TEST</div></div>';
+    let out = '<div class="row"><div class="btn" id="fcHeat">HEAT TEST</div>' + (heatDone ? '<div class="btn go" id="fcHeatShare">SHARE RESULTS</div>' : '') + '</div>';
+    if (heatDone) {
+      const f = x => (x === null ? '–' : x.toFixed(1));
+      out += '<div class="tm">Last test (' + esc(heatDone.test.reason === 'end' ? 'complete' : heatDone.test.reason) + '): '
+        + heatDone.test.summary().map(x => esc(x.name || x.id) + ': controller ' + f(x.fet.start) + '→' + f(x.fet.peak) + ' °C, motor ' + f(x.motor.start) + '→' + f(x.motor.peak) + ' °C, tone ' + f(x.toneAmps) + ' A').join(' · ') + '</div>';
+    }
+    return out;
+  }
+  function shareHeat() {
+    if (!heatDone) return;
+    const txt = heatDone.test.text({ ...heatDone.meta, app: ((document.getElementById('ver') || {}).textContent || 'FloPilot').trim() });
+    const name = 'flopilot-heat-test-' + new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-') + '.csv';
+    try {
+      const f = new File([txt], name, { type: 'text/csv' });
+      if (navigator.canShare && navigator.canShare({ files: [f] })) { navigator.share({ files: [f], title: name }).catch(() => {}); return; }
+    } catch (e) {}
+    if (navigator.clipboard) navigator.clipboard.writeText(txt).then(() => toast('Results copied'), () => toast('Sharing not available here'));
+    else toast('Sharing not available here');
+  }
+
   // ---- window ----
   let wrap = null;
   function timing() {
@@ -280,16 +350,17 @@ export function initChoir(link, toast) {
       + (imported && imported.id === sg.id ? imported.lines.map(l => '<div class="tm">' + esc(l) + '</div>').join('') : '')
       + '<div class="bar"><i></i></div></div>'
       + '<div class="row"><div class="btn" id="fcImport">+ ADD MIDI FILE</div>' + (sg.user ? '<div class="btn" id="fcDelSong">DELETE SONG</div>' : '') + '</div>'
-      + '<div class="row">' + (play
+      + (heat ? '' : '<div class="row">' + (play
         ? '<div class="btn go" id="fcStop">■ STOP</div>'
-        : '<div class="btn" id="fcPrev">PREVIEW ON PHONE</div><div class="btn go' + (can ? '' : ' off') + '" id="fcPlay">▶ PLAY ON BOARDS</div>') + '</div>'
+        : '<div class="btn" id="fcPrev">PREVIEW ON PHONE</div><div class="btn go' + (can ? '' : ' off') + '" id="fcPlay">▶ PLAY ON BOARDS</div>') + '</div>')
+      + (play ? '' : heatHtml())
       + timing()
       + '<div class="note">Boards stopped (READY) with nobody on them only: a board that starts rolling, gets stepped on or drops its link stops the song on every board. Two notes of the same pitch in a row get a tiny re-start, so they sound as two. A board over ' + CHOIR_FET_MAX + ' °C (controller) or ' + CHOIR_MOTOR_MAX + ' °C (motor) stops singing. Keep this window open while it plays.</div>'
       + '<div class="row"><div class="btn" id="fcClose">CLOSE</div></div>';
     // rebuild only when something changed: the window refreshes every second for board status,
     // and a tap that landed during a rebuild was lost (ADD BOARD needed several taps)
     const body = wrap.querySelector('#fcBody');
-    if (body.dataset.html === html) return;
+    if (body.dataset.html === html) { heatLive(); return; }
     body.dataset.html = html;
     body.innerHTML = html;
     const $ = id => wrap.querySelector('#' + id);
@@ -306,7 +377,11 @@ export function initChoir(link, toast) {
     if ($('fcStop')) $('fcStop').onclick = () => stopSong();
     if ($('fcPrev')) $('fcPrev').onclick = () => startSong(true);
     if ($('fcPlay')) $('fcPlay').onclick = () => { if (!can) { const k = cast.find(j => !ready(j)); toast(bad.length ? 'Phone preview only: ' + bad[0] : k !== undefined ? 'Board ' + (k + 1) + ': ' + unfit(k) : 'No board ready to sing'); return; } startSong(false); };
-    $('fcImport').onclick = () => { if (play) return; pickMidi(); };
+    $('fcImport').onclick = () => { if (play || heat) return; pickMidi(); };
+    if ($('fcHeat')) $('fcHeat').onclick = () => startHeat();
+    if ($('fcHeatStop')) $('fcHeatStop').onclick = () => endHeat('stopped');
+    if ($('fcHeatShare')) $('fcHeatShare').onclick = () => shareHeat();
+    heatLive();
     if ($('fcDelSong')) $('fcDelSong').onclick = () => {
       if (play || !sg.user) return;
       if (!confirm('Delete ' + sg.title + ' from this phone?')) return;
@@ -358,10 +433,11 @@ export function initChoir(link, toast) {
     wrap.innerHTML = '<div class="box"><h3>CHOIR</h3><div class="sub">One song, up to three boards. Each board sings its own part.</div><div id="fcBody"></div></div>';
     document.body.appendChild(wrap);
     draw();
-    tick = setInterval(() => { if (!play) draw(); }, 1000);  // board status
+    tick = setInterval(() => { if (!play) draw(); }, 1000);  // board status (and the HEAT TEST readout)
   }
   function close() {
     stopSong();
+    endHeat('window closed');
     clearInterval(tick);
     if (wrap) wrap.remove();
     wrap = null;
