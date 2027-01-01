@@ -134,9 +134,9 @@ for (const why of ['Board 2: Waiting for the board…', 'Board 3: Rolling: stop 
   bs.forEach(b => assert.ok(b.ev.every(e => e[1] === 0)));
 }
 // heat watchdog readings
-assert.equal(heatProblem({ vals: { tempMos: 45, tempMotor: 50 } }), '');
-assert.equal(heatProblem({ vals: { tempMos: 61, tempMotor: 30 } }), 'Controller is warm (61 °C): let it cool');
-assert.equal(heatProblem({ rt: { 'motor.motor_temp': 72 }, vals: {} }), 'Motor is warm (72 °C): let it cool');
+assert.equal(heatProblem({ vals: { tempMos: 64, tempMotor: 74 } }), '');
+assert.equal(heatProblem({ vals: { tempMos: 66, tempMotor: 30 } }), 'Controller is warm (66 °C): let it cool');
+assert.equal(heatProblem({ rt: { 'motor.motor_temp': 76 }, vals: {} }), 'Motor is warm (76 °C): let it cool');
 assert.equal(heatProblem({ vals: { tempMos: NaN } }), '');  // no reading: package limits only
 assert.equal(heatProblem({}), '');
 // Mars has short breaths: both parts last the whole song inside the tone budget

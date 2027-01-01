@@ -83,7 +83,7 @@ export function makePlayer(singers, t0) {
 // heat watchdog (user, 2027-01-01): the package already rests the motor after 12 s of tones;
 // the app also won't start, and stops, a song while a board is warm - well below VESC's own
 // thermal limits. With no reading, only the package's limits apply.
-export const CHOIR_FET_MAX = 60, CHOIR_MOTOR_MAX = 70;  // °C
+export const CHOIR_FET_MAX = 65, CHOIR_MOTOR_MAX = 75;  // °C (user, 2027-01-01: "more neutral"; was 60 / 70)
 export function heatProblem(b) {
   const v = (b && b.vals) || {}, rt = (b && b.rt) || {};
   const pick = (a, c) => (Number.isFinite(a) && a > -40 ? a : Number.isFinite(c) && c > -40 ? c : null);
