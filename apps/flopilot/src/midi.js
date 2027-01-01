@@ -11,7 +11,10 @@
 //     into the range by octaves;
 //  5. round to the 20 ms grid, drop notes under 40 ms, and split notes over 2 s into
 //     re-struck 2 s pieces (the boards stop a note at 2 s).
+//  6. add short breaths where a part would use up RF Glow's tone budget (songs.js fitBudget).
 // Everything it changed is counted in `report`, so the window can say so.
+
+import { fitBudget } from './songs.js';
 
 export const LO = 64, HI = 79;  // E4 .. G5 (MIDI note numbers)
 const LEVEL = { 64: 1, 65: 2, 66: 12, 67: 3, 68: 13, 69: 4, 70: 14, 71: 5, 72: 6, 73: 15, 74: 7, 75: 16, 76: 8, 77: 9, 78: 17, 79: 10 };
@@ -180,8 +183,10 @@ export function midiToSong(buf, title) {
     const mono = monophonic(v.notes.filter(n => n.t0 < total).map(n => ({ ...n, t1: Math.min(n.t1, total) })), mode);
     const fit = fitRange(mono.notes);
     const tp = toParts(fit.notes, total);
-    report.parts.push({ name, from: v.name, chords: mono.chordNotes, shift: fit.shift / 12, folded: fit.folded, short: tp.short, split: tp.split });
-    return { name, notes: tp.notes };
+    // short breaths where the part would run out of RF Glow's tone budget
+    const br = fitBudget(tp.notes);
+    report.parts.push({ name, from: v.name, chords: mono.chordNotes, shift: fit.shift / 12, folded: fit.folded, short: tp.short, split: tp.split, breaths: br.k < 1 });
+    return { name, notes: br.notes };
   });
   const id = 'user-' + Date.now().toString(36);
   return { song: { id, title: String(title || 'MY SONG').slice(0, 40).toUpperCase(), by: 'Your MIDI file', grid: true, user: true, parts }, report };
@@ -197,6 +202,7 @@ export function reportLines(report) {
     if (p.folded) bits.push(p.folded + ' notes folded into range');
     if (p.short) bits.push(p.short + ' very short notes dropped');
     if (p.split) bits.push(p.split + ' long notes re-struck every 2 s');
+    if (p.breaths) bits.push('short breaths added so the board doesn\'t need a rest');
     out.push(p.name + ' (' + p.from + '): ' + (bits.join(', ') || 'as written'));
   }
   return out;

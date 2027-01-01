@@ -14,6 +14,8 @@ export const LEVEL = { E4: 1, F4: 2, G4: 3, A4: 4, B4: 5, C5: 6, D5: 7, E5: 8, F
 export const HZ = { 1: 330, 2: 349, 3: 392, 4: 440, 5: 494, 6: 523, 7: 587, 8: 659, 9: 698, 10: 784,
   12: 370, 13: 415, 14: 466, 15: 554, 16: 622, 17: 740 };
 export const NOTE_MAX_MS = 2000;
+export const TONE_BUDGET_S = 12, TONE_REFILL = 0.5, TONE_RESUME_S = 3;
+export const BREATH_KEEP_S = 1.5;
 
 import { TRIO_LINES, TRIO_TOTALS, parseTrioLine } from './choir-pack.mjs';
 
@@ -58,8 +60,10 @@ const MARS = [
     title: 'MARS',
     by: 'Holst, The Planets (1914)',
     parts: [
-      { name: 'THEME', notes: marsHigh },
-      { name: 'DRIVE', notes: marsLow },
+      // short breaths so both boards last the whole 38 s inside RF Glow's tone budget (user,
+      // 2027-01-01: without them both parts went quiet about 20 s in)
+      { name: 'THEME', notes: fitBudget(marsHigh).notes },
+      { name: 'DRIVE', notes: fitBudget(marsLow).notes },
     ],
   },
 ];
@@ -120,7 +124,6 @@ const BUMBLEBEE = {
 // RF Glow (1.2.3) rests a board's motor after 12 s of tones: it earns 0.5 s back per second of
 // silence and plays again at 3 s. Where a part would run out, the window says so (older
 // packages have no budget). Returns the first time (ms) a part would go quiet, or null.
-export const TONE_BUDGET_S = 12, TONE_REFILL = 0.5, TONE_RESUME_S = 3;
 export function budgetOut(notes) {
   let b = TONE_BUDGET_S, t = 0;
   for (const [lv, ms] of notes) {
@@ -129,6 +132,38 @@ export function budgetOut(notes) {
     t += ms;
   }
   return null;
+}
+// the least tone budget a part leaves (s); below 0 = it would go quiet
+export function budgetLow(notes) {
+  let b = TONE_BUDGET_S, low = b;
+  for (const [lv, ms] of notes) {
+    const x = ms / 1000;
+    if (lv) { b -= x; if (b < low) low = b; if (b < 0) return b; } else b = Math.min(TONE_BUDGET_S, b + TONE_REFILL * x);
+  }
+  return low;
+}
+// short breaths: every note ends a little early (at least 40 ms of quiet, more for long
+// notes) so the board earns tone time back. Note starts and the song length don't move.
+// Finds the gentlest cut that keeps BREATH_KEEP_S of budget in hand; parts that already fit
+// come back unchanged.
+export function breathe(notes, k) {
+  const out = [];
+  const push = (lv, ms) => { if (ms <= 0) return; const l = out[out.length - 1]; if (!lv && l && !l[0]) l[1] += ms; else out.push([lv, ms]); };
+  for (const [lv, ms] of notes) {
+    if (!lv || ms <= 80) { push(lv, ms); continue; }
+    const on = Math.max(60, Math.round((ms - Math.max(40, ms * (1 - k))) / 20) * 20);
+    push(lv, Math.min(on, ms)); push(0, ms - Math.min(on, ms));
+  }
+  return out;
+}
+export function fitBudget(notes) {
+  if (budgetLow(notes) >= BREATH_KEEP_S) return { notes, k: 1 };
+  let lo = 0.2, hi = 1, best = null;
+  for (let i = 0; i < 14; i++) {
+    const k = (lo + hi) / 2, n = breathe(notes, k);
+    if (budgetLow(n) >= BREATH_KEEP_S) { best = { notes: n, k }; lo = k; } else hi = k;
+  }
+  return best || { notes: breathe(notes, 0.2), k: 0.2 };
 }
 export function songWarnings(song) {
   return song.parts.map(p => { const at = budgetOut(p.notes); return at === null ? null : p.name + ' may pause about ' + Math.round(at / 1000) + ' s in on RF Glow 1.2.3 boards (motor tone rest after 12 s of tones)'; }).filter(Boolean);

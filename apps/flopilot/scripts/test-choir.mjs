@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict';
 import { TRIO_LINES, TRIO_TOTALS, parseTrioLine } from '../src/choir-pack.mjs';
 import { SONGS, songProblems, partMs, noteAt, HZ } from '../src/songs.js';
-import { makePlayer, LEAD_MS } from '../src/choirplay.js';
+import { makePlayer, LEAD_MS, heatProblem } from '../src/choirplay.js';
 
 // ---- the data, exactly as supplied ----
 assert.equal(TRIO_LINES.length, 30);
@@ -115,7 +115,7 @@ for (const s of trios) {
   assert.ok(bs.every(b => b.ev[b.ev.length - 1][0] <= at));
 }
 // ---- a board disconnects / rolls / gets stepped on: the song stops on every board ----
-for (const why of ['Board 2: Waiting for the board…', 'Board 3: Rolling: stop the board to sing', 'Board 1: Someone is on it: step off to sing']) {
+for (const why of ['Board 2: Waiting for the board…', 'Board 3: Rolling: stop the board to sing', 'Board 1: Someone is on it: step off to sing', 'Board 2: Controller is warm (61 °C): let it cool']) {
   const s = trios[4];
   const k = +why[6] - 1;
   let at = 0;
@@ -133,4 +133,14 @@ for (const why of ['Board 2: Waiting for the board…', 'Board 3: Rolling: stop 
   assert.equal(pl.reason, 'Board 2: No fresh data from the board');
   bs.forEach(b => assert.ok(b.ev.every(e => e[1] === 0)));
 }
-console.log('choir: all tests passed (10 trios simulated, stop, disconnect, rolling, footpad)');
+// heat watchdog readings
+assert.equal(heatProblem({ vals: { tempMos: 45, tempMotor: 50 } }), '');
+assert.equal(heatProblem({ vals: { tempMos: 61, tempMotor: 30 } }), 'Controller is warm (61 °C): let it cool');
+assert.equal(heatProblem({ rt: { 'motor.motor_temp': 72 }, vals: {} }), 'Motor is warm (72 °C): let it cool');
+assert.equal(heatProblem({ vals: { tempMos: NaN } }), '');  // no reading: package limits only
+assert.equal(heatProblem({}), '');
+// Mars has short breaths: both parts last the whole song inside the tone budget
+{ const { budgetLow, songWarnings } = await import('../src/songs.js');
+  assert.deepEqual(songWarnings(SONGS[0]), []);
+  SONGS[0].parts.forEach(p => assert.ok(budgetLow(p.notes) > 0, 'mars ' + p.name)); }
+console.log('choir: all tests passed (10 trios simulated, stop, disconnect, rolling, footpad, heat)');

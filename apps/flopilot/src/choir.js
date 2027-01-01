@@ -18,7 +18,7 @@ import { Rf } from './vesc.js';
 import { searchBoard, boardName } from './scan.js';
 import { SONGS as BUILT_IN, HZ, partMs, noteAt, songProblems, songWarnings } from './songs.js';
 import { midiToSong, reportLines } from './midi.js';
-import { makePlayer, LEAD_MS } from './choirplay.js';
+import { heatProblem, CHOIR_FET_MAX, CHOIR_MOTOR_MAX, makePlayer, LEAD_MS } from './choirplay.js';
 
 const NUS = '6e400001-b5a3-f393-e0a9-e50e24dcca9e';
 const RX = '6e400002-b5a3-f393-e0a9-e50e24dcca9e';
@@ -139,6 +139,8 @@ export function initChoir(link, toast) {
     if (Date.now() - (x.board.lastRt || 0) > FRESH_MS) return 'No fresh data from the board';
     if (x.board.pkgState === Rf.sRunning) return 'Rolling: stop the board to sing';
     if (x.board.fpState) return 'Someone is on it: step off to sing';
+    const hot = heatProblem(x.board);
+    if (hot) return hot;
     return '';
   }
   function status(k) {
@@ -282,7 +284,7 @@ export function initChoir(link, toast) {
         ? '<div class="btn go" id="fcStop">■ STOP</div>'
         : '<div class="btn" id="fcPrev">PREVIEW ON PHONE</div><div class="btn go' + (can ? '' : ' off') + '" id="fcPlay">▶ PLAY ON BOARDS</div>') + '</div>'
       + timing()
-      + '<div class="note">Boards stopped (READY) with nobody on them only: a board that starts rolling, gets stepped on or drops its link stops the song on every board. Two notes of the same pitch in a row get a tiny re-start, so they sound as two. Keep this window open while it plays.</div>'
+      + '<div class="note">Boards stopped (READY) with nobody on them only: a board that starts rolling, gets stepped on or drops its link stops the song on every board. Two notes of the same pitch in a row get a tiny re-start, so they sound as two. A board over ' + CHOIR_FET_MAX + ' °C (controller) or ' + CHOIR_MOTOR_MAX + ' °C (motor) stops singing. Keep this window open while it plays.</div>'
       + '<div class="row"><div class="btn" id="fcClose">CLOSE</div></div>';
     // rebuild only when something changed: the window refreshes every second for board status,
     // and a tap that landed during a rebuild was lost (ADD BOARD needed several taps)

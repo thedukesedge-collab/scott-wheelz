@@ -911,3 +911,12 @@ the board's own settings and features the way RF Glow's screen does.
 - CHOIR: songs that would run into RF Glow 1.2.3's tone rest (12 s of tones,
   0.5 s back per second of quiet) now say so. MARS does: both parts may go
   quiet about 20 s in on RF Glow boards.
+- CHOIR: MARS now has short breaths (each note ends a little early; note
+  starts and the 38 s length are unchanged), so both boards last the whole
+  song inside RF Glow's tone budget. THEME now sounds ~44 % of the time
+  (was 74 %), DRIVE ~50 %. MIDI imports get the same breaths automatically
+  where a part would run out (songs.js fitBudget; the import notes say so).
+- CHOIR heat watchdog: a board whose controller reads 60 °C or more, or
+  motor 70 °C or more, won't start a song, and a song stops on every board
+  if one gets there while playing (well under VESC's own thermal limits).
+  No temperature reading = the package's own limits only. Test: test-choir.
