@@ -44,6 +44,9 @@ html = html.split(BRAND_OLD).join(BRAND_NEW)
   // the package: "RF Glow", so package and app are easy to tell apart
   // the app keeps DATA in the gear icon, not in the swipe-up window
   // the app keeps DATA and BOARD STYLE in the gear icon, not in the swipe-up window
+  // the swipe-up window covers the home screen by default in the app (user, 2026-12-31); turned on
+  // once for existing riders too (P.sheetOverlapV2), they can turn it off in PREFERENCES › UI
+  .replace('  if (P.sheetOverlap === undefined) P.sheetOverlap = false;', '  if (P.sheetOverlap === undefined || !P.sheetOverlapV2) { P.sheetOverlap = true; P.sheetOverlapV2 = true; }')
   // melody pack (src/melody-pack.mjs): after the built-in presets, beat 0 = exact ms pairs, kept as they are
   .replace("  ['Charge!', 160, [[3,1],[6,1],[8,1],[10,2],[8,1],[10,4]]]];", "  ['Charge!', 160, [[3,1],[6,1],[8,1],[10,2],[8,1],[10,4]]],\n" + PACK.map(m => '  [' + JSON.stringify(m.name) + ', 0, ' + JSON.stringify(m.notes) + ']').join(',\n') + '];')
   .replace('<div class="pills" id="melPresets"></div>', '<div class="pills" id="melPresets"></div><div class="secTitle neonL" style="font-size:12px;text-align:center;margin-top:8px">MELODY PACK</div><div class="pills" id="melPack"></div>')
@@ -56,6 +59,7 @@ html = html.split(BRAND_OLD).join(BRAND_NEW)
   .replace(/Refloat Glow/g, 'RF Glow');
 if (!html.includes('SETTINGS › BOARD STYLE') || !html.includes('DATA and BOARD STYLE are in Settings') || html.includes("[4, ['pgStyle']]")) throw new Error('app: BOARD STYLE tour page was not moved to Settings');
 if (!PACK.every(m => html.includes(JSON.stringify(m.name) + ', 0, ' + JSON.stringify(m.notes))) || !html.includes('if (!beat) seq.forEach') || !html.includes("(beat ? $('melPresets') : $('melPack')).appendChild(d)") || !html.includes("$('melPack').innerHTML = ''") || !html.includes('id="melPack"')) throw new Error('app: melody pack was not added to the presets');
+if (!html.includes('P.sheetOverlap = true; P.sheetOverlapV2 = true;')) throw new Error('app: swipe-up cover default was not applied');
 if (!html.includes('New RF Glow releases: gear icon › PACKAGE.')) throw new Error('app naming: the UPDATES tour page was not changed');
 if (html === before || /Refloat Glow|REFLOAT GLOW|>GLOW</.test(html)) throw new Error('app naming: something was not renamed');
 
