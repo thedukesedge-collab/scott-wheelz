@@ -319,7 +319,9 @@ export function initChoir(link, toast) {
   }
 
   // ---- window ----
-  let wrap = null;
+  let wrap = null, touchUntil = 0, redrawLater = null, touching = false;
+  const fingerDown = () => { touching = true; touchUntil = Date.now() + 10000; };
+  const fingerUp = () => { if (touching) { touching = false; touchUntil = Date.now() + 350; } };
   function timing() {
     const s = lastStats;
     if (!s || !s.per.length) return '';
@@ -327,7 +329,7 @@ export function initChoir(link, toast) {
       + s.per.map(x => x.id + ' late ≤' + Math.round(x.maxLag) + ' ms, drift ' + (x.drift >= 0 ? '+' : '') + Math.round(x.drift) + ' ms').join(' · ')
       + '. Radio delay to each board isn\'t measured.</div>';
   }
-  function draw() {
+  function draw(fromTick) {
     if (!wrap) return;
     const bs = boards(), sg = song(), bad = songProblems(sg);
     const rows = [0, 1, 2].map(k => {
@@ -361,6 +363,9 @@ export function initChoir(link, toast) {
     // and a tap that landed during a rebuild was lost (ADD BOARD needed several taps)
     const body = wrap.querySelector('#fcBody');
     if (body.dataset.html === html) { heatLive(); return; }
+    // the once-a-second status rebuild under a finger loses the tap (the button is replaced
+    // before the click): it waits until the finger is up. Rebuilds from a tap happen at once.
+    if (fromTick === true && Date.now() < touchUntil) { heatLive(); clearTimeout(redrawLater); redrawLater = setTimeout(() => draw(true), touchUntil - Date.now() + 20); return; }
     body.dataset.html = html;
     body.innerHTML = html;
     const $ = id => wrap.querySelector('#' + id);
@@ -391,10 +396,27 @@ export function initChoir(link, toast) {
     $('fcClose').onclick = close;
   }
   let imported = null;  // { id, lines }: what the last import changed
+  // one file input that stays in the page (user, 2027-01-01: the picker only worked on the
+  // 3rd try). A new input made per tap and never put in the page can be thrown away by iOS
+  // before it reports the file, and an "accept" list can grey out .mid files in iOS Files
+  // (it knows MIDI by its own type names), so any file can be picked and the file itself is
+  // checked instead.
+  let midiInput = null;
   function pickMidi() {
-    const inp = document.createElement('input');
-    inp.type = 'file'; inp.accept = '.mid,.midi,audio/midi,audio/x-midi';
-    inp.onchange = async () => {
+    if (!midiInput) {
+      midiInput = document.createElement('input');
+      midiInput.type = 'file';
+      midiInput.id = 'fcMidiInput';
+      midiInput.style.cssText = 'position:fixed;left:-1000px;top:0;width:1px;height:1px;opacity:0';
+      midiInput.addEventListener('change', onMidiFile);
+      document.body.appendChild(midiInput);
+    }
+    midiInput.value = '';  // the same file picked again still counts
+    midiInput.click();
+  }
+  async function onMidiFile() {
+    const inp = midiInput;
+    {
       const f = inp.files && inp.files[0];
       if (!f) return;
       if (f.size > 512 * 1024) { toast('That file is too big (512 KB max)'); return; }
@@ -411,8 +433,8 @@ export function initChoir(link, toast) {
         imported = { id: sg.id, lines: ['Added from ' + f.name + ':', ...reportLines(report), 'Try PREVIEW ON PHONE first.'] };
         lastStats = null; draw();
       } catch (e) { toast('Can\'t read that file: ' + (e && e.message || e)); }
-    };
-    inp.click();
+      inp.value = '';
+    }
   }
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   async function addBoard(x) {
@@ -430,15 +452,19 @@ export function initChoir(link, toast) {
     }
     wrap = document.createElement('div');
     wrap.id = 'fpChoir';
+    wrap.addEventListener('pointerdown', fingerDown, true);
+    wrap.addEventListener('touchstart', fingerDown, { capture: true, passive: true });
+    ['pointerup', 'pointercancel', 'touchend', 'touchcancel'].forEach(ev => wrap.addEventListener(ev, fingerUp, true));
     wrap.innerHTML = '<div class="box"><h3>CHOIR</h3><div class="sub">One song, up to three boards. Each board sings its own part.</div><div id="fcBody"></div></div>';
     document.body.appendChild(wrap);
     draw();
-    tick = setInterval(() => { if (!play) draw(); }, 1000);  // board status (and the HEAT TEST readout)
+    tick = setInterval(() => { if (!play) draw(true); }, 1000);  // board status (and the HEAT TEST readout)
   }
   function close() {
     stopSong();
     endHeat('window closed');
     clearInterval(tick);
+    clearTimeout(redrawLater);
     if (wrap) wrap.remove();
     wrap = null;
   }

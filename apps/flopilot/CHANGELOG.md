@@ -929,3 +929,12 @@ the board's own settings and features the way RF Glow's screen does.
   gets stepped on, drops its link, reaches the Choir heat limits, or the
   window closes. Tones only, nothing is written to the board.
   Test: test-heattest.
+- CHOIR + ADD MIDI FILE worked only on the 3rd try (user, iPhone). The
+  file picker was a new input made on each tap and never put in the page
+  (iOS can drop it before it reports the file), and its file-type list
+  could grey out .mid files in iOS Files. Now one picker stays in the page,
+  any file can be picked, and the file itself is checked ("not a MIDI
+  file"). Also: the window's once-a-second status refresh no longer
+  rebuilds the buttons while a finger is on the screen (a tap during a
+  rebuild was lost); taps themselves still update the window at once.
+  Fix based on how iOS behaves, not confirmed on an iPhone yet.

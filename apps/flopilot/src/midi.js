@@ -28,7 +28,7 @@ export function parseMidi(buf) {
   const u32 = () => { const v = (b[p] << 24 | b[p + 1] << 16 | b[p + 2] << 8 | b[p + 3]) >>> 0; p += 4; return v; };
   const u16 = () => { const v = b[p] << 8 | b[p + 1]; p += 2; return v; };
   const str4 = () => String.fromCharCode(b[p], b[p + 1], b[p + 2], b[p + 3]);
-  if (b.length < 14 || str4() !== 'MThd') throw new Error('Not a MIDI file');
+  if (b.length < 14 || str4() !== 'MThd') throw new Error('not a MIDI file (.mid)');
   p += 4;
   const hlen = u32(), fmt = u16(), ntr = u16(), div = u16();
   p = 8 + hlen;
