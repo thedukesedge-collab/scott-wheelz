@@ -852,3 +852,15 @@ the board's own settings and features the way RF Glow's screen does.
   partway and the home screen shrinks, as before. Turned on once for
   existing riders too; turning it off stays off. App only; the RF Glow
   package keeps its own behavior.
+- Settings tidied: the gear opens a menu instead of a row of 11 pill
+  tabs. Default: a grouped list (BOARD: SETUP, UPDATES, PACKAGE, LOCK
+  SCREEN · RIDING: RIDE, WATCHDOG, JUMPS · APP: PREFERENCES, DATA, BOARD
+  STYLE, ABOUT), each with an icon and a one-line description. LIST / GRID
+  at the top switches to a two-column tile grid (kept). Tapping an item
+  opens its page with a ‹ SETTINGS bar to go back. Pages work as before
+  (the old tabs stay, hidden, and do the switching), and code that opens a
+  page directly (watchdog warning, GET EVERY FEATURE › PACKAGE) lands on
+  that page. DATA / BOARD STYLE moved to the swipe-up window (SWIPE-UP
+  TABS) don't show in the menu. New src/settingsmenu.js. Onboarding Tour
+  checked: its Settings pages name the gear and the page (RIDE, UPDATES,
+  WATCHDOG...), which still fits; no change.
