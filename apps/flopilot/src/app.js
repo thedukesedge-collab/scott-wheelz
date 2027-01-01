@@ -3,6 +3,7 @@
 // simulator shows the board's real data (window.RF_LINK.live); otherwise it
 // keeps running as the demo board.
 import { BleClient } from '@capacitor-community/bluetooth-le';
+import { initBle } from './bleinit.js';
 import { Board } from './board.js';
 import { initLock } from './lock.js';
 import { searchBoard, boardName, ownName, setBoardName, shownName } from './scan.js';
@@ -279,7 +280,7 @@ async function reconnectSaved() {
   try { saved = JSON.parse(localStorage.getItem(SAVED) || 'null'); } catch (e) {}
   if (!saved) return false;
   try {
-    await BleClient.initialize();  // also asks for location: the manifest has no neverForLocation flag
+    await initBle();  // also asks for location: the manifest has no neverForLocation flag
     await connect(saved.deviceId, saved.name);
     return true;
   } catch (e) {

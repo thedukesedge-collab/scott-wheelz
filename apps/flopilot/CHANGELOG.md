@@ -882,3 +882,14 @@ the board's own settings and features the way RF Glow's screen does.
     moving under the finger: it now keeps its order (last used first,
     then as found) and only updates the signal in place. When adding a
     CHOIR board, the main board and the other CHOIR board aren't offered.
+
+## 2027-01-01 (Fri)
+
+- Adding a CHOIR board dropped the main board on iPhone (user: the Growler
+  was connected, then after adding the Atom, BOARD 1 said "Connect a board
+  first" and only the Atom sang). Every board search called
+  BleClient.initialize() again while the main board was connected; that
+  call is only needed once per session. Bluetooth is now set up once
+  (src/bleinit.js), shared by the connect button, reconnect and every
+  search; a failed setup is tried again next time. Test: test-bleinit.
+  Likely cause, not confirmed on an iPhone yet.

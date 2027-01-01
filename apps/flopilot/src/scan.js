@@ -3,6 +3,7 @@
 // devices advertising the VESC Express UART service (6e400001-...); SHOW ALL
 // lists every named device, for boards whose advertising leaves the service out.
 import { BleClient } from '@capacitor-community/bluetooth-le';
+import { initBle } from './bleinit.js';
 
 const NAMES = 'fpNames';  // your own names for boards, by device id
 const SCAN_MS = 10000;
@@ -128,7 +129,7 @@ export function searchBoard({ lastId, toast, exclude = [] }) {
     const scan = async () => {
       await stop();
       try {
-        await BleClient.initialize();
+        await initBle();
         scanning = true; draw();
         // no service filter, so SHOW ALL works; VESC Express boards are picked out by their UART service
         await BleClient.requestLEScan({ allowDuplicates: true }, r => {
