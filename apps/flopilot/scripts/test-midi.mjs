@@ -62,5 +62,21 @@ for (const id of ['furelise', 'bumblebee']) {
 ok(budgetOut([[1, 11000], [0, 4000], [1, 2000]]) === null, 'budget refills during rests');
 ok(Math.round(budgetOut([[1, 13000]])) === 12000, 'budget runs out at 12 s');
 
+// ---- a single melody line (no chords): one part, not the same tune twice ----
+const line1 = new Uint8Array([0x4d, 0x54, 0x68, 0x64, 0, 0, 0, 6, 0, 0, 0, 1, B >> 8, B & 255,
+  ...trk([on(0, 0, 72), off(B, 0, 72), on(0, 0, 74), off(B, 0, 74), on(0, 0, 76), off(B, 0, 76), [0, 0xff, 0x2f, 0]])]);
+const r1 = midiToSong(line1, 'solo');
+ok(r1.song.parts.length === 1 && r1.song.parts[0].name === 'MELODY', 'one line -> one part: ' + r1.song.parts.map(p => p.name));
+ok(/Only one part/.test(reportLines(r1.report).join(' ')), 'report says one part');
+// ---- a bass that doubles the melody an octave down folds onto it: left out ----
+const dbl = new Uint8Array([0x4d, 0x54, 0x68, 0x64, 0, 0, 0, 6, 0, 1, 0, 2, B >> 8, B & 255,
+  ...trk([on(0, 0, 72), off(B, 0, 72), on(0, 0, 76), off(B, 0, 76), [0, 0xff, 0x2f, 0]]),
+  ...trk([on(0, 1, 60), off(B, 1, 60), on(0, 1, 64), off(B, 1, 64), [0, 0xff, 0x2f, 0]])]);
+const r2 = midiToSong(dbl, 'dbl');
+ok(r2.song.parts.length === 1, 'octave double left out: ' + r2.song.parts.length);
+ok(/same notes as/.test(reportLines(r2.report).join(' ')), 'report names the left-out part');
+// the real 2-part test file keeps both, and they differ
+ok(song.parts.length === 2, 'different parts kept');
+
 console.log(fails ? fails + ' MIDI test(s) FAILED' : 'midi: all passed');
 process.exit(fails ? 1 : 0);

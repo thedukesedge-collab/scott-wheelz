@@ -938,3 +938,10 @@ the board's own settings and features the way RF Glow's screen does.
   rebuilds the buttons while a finger is on the screen (a tap during a
   rebuild was lost); taps themselves still update the window at once.
   Fix based on how iOS behaves, not confirmed on an iPhone yet.
+- CHOIR MIDI import: a file with a single melody line was split into "top"
+  and "bottom" notes that were the same notes, so both boards sang the
+  same tune (user wasn't sure the parts were split). Parts that play the
+  same notes 80 % of the time or more (also a bass doubling the melody an
+  octave away, which folds onto it) are now left out: the song gets fewer
+  parts, the extra boards sit out, and the import notes say so. Songs
+  added before this keep their parts: delete and add them again.

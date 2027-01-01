@@ -188,14 +188,41 @@ export function midiToSong(buf, title) {
     report.parts.push({ name, from: v.name, chords: mono.chordNotes, shift: fit.shift / 12, folded: fit.folded, short: tp.short, split: tp.split, breaths: br.k < 1 });
     return { name, notes: br.notes };
   });
+  // parts that come out the same (a single melody line split into "top" and "bottom", or a
+  // part that doubles another one an octave away) would have both boards play one tune
+  // (user, 2027-01-01: "not sure it was splitting the parts"): keep only parts that differ
+  const keep = [];
+  parts.forEach((pt, i) => {
+    const twin = keep.find(k => sameShare(parts[k].notes, pt.notes) >= SAME_MAX);
+    if (twin === undefined) keep.push(i);
+    else report.parts[i].dropped = parts[twin].name;
+  });
+  report.kept = keep.length;
+  const finalParts = keep.map((i, j) => ({ name: keep.length === 2 && j === 1 ? 'LOW' : keep.length === 1 ? 'MELODY' : parts[i].name, notes: parts[i].notes }));
+  keep.forEach((i, j) => { report.parts[i].name = finalParts[j].name; });
   const id = 'user-' + Date.now().toString(36);
-  return { song: { id, title: String(title || 'MY SONG').slice(0, 40).toUpperCase(), by: 'Your MIDI file', grid: true, user: true, parts }, report };
+  return { song: { id, title: String(title || 'MY SONG').slice(0, 40).toUpperCase(), by: 'Your MIDI file', grid: true, user: true, parts: finalParts }, report };
+}
+
+// share of sounding time (20 ms steps) where two parts play the same note
+export const SAME_MAX = 0.8;
+export function sameShare(a, b) {
+  const at = ns => { const o = []; for (const [lv, ms] of ns) for (let t = 0; t < ms; t += 20) o.push(lv); return o; };
+  const x = at(a), y = at(b);
+  let on = 0, same = 0;
+  for (let i = 0; i < Math.max(x.length, y.length); i++) {
+    const p = x[i] || 0, q = y[i] || 0;
+    if (p || q) { on++; if (p === q) same++; }
+  }
+  return on ? same / on : 1;
 }
 
 export function reportLines(report) {
   const out = [];
   if (report.cut) out.push('Cut to the first 5 minutes');
+  if (report.kept === 1) out.push('Only one part in this file: one board sings, the others sit out');
   for (const p of report.parts) {
+    if (p.dropped) { out.push(p.from + ': same notes as ' + p.dropped + ', left out'); continue; }
     const bits = [];
     if (p.chords) bits.push('chords made single notes');
     if (p.shift) bits.push('moved ' + Math.abs(p.shift) + ' octave' + (Math.abs(p.shift) > 1 ? 's' : '') + (p.shift > 0 ? ' up' : ' down'));
