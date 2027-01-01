@@ -47,6 +47,11 @@ html = html.split(BRAND_OLD).join(BRAND_NEW)
   // the swipe-up window covers the home screen by default in the app (user, 2026-12-31); turned on
   // once for existing riders too (P.sheetOverlapV2), they can turn it off in PREFERENCES › UI
   .replace('  if (P.sheetOverlap === undefined) P.sheetOverlap = false;', '  if (P.sheetOverlap === undefined || !P.sheetOverlapV2) { P.sheetOverlap = true; P.sheetOverlapV2 = true; }')
+  // with cover on, the swipe-up window opens over the home screen, up to just under the top bar
+  // (name, buttons stay reachable), not 40 % / 50 % of it (user, 2026-12-31)
+  .replace("  sheetMax = Math.max(handleH + tabsH + verH + 2, P.tab === 2 && mxFull ? rootH : rootH * (P.tab === 2 ? 0.5 : 0.4));", "  const coverTop = (() => { const b = document.getElementById('btnSettings'); return b ? b.getBoundingClientRect().bottom - ph.getBoundingClientRect().top + 0.15 * u : 0.15 * rootH; })();\n  sheetMax = Math.max(handleH + tabsH + verH + 2, P.tab === 2 && mxFull ? rootH : P.sheetOverlap ? rootH - coverTop : rootH * (P.tab === 2 ? 0.5 : 0.4));")
+  .replace("card2.querySelector('#uiOver').onclick = () => { P.sheetOverlap = !P.sheetOverlap; save(); prefs(); applySheet(); };", "card2.querySelector('#uiOver').onclick = () => { P.sheetOverlap = !P.sheetOverlap; save(); prefs(); layout(); applySheet(); };")
+  .replace("'<b>UI</b><div class=\"row\"><div class=\"l\">Swipe-up window overlaps the home screen<small>' + (P.sheetOverlap ? 'ON: slides over it, the home screen keeps its size' : 'OFF: the home screen shrinks to make room')", "'<b>UI</b><div class=\"row\"><div class=\"l\">Swipe-up window covers the home screen<small>' + (P.sheetOverlap ? 'ON: opens over the whole home screen, up to the top bar' : 'OFF: opens partway, the home screen shrinks to make room')")
   // melody pack (src/melody-pack.mjs): after the built-in presets, beat 0 = exact ms pairs, kept as they are
   .replace("  ['Charge!', 160, [[3,1],[6,1],[8,1],[10,2],[8,1],[10,4]]]];", "  ['Charge!', 160, [[3,1],[6,1],[8,1],[10,2],[8,1],[10,4]]],\n" + PACK.map(m => '  [' + JSON.stringify(m.name) + ', 0, ' + JSON.stringify(m.notes) + ']').join(',\n') + '];')
   .replace('<div class="pills" id="melPresets"></div>', '<div class="pills" id="melPresets"></div><div class="secTitle neonL" style="font-size:12px;text-align:center;margin-top:8px">MELODY PACK</div><div class="pills" id="melPack"></div>')
@@ -59,6 +64,8 @@ html = html.split(BRAND_OLD).join(BRAND_NEW)
   .replace(/Refloat Glow/g, 'RF Glow');
 if (!html.includes('SETTINGS › BOARD STYLE') || !html.includes('DATA and BOARD STYLE are in Settings') || html.includes("[4, ['pgStyle']]")) throw new Error('app: BOARD STYLE tour page was not moved to Settings');
 if (!PACK.every(m => html.includes(JSON.stringify(m.name) + ', 0, ' + JSON.stringify(m.notes))) || !html.includes('if (!beat) seq.forEach') || !html.includes("(beat ? $('melPresets') : $('melPack')).appendChild(d)") || !html.includes("$('melPack').innerHTML = ''") || !html.includes('id="melPack"')) throw new Error('app: melody pack was not added to the presets');
+if (!html.includes('P.sheetOverlap ? rootH - coverTop') || !html.includes('prefs(); layout(); applySheet(); };') || !html.includes('Swipe-up window covers the home screen')) throw new Error('app: swipe-up cover setting was not updated');
+if (!html.includes('P.sheetOverlap ? rootH - coverTop')) throw new Error('app: swipe-up cover height was not applied');
 if (!html.includes('P.sheetOverlap = true; P.sheetOverlapV2 = true;')) throw new Error('app: swipe-up cover default was not applied');
 if (!html.includes('New RF Glow releases: gear icon › PACKAGE.')) throw new Error('app naming: the UPDATES tour page was not changed');
 if (html === before || /Refloat Glow|REFLOAT GLOW|>GLOW</.test(html)) throw new Error('app naming: something was not renamed');

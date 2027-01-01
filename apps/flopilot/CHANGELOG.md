@@ -844,8 +844,11 @@ the board's own settings and features the way RF Glow's screen does.
   it and updates the field. CLOSE or a tap outside closes it without a
   change. Same saved picture per tile as before. Onboarding Tour checked:
   "hold a tile to pick its picture" still fits; no change.
-- The swipe-up window covers the home screen by default now (Settings ›
-  PREFERENCES › UI › "Swipe-up window overlaps the home screen" on): it
-  slides over the home screen, which keeps its size. Turned on once for
+- The swipe-up window covers the home screen now: with Settings ›
+  PREFERENCES › UI › "Swipe-up window covers the home screen" on (the
+  default, renamed from "overlaps"), it opens over the whole home screen up
+  to just under the top bar (board name, battery and buttons stay
+  reachable), on every tab, instead of 40 % (50 % on MIXER). Off: opens
+  partway and the home screen shrinks, as before. Turned on once for
   existing riders too; turning it off stays off. App only; the RF Glow
-  package keeps its own default.
+  package keeps its own behavior.
