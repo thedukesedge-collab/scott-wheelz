@@ -105,6 +105,7 @@ snd = new Sound(link, m => (warn = m)); clearInterval(snd.timer);
 sent.length = 0; run(snd, 100); stats(69, 50);
 run(snd, 100);
 assert.deepEqual(repl(), ['fp-d']);
+print('32.199501 [refloat] Error: Unknown command received: 133');  // a package log line in between: ignored
 print('***\tError: variable_not_bound fp-d');
 for (const [k, mark] of [[0, 'fpi1'], [1, 'fpi2'], [2, 'fpok']]) {
   run(snd, REPL_GAP + 50);

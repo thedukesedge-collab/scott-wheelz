@@ -863,3 +863,22 @@ the board's own settings and features the way RF Glow's screen does.
   TABS) don't show in the menu. New src/settingsmenu.js. Onboarding Tour
   checked: its Settings pages name the gear and the page (RIDE, UPDATES,
   WATCHDOG...), which still fits; no change.
+- Fixes from riding tests (user, 2026-12-31):
+  - Horn "could not start ... Unknown command received: 133" on a board
+    with an older RF Glow 1.3: the jump log checker asked every RF Glow
+    board for command 133 (JUMP_LOG); an older package printed an error
+    on the board's console, and the horn's start-up check read that line
+    as its answer. Now the jump log is only asked for on packages that
+    have it (1.2.3 rf263+, 1.3 rf36+), and the horn check ignores console
+    lines that aren't REPL answers ("> ..." or "*** Error"). Test added.
+  - PITCH side view too small with the board on its tail (41 % at 80 deg,
+    from rf258's shrink to keep clear of the PITCH text): the drawing now
+    moves up into the free space above and shrinks only as needed (78 %
+    at 80 deg), still clear of the text. Also in the RF Glow simulator.
+  - CHOIR: ADD BOARD needed several taps: the window rebuilt itself every
+    second and a tap during a rebuild was lost; it now rebuilds only when
+    something changed. The board list (SEARCH FOR BOARD) rebuilt and
+    re-sorted on every signal update, with the same problem and rows
+    moving under the finger: it now keeps its order (last used first,
+    then as found) and only updates the signal in place. When adding a
+    CHOIR board, the main board and the other CHOIR board aren't offered.

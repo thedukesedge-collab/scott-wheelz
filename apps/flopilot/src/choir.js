@@ -261,7 +261,7 @@ export function initChoir(link, toast) {
     const cast = [0, 1, 2].filter(k => bs[k].on && partOf(k) >= 0);
     const can = !bad.length && cast.length && cast.every(ready);
     const missing = sg.parts.map((p, i) => i).filter(i => ![0, 1, 2].some(k => bs[k].on && partOf(k) === i)).map(i => sg.parts[i].name);
-    wrap.querySelector('#fcBody').innerHTML = rows
+    const html = rows
       + '<div class="row"><div class="btn" id="fcSwap">⇅ ROTATE PARTS</div></div>'
       + '<div class="song"><div class="pick"><span class="ar" id="fcPrevSong">‹</span><div class="mid"><b>♪ ' + esc(sg.title) + '</b><small>' + esc(sg.by) + ' · ' + (len() / 1000).toFixed(1) + ' s · ' + sg.parts.length + ' parts · ' + (si + 1) + ' / ' + SONGS.length + '</small></div><span class="ar" id="fcNextSong">›</span></div>'
       + (bad.length ? '<div class="warn">Phone preview only: ' + esc(bad.join('; ')) + '. Notes are never cut to fit.</div>' : '')
@@ -273,6 +273,12 @@ export function initChoir(link, toast) {
       + timing()
       + '<div class="note">Boards stopped (READY) with nobody on them only: a board that starts rolling, gets stepped on or drops its link stops the song on every board. Two notes of the same pitch in a row get a tiny re-start, so they sound as two. Keep this window open while it plays.</div>'
       + '<div class="row"><div class="btn" id="fcClose">CLOSE</div></div>';
+    // rebuild only when something changed: the window refreshes every second for board status,
+    // and a tap that landed during a rebuild was lost (ADD BOARD needed several taps)
+    const body = wrap.querySelector('#fcBody');
+    if (body.dataset.html === html) return;
+    body.dataset.html = html;
+    body.innerHTML = html;
     const $ = id => wrap.querySelector('#' + id);
     wrap.querySelectorAll('.bd').forEach(r => r.onclick = e => {
       const k = +r.dataset.k;
@@ -293,7 +299,8 @@ export function initChoir(link, toast) {
   async function addBoard(x) {
     let last = null;
     try { last = JSON.parse(localStorage.getItem(SAVED[x.k]) || 'null'); } catch (e) {}
-    const dev = await searchBoard({ lastId: last && last.deviceId, toast });
+    // the main board and the other CHOIR board aren't offered
+    const dev = await searchBoard({ lastId: last && last.deviceId, toast, exclude: [link.deviceId, ...extra.filter(e => e && e !== x && e.id).map(e => e.id)].filter(Boolean) });
     if (dev) await connect(x, dev);
   }
   let tick = null;

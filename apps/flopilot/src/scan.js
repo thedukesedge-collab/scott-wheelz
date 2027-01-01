@@ -58,7 +58,8 @@ function bars(rssi) {
 }
 
 // resolves { deviceId, name } or null (closed)
-export function searchBoard({ lastId, toast }) {
+// exclude: device ids not to offer (the main board when adding a CHOIR board, boards already in it)
+export function searchBoard({ lastId, toast, exclude = [] }) {
   return new Promise(resolve => {
     if (!document.getElementById('fpScanCss')) {
       const st = document.createElement('style'); st.id = 'fpScanCss'; st.textContent = css; document.head.appendChild(st);
@@ -71,11 +72,15 @@ export function searchBoard({ lastId, toast }) {
     document.body.appendChild(wrap);
     const $ = id => wrap.querySelector('#' + id);
     const found = new Map();  // id -> { name, rssi, nus, seen }
+    let order = 0, shownSig = '';
     let all = false, scanning = false, timer = null, done = false;
 
+    // The list is rebuilt only when boards appear / go or a name changes, and keeps its order
+    // (last used first, then as found): rebuilding it on every signal update (and re-sorting by
+    // signal) swallowed taps and moved rows under the finger. Signal bars update in place.
     const draw = () => {
-      const list = [...found.entries()].filter(([, d]) => all ? d.name || d.nus : d.nus)
-        .sort((a, b) => (b[0] === lastId) - (a[0] === lastId) || b[1].rssi - a[1].rssi);
+      const list = [...found.entries()].filter(([id, d]) => !exclude.includes(id) && (all ? d.name || d.nus : d.nus))
+        .sort((a, b) => (b[0] === lastId) - (a[0] === lastId) || a[1].seen - b[1].seen);
       $('fsSub').innerHTML = scanning ? '<span class="radar"></span>SCANNING…' : (list.length ? 'TAP YOUR BOARD' : 'SCAN FINISHED');
       $('fsAll').classList.toggle('on', all);
       if (!list.length) {
@@ -84,6 +89,18 @@ export function searchBoard({ lastId, toast }) {
         return;
       }
       const nm = names();
+      const sig = list.map(([id, d]) => id + '|' + (nm[id] || d.name) + '|' + d.nus).join(',');
+      if (sig === shownSig && $('fsList').querySelector('[data-id]')) {
+        // same boards: only the signal numbers and bars change, in place
+        list.forEach(([id, d]) => {
+          const row = $('fsList').querySelector('[data-id="' + id + '"]');
+          if (!row) return;
+          const sm = row.querySelector('small'); if (sm) sm.textContent = (nm[id] && d.name ? d.name + ' · ' : '') + (d.nus ? 'VESC EXPRESS' : 'OTHER DEVICE') + ' · ' + d.rssi + ' dBm';
+          const b0 = row.firstElementChild; if (b0 && b0.outerHTML !== bars(d.rssi)) { const t = document.createElement('div'); t.innerHTML = bars(d.rssi); if (t.firstElementChild) b0.replaceWith(t.firstElementChild); }
+        });
+        return;
+      }
+      shownSig = sig;
       $('fsList').innerHTML = list.map(([id, d]) => '<div class="dev" data-id="' + id + '">' + bars(d.rssi)
         + '<div class="n">' + escape(nm[id] || d.name || 'VESC BOARD') + (id === lastId ? '<span class="tag">LAST USED</span>' : '')
         + '<small>' + escape(nm[id] && d.name ? d.name + ' · ' : '') + (d.nus ? 'VESC EXPRESS' : 'OTHER DEVICE') + ' · ' + d.rssi + ' dBm</small></div>'
@@ -99,7 +116,7 @@ export function searchBoard({ lastId, toast }) {
         if (v === null) return;
         if (v.trim()) nm2[id] = v.trim().slice(0, 24); else delete nm2[id];
         try { localStorage.setItem(NAMES, JSON.stringify(nm2)); } catch (e2) {}
-        draw();
+        shownSig = ''; draw();
       });
     };
     const escape = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -118,7 +135,7 @@ export function searchBoard({ lastId, toast }) {
           const id = r.device.deviceId;
           const nus = (r.uuids || []).some(u => u.toLowerCase().startsWith('6e400001'));
           const old = found.get(id);
-          found.set(id, { name: r.localName || r.device.name || (old && old.name) || '', rssi: r.rssi ?? -99, nus: nus || !!(old && old.nus) });
+          found.set(id, { name: r.localName || r.device.name || (old && old.name) || '', rssi: r.rssi ?? -99, nus: nus || !!(old && old.nus), seen: old ? old.seen : ++order });
           drawSoon();
         });
         timer = setTimeout(() => { stop().then(draw); }, SCAN_MS);
@@ -131,8 +148,8 @@ export function searchBoard({ lastId, toast }) {
     const drawSoon = () => { if (!pending) { pending = true; setTimeout(() => { pending = false; if (!done) draw(); }, 250); } };
     const finish = async v => { if (done) return; done = true; await stop(); wrap.remove(); resolve(v); };
 
-    $('fsAll').onclick = () => { all = !all; draw(); };
-    $('fsAgain').onclick = () => { found.clear(); scan(); };
+    $('fsAll').onclick = () => { all = !all; shownSig = ''; draw(); };
+    $('fsAgain').onclick = () => { found.clear(); shownSig = ''; scan(); };
     $('fsClose').onclick = () => finish(null);
     wrap.onclick = e => { if (e.target === wrap) finish(null); };
     draw();

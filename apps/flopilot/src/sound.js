@@ -118,6 +118,10 @@ export class Sound {
   onPrint(text) {
     const w = this.waitReply;
     if (!w) return;
+    // the console also carries the package's own log lines ("32.19 [refloat] Error: ..."); only a
+    // REPL answer is ours: a result ("> ...") or a Lisp error ("***\tError: ..."). Anything else is
+    // left alone: the wait's timeout still catches a real failure.
+    if (!/^\s*(>|\*\*\*)/.test(text)) return;
     if (w.tag === 'probe') {
       // "> 1": installed this boot with its watchdog running; else (not bound, 0): install
       this.waitReply = null;

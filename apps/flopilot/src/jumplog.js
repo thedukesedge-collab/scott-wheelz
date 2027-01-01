@@ -7,6 +7,7 @@
 // First step toward landing behavior: it only reads. Nothing is ever written
 // to the board except the download requests.
 import { Reader } from './vesc.js';
+import { rfNumber } from './compat.js';
 
 const LS = 'fpJumps', KEEP = 30;
 export const JL = { F_PADS: 3, F_SLIP: 4, F_AIR: 8, F_RUN: 16 };
@@ -181,7 +182,13 @@ export function initJumpLog(l, toastFn) {
   };
   setInterval(() => {
     const b = link.board;
-    const ok = !!(b && link.live && !link.installing && b.comms === 'ready' && b.pkg && b.pkg.name === 'Refloat Glow');
+    // only packages that have the jump log (RF Glow 1.2.3 rf263+, 1.3 rf36+): asking an older one
+    // made Refloat print "Unknown command received: 133" on the board's console, which broke the
+    // horn's start-up check (it reads the same console)
+    const n = b && b.pkg ? rfNumber(b.pkg.version) : null;
+    const has = n !== null && n >= (b.line === '1.3' ? 36 : 263);
+    const ok = !!(b && link.live && !link.installing && b.comms === 'ready' && b.pkg && b.pkg.name === 'Refloat Glow' && has);
+    if (b && b.pkg && b.pkg.name === 'Refloat Glow' && !has && status !== 'old') { status = 'old'; if (page) draw(); }
     if (b !== board) { board = b; unanswered = 0; dl = null; done = new Set(); status = 'wait'; if (b) b.onJump = h => onReply(b, h); }
     if (!ok) { if (page) draw(); return; }
     if (dl) {  // a chunk that got no answer: ask again, give up after 3 tries

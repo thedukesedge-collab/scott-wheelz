@@ -25,12 +25,13 @@ export function addRideModes(html) {
   // the rider's BOARD STYLE board, drawn into the tile pictures / stance view
   html = swap(html,
     `function drawPitch() {
-  const ctx = ctxPitch, s = pitchS; ctx.clearRect(0, 0, s, s);
-  const sc = s * 0.88 / 200 * Math.min(1, 0.4 / Math.max(0.01, Math.abs(Math.sin(S.pitch * Math.PI / 180)))), uu = 1 / sc, flip = P.flip ? -1 : 1;`,
+  const ctx = ctxPitch, s = pitchS; ctx.clearRect(0, 0, s, s);`,
     `window.__drawBoard = (c, sz, a) => drawPitch(c, sz, a);
 function drawPitch(cx, sz, pit) {  // RIDE MODES: cx / sz / pit = draw the board into another canvas
-  const ctx = cx || ctxPitch, s = sz || pitchS, PIT = pit === undefined ? S.pitch : pit; ctx.clearRect(0, 0, s, s);
-  const sc = s * 0.88 / 200 * Math.min(1, 0.4 / Math.max(0.01, Math.abs(Math.sin(PIT * Math.PI / 180)))), uu = 1 / sc, flip = P.flip ? -1 : 1;`);
+  const ctx = cx || ctxPitch, s = sz || pitchS, PIT = pit === undefined ? S.pitch : pit; ctx.clearRect(0, 0, s, s);`);
+  html = swap(html,
+    `kk = Math.max(0.01, Math.abs(Math.sin(S.pitch * Math.PI / 180)));`,
+    `kk = Math.max(0.01, Math.abs(Math.sin(PIT * Math.PI / 180)));`);
   html = swap(html,
     "  ctx.save(); frame(S.balance); railPath(ctx); ctx.lineWidth = 2 * uu; ctx.strokeStyle = '#6a4a9e'; ctx.stroke(); ctx.restore();\n  // board\n  ctx.save(); frame(S.pitch);",
     "  if (!cx) { ctx.save(); frame(S.balance); railPath(ctx); ctx.lineWidth = 2 * uu; ctx.strokeStyle = '#6a4a9e'; ctx.stroke(); ctx.restore(); }\n  // board\n  ctx.save(); frame(PIT);");
