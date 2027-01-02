@@ -53,7 +53,7 @@ const TORQUE_ICON = (() => {
 ic.brake = brakingIcon();
 ic.torque = TORQUE_ICON;
 const icoFor = (k, v) => (k === 'carve' ? truckSvg(v) : svg(k));
-// SAFETY RULE: every slider is a whole step from -15 to +15. 0 = the baseline (center) = the
+// SAFETY RULE: every slider is a whole step from -15 to +15 (shown that way). 0 = the baseline (center) = the
 // board's own default tune (BASES below). Each setting = center + steps x step, clamped to fixed,
 // checked safe limits [lo, hi] inside Refloat's own ranges (settings.xml): no step can go past them.
 // Steps and limits (2026-12-28) cover what the Float package Tune Archive's tunes actually use.
@@ -70,7 +70,7 @@ const S = [
   ['stance','STANCE ANGLE','Nose down','Nose up','Constant Tiltback (°)',[['tiltback_constant',0.3,-4.5,4.5]],1], // archive -1.5-4.5; Refloat -10-10
   ['btilt','BRAKE TILT','Less','More','Brake Tilt Strength',[['braketilt_strength',0.334,0,10]],2]   // archive 0-10; Refloat 0-20
 ];
-// the board's own default tune = slider 15 ("STOCK"). Brake tilt has no negative side, so its
+// the board's own default tune = slider 0 (shown as 0, the middle line). Brake tilt has no negative side, so its
 // middle is 5 (half of the 0-10 the archive uses) on every board.
 const BASES = {
   'REFLOAT STOCK':        { kp: 20, kp2: 0.6, atr_strength_up: 1,   atr_strength_down: 0.5, turntilt_strength: 4,   kp_brake: 1,   kp2_brake: 1,   torquetilt_strength: 0.1,  tiltback_constant: 0, braketilt_strength: 5 },
@@ -78,7 +78,7 @@ const BASES = {
   'FUNWHEEL X7':          { kp: 30, kp2: 0.9, atr_strength_up: 0.7, atr_strength_down: 0.7, turntilt_strength: 4,   kp_brake: 1,   kp2_brake: 1,   torquetilt_strength: 0.07, tiltback_constant: 0, braketilt_strength: 5 },
   'FLOATWHEEL ATOM':      { kp: 18, kp2: 0.4, atr_strength_up: 1.2, atr_strength_down: 0.8, turntilt_strength: 2,   kp_brake: 1.2, kp2_brake: 1.2, torquetilt_strength: 0.1,  tiltback_constant: 0, braketilt_strength: 5 }
 };
-const BASE_NOTE = { 'REFLOAT STOCK': 'Refloat stock', 'FLOATWHEEL ADV': 'Floatwheel XRV / GTV / PintV default', 'FUNWHEEL X7': 'Funwheel X7 default', 'FLOATWHEEL ATOM': 'Floatwheel Atom default' };
+const BASE_NOTE = { 'REFLOAT STOCK': 'Refloat default', 'FLOATWHEEL ADV': 'Floatwheel XRV / GTV / PintV default', 'FUNWHEEL X7': 'Funwheel X7 default', 'FLOATWHEEL ATOM': 'Floatwheel Atom default' };
 // which board: your pick for this board, else a guess from the controller's hardware name
 const boardId = () => { const l = window.RF_LINK; return (l && l.live && (l.deviceId || l.name)) || 'demo'; };
 function autoBase() {
@@ -94,8 +94,10 @@ const LIM = 15, clampV = (p, x) => Math.max(p[2], Math.min(p[3], x));
 const real = (p, v) => +clampV(p, center(p[0]) + v * p[1]).toFixed(4);
 const rng = s => s[5].map(p => p[0] + ' ' + fmtD(real(p, -LIM), s[6]) + '–' + fmtD(real(p, LIM), s[6]))[0];
 const fmtD = (x, d) => (+x.toFixed(d)).toString();
-// shown numbers: 0..30 with the stock value at 15 (no negatives); only STANCE ANGLE keeps -15..+15 around level
-const dsp = (k, v) => k === 'stance' ? sg(v) : String(v + LIM);
+// shown numbers (user, 2027-01-01): 0 = your board's default tune, +1 / -1 ... up to +15 / -15 on
+// every slider (stance: 0 = level). The scale is the same on every tune, so a softer tune's
+// own values read below 0 and a stiffer one's above.
+const dsp = (k, v) => sg(v);
 const sg = v => v > 0 ? '+' + v : v < 0 ? '−' + (-v) : '0';
 const TG = [
   ['QUICKSTOP','Tilt the tail down at very low speed to stop','enable_quickstop',''],
@@ -170,7 +172,15 @@ const uName = s => SIM().P.tunes[s];
 const uBase = s => {  // a saved tune = the board's settings when it was saved
   const t = live() && window.RF_TUNES && window.RF_TUNES.get ? window.RF_TUNES.get(s) : null;
   if (t && t.settings) return fromSettings(t.settings);
-  return st.user[s] || (st.user[s] = mk(Object.assign({}, REF), [1,0,0,0,0], 1));
+  // no settings for it on this phone (DEMO's sample tunes): a sample tune sits where a tune of
+  // that kind would (user, 2027-01-01: CHILL below stock, TRAIL above it, not every tune at 15)
+  // (an all-15 entry is one made automatically before, not a tune the rider saved)
+  const u = st.user[s];
+  if (u && !u.demoV && S.some(x => (u.v[x[0]] || 0) !== 0)) return u;
+  const kind = live() ? null : PRESET_OLD[(uName(s) || '').toUpperCase()];  // a real board: never guessed
+  const v = kind ? clone(kind[2].v) : Object.assign({}, REF);
+  if (!u || !u.demoV || JSON.stringify(u.v) !== JSON.stringify(v)) st.user[s] = Object.assign(mk(v, kind ? clone(kind[2].t) : [1,0,0,0,0], kind ? kind[2].pb : 1), { demoV: 1 });
+  return st.user[s];
 };
 // one tile per saved tune (MY TUNES slots 1-4), then MY TUNES itself (save / manage tunes)
 const SLOTS = [1, 2, 3, 4];
@@ -364,19 +374,65 @@ const place = (px, anim) => { TK.style.transition = anim ? 'transform .45s cubic
 const dot = () => SV('dots').querySelectorAll('i').forEach((e, i) => { e.classList.toggle('on', i === pg); const t = TK.children[i]; if (t) e.style.setProperty('--dc', t.style.getPropertyValue('--c') || '#b14cff'); });
 const nm = k => PRESET[k] ? k : nameOf(k);
 function setActive(k) { const P = SIM().P; st.active = k; P.activeTune = k[0] === 'u' ? +k.slice(1) : 0; st.pat = P.activeTune; SIM().save(); persist(); list(); }
+// ---- APPLY WHEN STOPPED (user, 2027-01-01) ----
+// On: a tune picked or saved while riding waits, and goes to the board once it's stopped
+// (not balancing), nobody is on the footpads and the wheel isn't turning, for 2 s in a row.
+// The newest request replaces an older one; OFF or CANCEL drops it; so does losing the board
+// (and leaving the app). The write itself is the usual stopped-only write, so it can never
+// happen while riding.
+const IDLE_MS = 2000, IDLE_MPS = 0.3;
+let queued = null;  // { label, fn, since }
+const rmBoard = () => { const l = window.RF_LINK; return l && l.live ? l.board : null; };
+const riding = () => { const b = rmBoard(); return !!(b && b.pkgState === 3); };
+function idleNow(b) {
+  if (!b || b.pkgState === 3 || b.fpState) return false;
+  if (Date.now() - (b.lastRt || 0) > 1500) return false;
+  const v = b.vals || {};
+  return !(Number.isFinite(v.speedMs) && Math.abs(v.speedMs) > IDLE_MPS);
+}
+// run fn (returns '' or why it couldn't) now, or queue it while riding with the option on
+function applyOrQueue(label, fn) {
+  if (st.autoApply && riding()) {
+    queued = { label, fn, since: 0 };
+    say(label + ': will apply when you stop');
+    if (SV('shEdit') && SV('shEdit').offsetParent) draw();
+    return '';
+  }
+  return fn();
+}
+function dropQueued(why) { if (!queued) return; const l = queued.label; queued = null; if (why) say(l + ': ' + why); if (SV('shEdit') && SV('shEdit').offsetParent) draw(); }
+setInterval(() => {
+  if (!queued) return;
+  if (!st.autoApply) { dropQueued('not applied (APPLY WHEN STOPPED is off)'); return; }
+  const b = rmBoard();
+  if (!b) { dropQueued('not applied (board disconnected)'); return; }
+  if (!idleNow(b)) { queued.since = 0; return; }
+  if (!queued.since) { queued.since = Date.now(); return; }
+  if (Date.now() - queued.since < IDLE_MS) return;
+  const q = queued; queued = null;
+  const e = q.fn();
+  if (e) say(q.label + ': ' + e);
+  else if (b.pkg && b.pkg.name === 'Refloat Glow') {  // a short chirp through the motor: the new tune is on (RF Glow live tone, READY only)
+    try { [7, 10, 0].forEach((lv, i) => setTimeout(() => b.app([125, lv]), i * 120)); } catch (err) {}
+  }
+  if (SV('shEdit') && SV('shEdit').offsetParent) draw();
+}, 250);
+window.__rmQueued = () => (queued ? queued.label : '');
+window.__rmApplyOrQueue = applyOrQueue;  // for automated checks
+
 function ride(k) {
   if (k === 'cur') { say(refloatOn() ? 'CUSTOM is the tune on your board now: hold it to adjust' : 'Tuning needs Refloat or Refloat Glow on the board'); return; }
   if (st.active === k) return;
   if (isA(k)) {  // the archive tune (start from stock, your motor / safety kept) + your tweaks on this tile
     if (!live()) { setActive(k); say(nm(k) + ' active'); return; }
-    const e = window.RF_ARCH.apply(st.arch[k.slice(1)], changedVals(cfg(k), base(k)), nm(k), ok => { if (ok) setActive(k); });
+    const e = applyOrQueue(nm(k), () => window.RF_ARCH.apply(st.arch[k.slice(1)], changedVals(cfg(k), base(k)), nm(k), ok => { if (ok) setActive(k); }));
     if (e) say(e);
     return;
   }
   if (live()) {
     // a saved tune: MY TUNES' own apply (the whole tune); a ride mode: only its settings
-    if (k[0] === 'u') { window.RF_TUNES.apply(+k.slice(1), nm(k)); return; }
-    const e = window.RF_MODES.apply(modeVals(cfg(k)), k, ok => { if (ok) setActive(k); });
+    if (k[0] === 'u') { applyOrQueue(nm(k), () => { window.RF_TUNES.apply(+k.slice(1), nm(k)); return ''; }); return; }
+    const e = applyOrQueue(k, () => window.RF_MODES.apply(modeVals(cfg(k)), k, ok => { if (ok) setActive(k); }));
     if (e) say(e);
     return;
   }
@@ -491,7 +547,7 @@ function rowHTML(s, pre, d) {
   return '<div class="ico">' + icoFor(k, val) + '</div><div class="bd"><div class="nm"><span>' + s[1] + '</span>'
     + (isA(cur) ? '<u class="tlu">' + esc(tuneTag()) + ' ' + dsp(k, dv) + '</u>' : val === dv ? '' : '<u>' + (pre ? 'DEFAULT ' : 'SAVED ') + dsp(k, dv) + '</u>') + '<i>' + dsp(k, val) + '</i></div>'
     + '<div class="rsl"><div class="cells">' + cells(k, val, dv) + '</div><input type="range" min="' + -LIM + '" max="' + LIM + '" step="1" value="' + val + '" data-k="' + k + '"></div>'
-    + '<div class="ends"><span>' + s[2] + '</span><span>' + (k === 'stance' ? 'LEVEL' : 'STOCK') + '</span><span>' + s[3] + '</span></div>'
+    + '<div class="ends"><span>' + s[2] + '</span><span>' + (k === 'stance' ? 'LEVEL' : '') + '</span><span>' + s[3] + '</span></div>'
     + '<div class="lim">' + s[4] + ' · ' + rng(s).replace(/^\S+ /, '') + ' · now <em>' + fmtD(real(s[5][0], val), s[6]) + '</em>' + (isA(cur) ? tuneReal(s) : '') + '</div>'
     + (k === 'stance' ? '<canvas id="stC" width="240" height="120"></canvas>' : '') + '</div>';
 }
@@ -509,11 +565,11 @@ function bindRows(pre, d) {
     e.onchange = () => draw();
   });
 }
-function drawBase() {  // what slider 15 ("STOCK") is: this board's default tune; tap to change
+function drawBase() {  // what 0 on the sliders is: this board's default tune; tap to change
   const e = SV('shBase'); if (!e) return;
   const b = baseName(), own = (st.bases || {})[boardId()];
-  e.innerHTML = 'STOCK = <em>' + BASE_NOTE[b] + '</em>' + (own ? '' : ' (auto)') + ' ›';
-  e.onclick = () => { const k = Object.keys(BASES), n = k[(k.indexOf(b) + 1) % k.length]; st.bases = st.bases || {}; st.bases[boardId()] = n; persist(); w = clone(cfg(cur)); draw(); say('Stock = ' + BASE_NOTE[n] + ': the sliders now center on it'); };
+  e.innerHTML = '0 = <em>' + BASE_NOTE[b] + '</em>' + (own ? '' : ' (auto)') + ' ›';
+  e.onclick = () => { const k = Object.keys(BASES), n = k[(k.indexOf(b) + 1) % k.length]; st.bases = st.bases || {}; st.bases[boardId()] = n; persist(); w = clone(cfg(cur)); draw(); say('0 = ' + BASE_NOTE[n] + ': the sliders now center on it'); };
 }
 function draw() {
   drawBase(); drawImg();
@@ -534,7 +590,15 @@ function draw() {
   SV('shRm').style.display = isA(cur) ? '' : 'none';
   if (isA(cur)) { const m = modded(cur); SV('shTtl').innerHTML = esc(nameOf(cur).toUpperCase()) + (m ? '<span class="mod">TWEAKED</span>' : ''); }
   SV('shNote').textContent = isA(cur) ? 'Orange line = where ' + nameOf(cur) + ' itself sits · DEFAULT takes your tweaks off · your motor calibration and safety settings stay yours · saved only when the board is stopped' : pre ? 'DEFAULT puts this mode back to how it came · saved only when the board is stopped' : cur === 'cur' ? 'CUSTOM = the tune on your board now: SAVE changes it on the board (stopped only) · to keep it as a tune, hold an empty slot in MY TUNES' : 'Your own tune: faint dot = how it was saved · saved only when the board is stopped';
+  drawAuto();
   preview();
+}
+function drawAuto() {
+  const e = SV('shAuto'); if (!e) return;
+  e.innerHTML = '<div class="tg" style="border-top:none"><div>APPLY WHEN STOPPED<small>Picked or saved while riding? It goes to the board once you stop and step off</small></div><div class="sw' + (st.autoApply ? ' on' : '') + '" id="shAutoSw"></div></div>'
+    + (queued ? '<div class="note" style="color:#39ff7a">Waiting to apply ' + esc(queued.label) + ' when stopped · <u id="shAutoX" style="cursor:pointer">CANCEL</u></div>' : '');
+  SV('shAutoSw').onclick = () => { st.autoApply = !st.autoApply; persist(); if (!st.autoApply) dropQueued('not applied (APPLY WHEN STOPPED is off)'); drawAuto(); };
+  if (SV('shAutoX')) SV('shAutoX').onclick = () => dropQueued('cancelled');
 }
 function preview() {  // small side view for STANCE ANGLE only: your BOARD STYLE, nose / tail labeled
   const c = SV('stC'); if (!c || !w || !window.__drawBoard) return;
@@ -591,14 +655,15 @@ SV('shSave').onclick = () => {
   if (isA(cur)) {  // archive tile: keep the tweaks; the tile you're on goes to the board too (stopped only)
     const id = cur.slice(1), keep = () => { st.arch[id].w = modded2(w, base(cur)) ? clone(w) : undefined; persist(); draw(); };
     if (st.active !== cur || !live()) { keep(); say(nameOf(cur) + ' saved'); return; }
-    const e = window.RF_ARCH.apply(st.arch[id], changedVals(w, base(cur)), nameOf(cur) + ' saved', ok => { if (ok) keep(); });
+    const vals = changedVals(w, base(cur));
+    const e = applyOrQueue(nameOf(cur), () => window.RF_ARCH.apply(st.arch[id], vals, nameOf(cur) + ' saved', ok => { if (ok) keep(); }));
     if (e) say(e);
     return;
   }
   if (live() && cur === 'cur') {  // CUSTOM: only what you changed, straight to the board (stopped only)
     const vals = changedVals(w, base(cur));
     if (!Object.keys(vals).length) { say('Nothing changed'); return; }
-    const e = window.RF_MODES.apply(vals, 'CUSTOM', ok => { if (ok) setTimeout(() => { w = clone(cfg(cur)); draw(); }, 600); });
+    const e = applyOrQueue('CUSTOM', () => window.RF_MODES.apply(vals, 'CUSTOM', ok => { if (ok) setTimeout(() => { w = clone(cfg(cur)); draw(); }, 600); }));
     if (e) say(e);
     return;
   }
@@ -606,11 +671,11 @@ SV('shSave').onclick = () => {
     const pre = !!PRESET[cur], d = pre ? st.modes[cur] : base(cur), vals = pre ? modeVals(w) : changedVals(w, d), on = st.active === cur;
     const keep = () => { if (pre) st.modes[cur] = clone(w); else if (window.RF_TUNES.patch) window.RF_TUNES.patch(+cur.slice(1), vals); persist(); draw(); };
     if (!on) { keep(); say((pre ? cur : nm(cur)) + ' saved'); return; }
-    const e = window.RF_MODES.apply(vals, (pre ? cur : nm(cur)) + ' saved', ok => { if (ok) keep(); });  // the tune you're on: to the board too (stopped only)
+    const e = applyOrQueue(pre ? cur : nm(cur), () => window.RF_MODES.apply(vals, (pre ? cur : nm(cur)) + ' saved', ok => { if (ok) keep(); }));  // the tune you're on: to the board too (stopped only)
     if (e) say(e);
     return;
   }
-  if (PRESET[cur]) st.modes[cur] = clone(w); else st.user[slotOf(cur)] = clone(w); persist(); say((PRESET[cur] ? cur : nameOf(cur)) + ' saved'); draw(); };
+  if (PRESET[cur]) st.modes[cur] = clone(w); else { const c = clone(w); delete c.demoV; st.user[slotOf(cur)] = c; } persist(); say((PRESET[cur] ? cur : nameOf(cur)) + ' saved'); draw(); };
 setInterval(() => { if (SV('shEdit').offsetParent) preview(); }, 600);  // follows BOARD STYLE changes
 // ---- EDIT TUNE: a neon color wheel (2026-12-28) ----
 const hex2 = n => Math.round(n).toString(16).padStart(2, '0');

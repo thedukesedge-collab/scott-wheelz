@@ -290,8 +290,11 @@ package rf194** (user flashed twice in a row from the app). From here on:
 - No copyrighted song melodies in the package (public-domain or original only).
 - The user takes no credit and makes no money from this project.
 - Ride modes / tune sliders (user, 2026-12-15/16): every slider is 31 whole
-  steps, no percentages and no negative numbers shown: 0 to 30 with the stock
-  baseline at 15. Only STANCE ANGLE shows -15 to +15 (0 = level). Each setting
+  steps, no percentages. (user, 2027-01-01) Shown as -15 to +15 on every
+  slider: 0 = the board's default tune (stance: 0 = level), +1 / -1 ... from
+  there; no "STOCK" word, only the middle marker. The scale is the same on
+  every tune, so a tune's own values sit where they really are (a soft tune
+  below 0, a stiff one above). (Before: 0 to 30 with the baseline at 15.) Each setting
   has its own step size, and the -15 / +15 ends must be checked safe limits
   inside Refloat's own ranges; nothing a slider does may go past them. Applies
   to every slider of this kind, now and later. RIDE MODES are in FloPilot
@@ -299,9 +302,14 @@ package rf194** (user flashed twice in a row from the app). From here on:
   (user, 2026-12-28) The baseline at 15 is the BOARD'S OWN default tune
   (Refloat stock, Floatwheel XRV / GTV / PintV, Funwheel X7, Floatwheel Atom;
   guessed from the hardware name, rider can change it), not always Refloat
-  stock. Ranges cover what the Float package Tune Archive's tunes use, clamped
+  stock. (That baseline is now shown as 0.) Ranges cover what the Float package Tune Archive's tunes use, clamped
   to fixed checked limits inside Refloat's ranges (tests: test-tunecheck).
   Brake tilt has no negative side: its middle is 5 of 0-10 on every board.
+  APPLY WHEN STOPPED (user, 2027-01-01, off by default): a tune picked or
+  saved while riding waits and is written only once the board is stopped,
+  nobody is on the footpads and the wheel is still for 2 s; never while
+  riding. Live tune changes while riding: not done (idea for later: hands-free
+  switching between two tunes, needs a package change and review).
 - FloPilot start-up disclaimer (user, 2026-12-28): FloPilot doesn't show the
   "BEFORE YOU START" disclaimer at start (it's going stand-alone); the RF Glow
   package (ui.qml.in) and its web simulator keep it, and the release-doc

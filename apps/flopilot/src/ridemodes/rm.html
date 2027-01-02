@@ -9,12 +9,12 @@
     <div class="top"><span class="back" id="shBack">‹ TUNES</span><span class="ttl" id="shTtl"></span></div>
     <div class="card"><b>PICTURE</b><div id="shImg"></div></div>
     <div class="card"><b>SHAPING</b><div class="note" id="shBase" style="cursor:pointer;margin:4px 0 8px"></div><div id="sliders"></div>
-      <div class="note">Each slider goes 0 to 30, middle line (15) = your board's stock tune (BRAKE TILT: 15 = 5) · STANCE ANGLE goes −15 to +15, 0 = level · the lowest and highest values are fixed safe limits · faint dot = this mode's default</div></div>
+      <div class="note">Each slider goes −15 to +15, middle line (0) = your board's default tune (BRAKE TILT: 0 = 5) · every tune uses the same scale, so a softer tune sits below 0 and a stiffer one above · STANCE ANGLE: 0 = level · the ends are fixed safe limits · faint dot = how this tune was saved</div></div>
     <div class="card"><b>START &amp; STOP</b><div id="toggles"></div>
       <div class="tg" style="display:block">PARKING BRAKE<small>How hard the board resists rolling when you step off</small>
         <div class="seg" id="pb"><span data-v="0">ALWAYS</span><span data-v="1">IDLE</span><span data-v="2">NEVER</span></div></div></div>
     <div class="card"><b id="diffT">CHANGED FROM DEFAULT</b><div id="diff"></div>
       <div class="btns"><div class="btn" id="shDef">DEFAULT</div><div class="btn" id="shNm" style="display:none">NAME &amp; COLOR</div><div class="btn" id="shRm" style="display:none">REMOVE TILE</div><div class="btn pri" id="shSave">SAVE</div></div>
-      <div class="note" id="shNote">DEFAULT puts this mode back to how it came · saved only when the board is stopped</div></div>
+      <div id="shAuto"></div><div class="note" id="shNote">DEFAULT puts this mode back to how it came · saved only when the board is stopped</div></div>
   </div>
 </div>

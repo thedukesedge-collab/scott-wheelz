@@ -55,7 +55,7 @@ function drawPitch(cx, sz, pit) {  // RIDE MODES: cx / sz / pit = draw the board
   html = swap(html, "  drawSw();\n  if ($('mErase'))", "  if (window.__colorWheel) window.__colorWheel(slot, () => renderTunes()); else drawSw();\n  if ($('mErase'))");
   // Onboarding Tour: a RIDE MODES page after PULL-UP SHEET, spotlighting the tiles
   html = swap(html, '  ["♫", "HORN", "HOME + CONTROL",',
-    '  ["⇄", "RIDE MODES", "TUNES TAB", "Each tune you save, and each tune you add from the TUNE ARCHIVE (+ TILE), gets its own tile: swipe to the one you want to ride (saved to the board only while it\'s stopped); its name shows by the board name. Hold a tile to pick its picture (a scene or your own photo) and adjust its sliders: 15 = your board\'s stock tune; on an archive tile an orange line shows where that tune itself sits. MY TUNES, the last tile, is where you save and manage tunes."],\n'
+    '  ["⇄", "RIDE MODES", "TUNES TAB", "Each tune you save, and each tune you add from the TUNE ARCHIVE (+ TILE), gets its own tile: swipe to the one you want to ride (saved to the board only while it\'s stopped); its name shows by the board name. Hold a tile to pick its picture (a scene or your own photo) and adjust its sliders: 0 = your board\'s default tune, the same scale on every tune; on an archive tile an orange line shows where that tune itself sits. MY TUNES, the last tile, is where you save and manage tunes."],\n'
     + '  ["♫", "HORN", "HOME + CONTROL",');
   html = swap(html, "const TOUR_STEPS = [null, [-1, ['speedoWrap']], [0, ['tabs']], [-1, ['horn']],",
     "const TOUR_STEPS = [null, [-1, ['speedoWrap']], [0, ['tabs']], [0, ['rail']], [-1, ['horn']],");

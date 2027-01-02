@@ -945,3 +945,17 @@ the board's own settings and features the way RF Glow's screen does.
   octave away, which folds onto it) are now left out: the song gets fewer
   parts, the extra boards sit out, and the import notes say so. Songs
   added before this keep their parts: delete and add them again.
+- TUNES sliders: numbers now read 0 at your board's default tune, +1 … +15
+  above and −1 … −15 below (were 0–30 with the default at 15). The word
+  STOCK under the middle is gone; the middle marker stays. The base line
+  reads "0 = <board default>". Every tune already uses the same scale on a
+  connected board (a softer tune sits below 0, a stiffer one above); the
+  DEMO's sample tunes now do too (CHILL below, TRAIL above) instead of all
+  sitting in the middle. Onboarding Tour (RIDE MODES page) updated to match.
+- TUNES › APPLY WHEN STOPPED (off by default, in the tune editor): a tune
+  you swipe to or save while riding waits ("will apply when you stop") and
+  goes to the board once it's stopped, nobody is on the footpads and the
+  wheel is still for 2 s. A short chirp through the motor says it's on (RF
+  Glow). The newest request replaces an older one; CANCEL, switching it off
+  or losing the board drops it. The write is the same stopped-only write
+  as always, so nothing changes while riding.
