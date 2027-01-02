@@ -22,6 +22,7 @@ import { makeLightShow, canShow } from './lightshow.js';
 import { isSlcm } from './lights.js';
 import { hornPacket } from './hornpkt.js';
 import { rfNumber } from './compat.js';
+import { shareFile } from './sharefile.js';
 import { makeHeatTest, readBoard, PLAY_MS, COOL_MS } from './heattest.js';
 import { heatProblem, CHOIR_FET_MAX, CHOIR_MOTOR_MAX, makePlayer, LEAD_MS } from './choirplay.js';
 
@@ -353,12 +354,7 @@ export function initChoir(link, toast) {
     if (!heatDone) return;
     const txt = heatDone.test.text({ ...heatDone.meta, app: ((document.getElementById('ver') || {}).textContent || 'FloPilot').trim() });
     const name = 'flopilot-heat-test-' + new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-') + '.csv';
-    try {
-      const f = new File([txt], name, { type: 'text/csv' });
-      if (navigator.canShare && navigator.canShare({ files: [f] })) { navigator.share({ files: [f], title: name }).catch(() => {}); return; }
-    } catch (e) {}
-    if (navigator.clipboard) navigator.clipboard.writeText(txt).then(() => toast('Results copied'), () => toast('Sharing not available here'));
-    else toast('Sharing not available here');
+    shareFile(name, txt, 'text/csv').then(r => { if (r === 'failed') toast('Sharing not available here'); });  // sharefile.js: works on Android too
   }
 
   // ---- window ----

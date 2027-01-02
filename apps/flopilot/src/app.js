@@ -33,6 +33,7 @@ import { initMotorCheck } from './motorcheck.js';
 import { initNewBoard } from './newboard.js';
 import { initAbout } from './about.js';
 import { initWinAnim } from './winanim.js';
+import { initRideRec } from './riderec.js';
 import { autoCheck as apkAutoCheck } from './appupdate.js';
 import { autoNews } from './whatsnew.js';
 
@@ -570,6 +571,7 @@ function addUi() {
   initLcmDiag(link, toastMsg);  // Settings › SETUP › WON'T TURN OFF? (full: RF Glow rf264+, basic: 1.3)
   initAbout();  // Settings › ABOUT: thanks, donate to Refloat, license
   initWinAnim();  // windows pop in / shrink out
+  initRideRec(link, toastMsg);  // ● REC: ride on a map + all data, MY RIDES, share
   initCompat(link);  // GET EVERY FEATURE: firmware / package too old for a feature
   initWatchdog(link, ledSync, toastMsg);
   initAir(link, toastMsg);

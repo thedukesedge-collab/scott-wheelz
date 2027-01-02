@@ -49,6 +49,8 @@ jobs:
           /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName FloPilot" "$PL" || \
             /usr/libexec/PlistBuddy -c "Add :CFBundleDisplayName string FloPilot" "$PL"
           /usr/libexec/PlistBuddy -c "Add :ITSAppUsesNonExemptEncryption bool false" "$PL"
+          # RIDE RECORDER: the route on a map (GPS while FloPilot is open)
+          /usr/libexec/PlistBuddy -c "Add :NSLocationWhenInUseUsageDescription string 'FloPilot uses your location to draw your rides on a map when you record a ride.'" "$PL"
           # keep the Bluetooth link to the board while the phone is locked / in a pocket
           /usr/libexec/PlistBuddy -c "Add :UIBackgroundModes array" "$PL" || true
           /usr/libexec/PlistBuddy -c "Add :UIBackgroundModes:0 string bluetooth-central" "$PL"

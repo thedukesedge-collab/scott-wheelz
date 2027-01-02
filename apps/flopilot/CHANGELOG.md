@@ -910,6 +910,8 @@ the board's own settings and features the way RF Glow's screen does.
 - Fixed: connecting a new board for the first time no longer gets stuck on STARTING.
 - New: CHOIR tells you when a board's RF Glow is too old to sing, or too old for a song's sharp notes.
 - Fixed: CHOIR LIGHTS also shows on a board that has dozed off.
+- New: ● REC on the Home Screen records your ride on a map plus all the board's data, with a log of what happened; MY RIDES shows the map and lets you share it (CSV + GPX).
+- Fixed (Android): SHARE RESULTS in HEAT TEST opens the share sheet.
 
 ### Details
 
@@ -1097,3 +1099,24 @@ the board's own settings and features the way RF Glow's screen does.
 - CHOIR LIGHTS: the dozing row gets the same pulse (a board left still for a
   while shows its dozing animation, not the idle one); restored at the end
   like the rest.
+- RIDE RECORDER (src/riderec.js): ● REC button under the board name (board
+  connected). Records 5 times a second: speed, duty, motor / battery current,
+  voltage, pitch, roll, balance pitch, controller / motor temperature, ERPM,
+  board state, footpads, plus the phone's GPS (lat, lon, altitude, GPS speed,
+  accuracy; fixes worse than 50 m skipped). A test-ride log notes: engaged /
+  disengaged (with speed), footpad changes while riding, duty >= 80 %, pitch
+  past 12 deg while riding, controller >= 70 / motor >= 80 deg C, link lost /
+  back. Rides are kept on the phone (IndexedDB, saved every 30 s while
+  recording); MY RIDES: stats, MAP + LOG (route over OpenStreetMap tiles,
+  colored slow cyan -> fast red, start / end dots, attribution), SHARE (CSV of
+  every sample with a header and the log; optional GPX for map apps /
+  Strava), DELETE. Keeps the screen on while recording where the phone
+  allows. Read only: nothing is sent to the board. GPS while FloPilot is
+  open (no background location yet). Adds @capacitor/geolocation, share and
+  filesystem; iOS location text; Android location permission for all
+  versions. Test: test-riderec.
+- Sharing files (src/sharefile.js): cache file + the phone's share sheet in
+  the apps (Android's web view has no share of its own, so HEAT TEST's SHARE
+  RESULTS fell back to the clipboard there); share sheet or download in a
+  browser.
+- The test chain had lost test-appupdate; it's back.

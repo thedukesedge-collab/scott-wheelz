@@ -75,6 +75,12 @@ jobs:
             cp $R/mipmap-$n/ic_launcher.png $R/mipmap-$n/ic_launcher_round.png
             rm -f $R/mipmap-$n/ic_launcher_foreground.png
           done
+          # RIDE RECORDER (GPS): location for every Android version (the Bluetooth plugin asks for
+          # it only up to Android 11, maxSdkVersion 30; tools:remove lifts that for ours)
+          M=android/app/src/main/AndroidManifest.xml
+          grep -q 'xmlns:tools' $M || sed -i 's#<manifest xmlns:android="http://schemas.android.com/apk/res/android"#<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools"#' $M
+          grep -q 'ACCESS_FINE_LOCATION' $M || sed -i 's#</manifest>#    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" tools:remove="android:maxSdkVersion" />\n    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" tools:remove="android:maxSdkVersion" />\n</manifest>#' $M
+          grep -n 'xmlns:tools\|LOCATION' $M
           # Bluetooth permissions come from the Bluetooth plugin's manifest
           grep -o 'android.permission.[A-Z_]*' android/app/src/main/AndroidManifest.xml node_modules/@capacitor-community/bluetooth-le/android/src/main/AndroidManifest.xml | sort -u
       - name: Build APK
