@@ -989,3 +989,11 @@ the board's own settings and features the way RF Glow's screen does.
   in the app with a link that sends nothing for 4 s, FloPilot drops it and
   reconnects. Adds the Capacitor App plugin (@capacitor/app). Not
   confirmed on a phone yet.
+- Android test APK: Settings › ABOUT › APP UPDATE. Shows this build's
+  number (1.0.N), CHECK FOR UPDATES asks GitHub for the newest test build,
+  and when a newer one is out, DOWNLOAD opens FloPilot.apk in the browser
+  (Android installs it over this one; settings stay). The app also checks
+  by itself on start, at most every 12 h, and shows a toast when there's a
+  newer build. Only in the GitHub test APK (the build passes FP_BUILD);
+  Google Play and TestFlight builds update through their stores. Test:
+  test-appupdate.

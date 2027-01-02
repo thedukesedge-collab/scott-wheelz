@@ -53,6 +53,8 @@ jobs:
         run: |
           # the GitHub test APK ends 60 days from today (Play builds: no end date, below)
           export FP_EXPIRES=$(date -u -d '+60 days' +%F)
+          # its build number, for the app's own update check (Settings › ABOUT › APP UPDATE)
+          export FP_BUILD=${{ github.run_number }}
           echo "Test APK ends $FP_EXPIRES"
           npm run www
       - name: Android project

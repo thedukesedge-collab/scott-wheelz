@@ -18,7 +18,10 @@ if (at < 0) throw new Error('simulator script not found');
 // FP_EXPIRES=YYYY-MM-DD: test builds that end (the GitHub test APK only, src/expiry.js)
 const exp = process.env.FP_EXPIRES || '';
 if (exp && !/^\d{4}-\d{2}-\d{2}$/.test(exp)) throw new Error('FP_EXPIRES must be YYYY-MM-DD');
-const app = '<script>window.RF_APP = true;' + (exp ? ' window.FP_EXPIRES = "' + exp + '";' : '') +
+// FP_BUILD=N: the GitHub test APK's build number (1.0.N), for Settings › ABOUT › APP UPDATE
+const bld = process.env.FP_BUILD || '';
+if (bld && !/^\d+$/.test(bld)) throw new Error('FP_BUILD must be a number');
+const app = '<script>window.RF_APP = true;' + (exp ? ' window.FP_EXPIRES = "' + exp + '";' : '') + (bld ? ' window.FP_BUILD = ' + bld + ';' : '') +
   '</script>\n<script src="app.js"></script>\n';
 // iPhone: draw under the status bar / home bar, then keep the UI inside the
 // safe area (battery bar clear of the camera, swipe-up panel clear of the home bar)
