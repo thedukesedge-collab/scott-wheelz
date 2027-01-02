@@ -91,7 +91,7 @@ export function initSuwPrefs() {
     const draw = () => {
       const pins = loadPins();
       card.innerHTML = '<b>SWIPE-UP TABS</b><div class="pills">' + TABS.map(x => '<div class="pill' + (pins[x.key] ? ' on' : '') + '" data-suw="' + x.key + '">' + x.label + '</div>').join('')
-        + '</div><p>Lit = in the swipe-up window. Off = in Settings (gear).</p>';
+        + '</div><p>Lit = in the swipe-up window. Off = in the ☰ menu › PREFERENCES.</p>';
       card.querySelectorAll('[data-suw]').forEach(el => (el.onclick = () => {
         const o = loadPins(), k = el.dataset.suw, x = TABS.find(t => t.key === k);
         o[k] = !o[k]; savePins(o);

@@ -78,7 +78,7 @@ export function initLcmUi(link, toast) {
         : rel.error ? esc(rel.error) : !rel.hexUrl ? 'This release has no SLCM.hex.' : 'SLCM ' + esc(rel.slcm ? verText(parseVer(rel.slcm)) : '(version not listed)') + ' · ' + esc(rel.tag)) + '</p>'
         + (imgErr ? '<p class="warn">' + esc(imgErr) + '</p>' : '') + '</div>';
       if (v && checked) h += '<div class="card"><b>' + esc(v.title) + '</b><p>' + esc(v.text) + '</p></div>';
-      if (checked && up.capable && !rfg) h += '<div class="card warn">Updating the SLCM from the app needs RF Glow on the board: gear › PACKAGE.</div>';
+      if (checked && up.capable && !rfg) h += '<div class="card warn">Updating the SLCM from the app needs RF Glow on the board: ☰ › PACKAGE.</div>';
     }
     if (confirm) {
       h += '<div class="card"><b>BEFORE YOU FLASH</b><p>Board powered on and idle, nobody on it. About a minute. The board won\'t start while it updates. Keep FloPilot open until it says done.</p>'
@@ -115,7 +115,7 @@ export function initLcmUi(link, toast) {
     if (a === 'no') { confirm = false; return draw(); }
     if (a === 'flash') {
       if (!canFlash) {
-        toast(!up.rfGlow ? 'Needs RF Glow on the board (gear › PACKAGE)' : !checked ? 'Tap CHECK LCM first'
+        toast(!up.rfGlow ? 'Needs RF Glow on the board (☰ › PACKAGE + UPDATES)' : !checked ? 'Tap CHECK LCM first'
           : !up.capable ? 'This light module can\'t be updated from the app' : !img ? 'No SLCM image from a release yet' : 'Not available');
         return;
       }

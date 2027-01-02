@@ -129,7 +129,7 @@ window.RF_BEEP = (which, quiet) => {
   const b = link.board;
   if (!b || !link.live) return false;  // no board: the simulator's sound
   if (!(b.pkg && b.pkg.name === 'Refloat Glow')) {
-    if (!quiet) toastMsg('Test beep needs RF Glow on the board (gear › PACKAGE)');
+    if (!quiet) toastMsg('Test beep needs RF Glow on the board (☰ › PACKAGE + UPDATES)');
     return !quiet;
   }
   if (b.pkgState === 3) { if (!quiet) toastMsg('Stop the board to test the beeper'); return true; }
@@ -561,7 +561,7 @@ function addUi() {
         const n = document.createElement('p');
         n.id = 'rmSnzNote';
         n.className = 'ledHint';
-        n.textContent = 'SNOOZE (lights dim before the board powers off) needs RF Glow: gear › PACKAGE.';
+        n.textContent = 'SNOOZE (lights dim before the board powers off) needs RF Glow: ☰ › PACKAGE + UPDATES.';
         card.after(n);
       }
     }

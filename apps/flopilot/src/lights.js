@@ -76,7 +76,7 @@ export function initLights(link, ledSync, toast) {
     }
     if (isSlcm(b.lcmName) && !rfGlow && b.pkg && told !== b) {
       told = b;
-      toast('SLCM light module found. Its animations, colors and more need RF Glow: gear › PACKAGE');
+      toast('SLCM light module found. Its animations, colors and more need RF Glow: ☰ › PACKAGE + UPDATES');
     }
     // light settings to RF Glow (SLCM view, and the controller-LED view's
     // SNOOZE rows): once the LEDS tab was used (as the package does), not

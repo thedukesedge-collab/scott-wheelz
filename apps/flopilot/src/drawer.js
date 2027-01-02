@@ -3,7 +3,7 @@
 // button left of the board name opens a menu from the left, grouped RIDE / BOARD / APP.
 // Each item opens what's already there - a swipe-up window tab, a Settings part (only its
 // pages, or straight to the page), MY RIDES - plus MY BOARDS (boards this phone knows,
-// last ride, tap to connect). The gear keeps opening all of Settings as before.
+// last ride, tap to connect). The gear moved in here (user, 2027-01-02): ALL SETTINGS is the last item.
 import { listRides } from './riderec.js';
 
 const ICON = {
@@ -11,14 +11,15 @@ const ICON = {
   rides: 'M6 26c0-6 6-6 6-12s-6-6-6-10M26 26c0-6-6-6-6-12s6-6 6-10M12 14h8', music: 'M12 24V8l14-3v16M12 24a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM26 21a3 3 0 1 1-6 0 3 3 0 0 1 6 0z',
   boards: 'M3 17h26M8 17a3 3 0 1 0 0 .1M24 17a3 3 0 1 0 0 .1M6 13h20', lights: 'M16 4a8 8 0 0 1 5 14v4H11v-4A8 8 0 0 1 16 4zM12 26h8',
   setup: 'M6 26l9-9M15 17a6 6 0 1 0 6-9l-3 3-3-1-1-3 3-3a6 6 0 0 0-2 13z', pkg: 'M16 5v14M10 13l6 6 6-6M7 25h18',
-  prefs: 'M16 11a5 5 0 1 0 0 10 5 5 0 0 0 0-10zM16 3v4M16 25v4M3 16h4M25 16h4', about: 'M16 4a12 12 0 1 0 0 24 12 12 0 0 0 0-24zM16 14v8M16 10v.5',
+  prefs: 'M16 11a5 5 0 1 0 0 10 5 5 0 0 0 0-10zM16 3v4M16 25v4M3 16h4M25 16h4', gear: 'M16 12a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM16 4l2 3 3.5-1 .5 3.5 3.5 1-1 3.5 3 2-3 2 1 3.5-3.5 1-.5 3.5-3.5-1-2 3-2-3-3.5 1-.5-3.5-3.5-1 1-3.5-3-2 3-2-1-3.5 3.5-1 .5-3.5 3.5 1z', about: 'M16 4a12 12 0 1 0 0 24 12 12 0 0 0 0-24zM16 14v8M16 10v.5',
 };
 const MENU = [
   ['RIDE', [['HOME', 'home', 'home'], ['TUNES', 'tunes', 'suw:TUNES'], ['MY RIDES', 'rides', 'rides'], ['MIXER + CHOIR', 'music', 'suw:MIXER']]],
   ['BOARD', [['MY BOARDS', 'boards', 'boards'], ['LIGHTS', 'lights', 'suw:LEDS'], ['SETUP + SAFETY', 'setup', 'set:SETUP + SAFETY:0,2,wd,lk,jl'], ['PACKAGE + UPDATES', 'pkg', 'set:PACKAGE + UPDATES:pk,4:UPDATES']]],
-  ['APP', [['PREFERENCES', 'prefs', 'set:PREFERENCES:1,dt,bs'], ["ABOUT + WHAT'S NEW", 'about', 'set:ABOUT:ab']]],
+  ['APP', [['PREFERENCES', 'prefs', 'set:PREFERENCES:1,dt,bs'], ["ABOUT + WHAT'S NEW", 'about', 'set:ABOUT:ab'], ['ALL SETTINGS', 'gear', 'set:SETTINGS:']]],
 ];
 const CSS = `
+#btnSettings { display: none !important; }  /* Settings live in the ☰ menu now */
 #fpMenuBtn { width: 34px; height: 34px; margin: 0 8px 0 0; flex: none; }
 #fpMenuBtn svg { width: 60%; height: 60%; }
 #fpDrawer { position: fixed; inset: 0; z-index: 9300; display: none; }
@@ -102,7 +103,7 @@ export function initDrawer(link, toast) {
     if (act.startsWith('suw:')) { suw(act.slice(4)); return; }
     if (act.startsWith('set:')) {
       const m = act.match(/^set:(.*?):(.*)$/);  // title, then the Settings keys (one may hold a colon)
-      if (window.RF_SETTINGS_OPEN && m) window.RF_SETTINGS_OPEN(m[2].split(','), m[1]);
+      if (window.RF_SETTINGS_OPEN && m) window.RF_SETTINGS_OPEN(m[2] ? m[2].split(',') : null, m[1]);
       else document.getElementById('btnSettings')?.click();
     }
   }

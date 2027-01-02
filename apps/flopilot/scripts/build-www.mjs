@@ -48,7 +48,7 @@ html = html.split(BRAND_OLD).join(BRAND_NEW)
   .replace('<title>Refloat Glow Simulator</title>', '<title>FloPilot</title>')
   .replace(/"REFLOAT GLOW"/g, '"FLOPILOT"')
   .replace('try the Refloat Glow screen without VESC Tool', 'try the FloPilot screen without a board')
-  .replace('"New Refloat Glow releases show up here and install with one OK. SLCM light modules update here too, over Bluetooth (needs the SLCM base firmware)."', '"SLCM light modules update here, over Bluetooth (needs the SLCM base firmware). New RF Glow releases: gear icon › PACKAGE."')
+  .replace('"New Refloat Glow releases show up here and install with one OK. SLCM light modules update here too, over Bluetooth (needs the SLCM base firmware)."', '"SLCM light modules update here, over Bluetooth (needs the SLCM base firmware). New RF Glow releases: PACKAGE, in the same place."')
   // the package: "RF Glow", so package and app are easy to tell apart
   // the app keeps DATA in the gear icon, not in the swipe-up window
   // the app keeps DATA and BOARD STYLE in the gear icon, not in the swipe-up window
@@ -62,14 +62,25 @@ html = html.split(BRAND_OLD).join(BRAND_NEW)
   .replace("  $('melPresets').innerHTML = '';\n  MEL_PRESETS.forEach", "  $('melPresets').innerHTML = ''; $('melPack').innerHTML = '';\n  MEL_PRESETS.forEach")
   .replace("    $('melPresets').appendChild(d);\n  });", "    (beat ? $('melPresets') : $('melPack')).appendChild(d);\n  });")
   .replace("      const n = []; seq.forEach(([l, b]) => { n.push([l, Math.min(2000, Math.round(b * beat / 20) * 20 - 40)]); n.push([0, 40]); }); n.pop();", "      const n = []; if (!beat) seq.forEach(x => n.push([x[0], x[1]])); else { seq.forEach(([l, b]) => { n.push([l, Math.min(2000, Math.round(b * beat / 20) * 20 - 40)]); n.push([0, 40]); }); n.pop(); }")
-  .replace('Drag the sheet up for TUNES, CONTROL, MIXER, DATA, BOARD STYLE and LEDS.', 'Drag the sheet up for TUNES, CONTROL, MIXER and LEDS. DATA and BOARD STYLE are in Settings (gear); PREFERENCES › SWIPE-UP TABS puts them back here.')
-  .replace('["◢", "BOARD STYLE", "BOARD STYLE TAB", "Pick rails, tire and colors so the board on screen looks like yours."]', '["◢", "BOARD STYLE", "SETTINGS › BOARD STYLE", "Tap the gear, then BOARD STYLE: pick rails, tire and view so the board on screen looks like yours."]')
+  .replace('Drag the sheet up for TUNES, CONTROL, MIXER, DATA, BOARD STYLE and LEDS.', 'Drag the sheet up for TUNES, CONTROL, MIXER and LEDS. DATA and BOARD STYLE are in the ☰ menu › PREFERENCES; SWIPE-UP TABS there puts them back here.')
+  .replace('["◢", "BOARD STYLE", "BOARD STYLE TAB", "Pick rails, tire and colors so the board on screen looks like yours."]', '["◢", "BOARD STYLE", "☰ › PREFERENCES › BOARD STYLE", "Open the ☰ menu, then PREFERENCES › BOARD STYLE: pick rails, tire and view so the board on screen looks like yours."]')
   .replace("[4, ['pgStyle']]", "[-1, ['btnSettings']]")
+  // (user, 2027-01-02) Settings moved into the ☰ menu: the tour points there
+  .split("['btnSettings']").join("['fpMenuBtn']")
+  .replace('"SETTINGS › RIDE", "Tap the gear, then RIDE.', '"☰ › SETUP + SAFETY › RIDE", "Open the ☰ menu, then SETUP + SAFETY › RIDE.')
+  .replace('"SETTINGS › RIDE › BEEPER", "Controller beeper, TEST BEEP and PERSISTENT FATAL BEEP: Settings › RIDE.', '"☰ › SETUP + SAFETY › RIDE", "Controller beeper, TEST BEEP and PERSISTENT FATAL BEEP: ☰ menu › SETUP + SAFETY › RIDE.')
+  .replace('"SETTINGS › UPDATES"', '"☰ › PACKAGE + UPDATES"')
+  .replace('>SETTINGS › UPDATES<', '>☰ › PACKAGE + UPDATES<')
+  .replace('"SETTINGS › WATCHDOG"', '"☰ › SETUP + SAFETY › WATCHDOG"')
+  .replace('The bulb (next to the gear) switches', 'The bulb (top right) switches')
+  .replace('TILT or PUSHBACK) in Settings › PREFERENCES.', 'TILT or PUSHBACK) in the ☰ menu › PREFERENCES.')
+  .replace("is in Settings (gear) › RIDE › BEEPER.", "is in the ☰ menu › SETUP + SAFETY › RIDE › BEEPER.")
   .replace(/Refloat Glow/g, 'RF Glow');
-if (!html.includes('SETTINGS › BOARD STYLE') || !html.includes('DATA and BOARD STYLE are in Settings') || html.includes("[4, ['pgStyle']]")) throw new Error('app: BOARD STYLE tour page was not moved to Settings');
+if (!html.includes('☰ › PREFERENCES › BOARD STYLE') || !html.includes('DATA and BOARD STYLE are in the ☰ menu') || html.includes("[4, ['pgStyle']]")) throw new Error('app: BOARD STYLE tour page was not moved to Settings');
 if (!PACK.every(m => html.includes(JSON.stringify(m.name) + ', 0, ' + JSON.stringify(m.notes))) || !html.includes('if (!beat) seq.forEach') || !html.includes("(beat ? $('melPresets') : $('melPack')).appendChild(d)") || !html.includes("$('melPack').innerHTML = ''") || !html.includes('id="melPack"')) throw new Error('app: melody pack was not added to the presets');
 if (!html.includes('P.sheetOverlap = true; P.sheetOverlapV2 = true;')) throw new Error('app: swipe-up cover default was not applied');
-if (!html.includes('New RF Glow releases: gear icon › PACKAGE.')) throw new Error('app naming: the UPDATES tour page was not changed');
+if (html.includes("['btnSettings']") || html.includes('Tap the gear') || html.includes('Settings (gear)')) throw new Error('app: a tour page still points at the gear');
+if (!html.includes('New RF Glow releases: PACKAGE, in the same place.')) throw new Error('app naming: the UPDATES tour page was not changed');
 if (html === before || /Refloat Glow|REFLOAT GLOW|>GLOW</.test(html)) throw new Error('app naming: something was not renamed');
 
 mkdirSync(join(root, 'www'), { recursive: true });

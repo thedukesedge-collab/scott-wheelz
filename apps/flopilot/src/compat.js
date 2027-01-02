@@ -79,7 +79,7 @@ export function showCompat(list) {
   }
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const pkg = list.some(x => x.fix === 'package'), fw = list.some(x => x.fix === 'firmware');
-  const how = [pkg ? 'Package: gear › PACKAGE installs the newest RF Glow (board stopped).' : '',
+  const how = [pkg ? 'Package: ☰ › PACKAGE + UPDATES installs the newest RF Glow (board stopped).' : '',
     fw ? "Firmware: update it with VESC Tool (Firmware page). FloPilot can't update firmware yet." : ''].filter(Boolean);
   const d = document.createElement('div');
   d.id = 'fpCompat';

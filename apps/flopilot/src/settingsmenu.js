@@ -59,7 +59,7 @@ export function initSettingsMenu() {
   let obs = null, api = null;
   // the ☰ menu (drawer.js) opens Settings on one part: only those items, or straight to the page
   let filter = null, pending = null;
-  window.RF_SETTINGS_OPEN = (keys, title) => { pending = { keys, title }; btn.click(); };
+  window.RF_SETTINGS_OPEN = (keys, title) => { pending = keys && keys.length ? { keys, title } : null; btn.click(); };  // no keys: all of Settings
 
   function setup() {
     const box = document.getElementById('modalBox');
