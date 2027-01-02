@@ -883,20 +883,6 @@ the board's own settings and features the way RF Glow's screen does.
     then as found) and only updates the signal in place. When adding a
     CHOIR board, the main board and the other CHOIR board aren't offered.
 
-## 2027-01-02 (Sat)
-
-### What's new
-- New: Settings moved into the ☰ menu (top left). ALL SETTINGS is at the bottom of the menu.
-
-### Details
-- The gear button is hidden (kept in the page: the menu opens Settings through it).
-  ☰ › APP › ALL SETTINGS opens the full Settings list (RF_SETTINGS_OPEN with no keys).
-- Onboarding Tour checked: RIDE SETTINGS, BOARD STYLE, BEEPER, UPDATES and
-  GHOSTING PROTECTION now say where they are in the ☰ menu; the tour spotlight
-  that pointed at the gear now points at ☰. Build fails if a tour page still
-  mentions the gear.
-- Hints that said "gear › PACKAGE" now say "☰ › PACKAGE + UPDATES".
-
 ## 2027-01-01 (Fri)
 
 ### What's new
@@ -1149,3 +1135,17 @@ the board's own settings and features the way RF Glow's screen does.
 - MY BOARDS: every board this phone knows (profiles, names, last board),
   connected one first, last recorded ride; tap to connect (RF_CONNECT_TO in
   app.js: disconnects the current board first, after a confirm).
+
+## 2027-01-02 (Sat)
+
+### What's new
+- New: Settings moved into the ☰ menu (top left). ALL SETTINGS is at the bottom of the menu.
+
+### Details
+- The gear button is hidden (kept in the page: the menu opens Settings through it).
+  ☰ › APP › ALL SETTINGS opens the full Settings list (RF_SETTINGS_OPEN with no keys).
+- Onboarding Tour checked: RIDE SETTINGS, BOARD STYLE, BEEPER, UPDATES and
+  GHOSTING PROTECTION now say where they are in the ☰ menu; the tour spotlight
+  that pointed at the gear now points at ☰. Build fails if a tour page still
+  mentions the gear.
+- Hints that said "gear › PACKAGE" now say "☰ › PACKAGE + UPDATES".
