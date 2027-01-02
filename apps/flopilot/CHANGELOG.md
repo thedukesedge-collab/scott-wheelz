@@ -905,6 +905,8 @@ the board's own settings and features the way RF Glow's screen does.
 - Fixed (Android): Back minimizes the app, and it reconnects after coming back.
 - Fixed: SEARCH FOR BOARD lists boards already connected to your phone (the second CHOIR board was missing).
 - Fixed (iPhone): coming back from another app no longer gets stuck on RECONNECTING.
+- Fixed: a CHOIR board you switch to as the main board leaves the CHOIR, so your old main board can join.
+- Fixed: CHOIR LIGHTS says for each board whether its status bar is ready, or what it still needs.
 
 ### Details
 
@@ -1062,3 +1064,12 @@ the board's own settings and features the way RF Glow's screen does.
   every later try was refused as "busy". A connect now stops blocking after
   15 s, and coming back to the app drops a hanging one, closes the phone's
   side of the old link and connects fresh. Not confirmed on an iPhone yet.
+- CHOIR: a CHOIR board that became the main board (user: Growler main +
+  Atom in CHOIR, then disconnected and connected the Atom as the main board)
+  stayed in the CHOIR too, so BOARD 2 was the Atom again and REMOVE would
+  have closed the main board's link. Now it's taken out of the CHOIR without
+  closing its link (toast: "... is the main board now").
+- CHOIR LIGHTS (user: "didn't work"): the window now says per board why its
+  status bar can't follow yet (needs RF Glow / no SLCM light module found /
+  set your lights up in LEDS first / connect it as the main board once), or
+  "ready". The lights only run during PLAY ON BOARDS.

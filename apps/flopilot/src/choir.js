@@ -19,6 +19,7 @@ import { searchBoard, boardName } from './scan.js';
 import { SONGS as BUILT_IN, HZ, partMs, noteAt, songProblems, songWarnings } from './songs.js';
 import { midiToSong, reportLines } from './midi.js';
 import { makeLightShow, canShow } from './lightshow.js';
+import { isSlcm } from './lights.js';
 import { hornPacket } from './hornpkt.js';
 import { makeHeatTest, readBoard, PLAY_MS, COOL_MS } from './heattest.js';
 import { heatProblem, CHOIR_FET_MAX, CHOIR_MOTOR_MAX, makePlayer, LEAD_MS } from './choirplay.js';
@@ -98,6 +99,18 @@ export function initChoir(link, toast) {
     x.state = 'none';
     draw();
   };
+  // (user, 2027-01-01) a CHOIR board that became the main board (disconnect the main one,
+  // connect to the CHOIR board): it's the main board now - take it out of the CHOIR without
+  // closing its link (the main board uses it), so the old main board can be added instead
+  setInterval(() => {
+    for (const x of extra) {
+      if (!x || !x.id || x.id !== link.deviceId) continue;
+      const nm = x.name;
+      stopSong();
+      drop(x);
+      toast((nm || 'That board') + ' is the main board now: add another board to the CHOIR');
+    }
+  }, 1000);
   async function connect(x, dev) {
     if (link.deviceId === dev.deviceId || extra.some(e => e && e !== x && e.id === dev.deviceId)) { toast('That board is already in the CHOIR'); return; }
     x.state = 'connecting'; draw();
@@ -380,10 +393,22 @@ export function initChoir(link, toast) {
       + '<div class="btn" id="fcVolUp" style="flex:0 0 44px">+</div></div>'
       + (volNote ? '<div class="tm">' + esc(volNote) + '</div>' : '');
   }
+  // why a board's status bar can't follow the song ('' = it can)
+  function lightWhy(k, bs) {
+    const b = bs[k].board; if (!b) return 'not connected';
+    if (!glow(b)) return 'needs RF Glow';
+    if (!isSlcm(b.lcmName)) return b.lcmName ? 'light module isn\'t an SLCM' : 'no SLCM light module found';
+    const P = lightProfile(k ? extra[k].id : link.deviceId, !k);
+    if (!P) return 'connect it as the main board once';
+    if (!P.ledCfg) return k ? 'set its lights up in LEDS (as the main board) first' : 'set your lights up in LEDS first';
+    return '';
+  }
   function lightsRow(bs) {
-    const can = [0, 1, 2].filter(k => bs[k].on && bs[k].board && canShow(bs[k].board, lightProfile(k ? extra[k].id : link.deviceId, !k)));
+    const on = [0, 1, 2].filter(k => bs[k].on);
     return '<div class="row"><div class="btn' + (lightsOn ? ' go' : '') + '" id="fcLights">' + (lightsOn ? '✦ LIGHTS: ON' : 'LIGHTS: OFF') + '</div></div>'
-      + (lightsOn ? '<div class="tm">Status bars pulse with each board\'s part (' + (can.length ? can.map(k => 'BOARD ' + (k + 1)).join(', ') : 'no board yet') + '): RF Glow boards with an SLCM whose lights were set up in LEDS. Your own lights come back when the song ends.</div>' : '');
+      + (lightsOn ? '<div class="tm">During PLAY ON BOARDS, status bars pulse with each board\'s part. '
+        + on.map(k => { const w = lightWhy(k, bs); return 'BOARD ' + (k + 1) + ': ' + (w ? '<span style="color:#ffb020">' + w + '</span>' : '<span style="color:#39ff7a">ready</span>'); }).join(' · ')
+        + '. Your own lights come back when the song ends.</div>' : '');
   }
   function timing() {
     const s = lastStats;
