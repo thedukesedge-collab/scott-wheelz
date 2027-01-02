@@ -54,6 +54,7 @@ export function setBoardName(id, name) {
 }
 
 function bars(rssi) {
+  if (rssi === null) rssi = -50;  // connected: full bars
   const n = rssi >= -60 ? 4 : rssi >= -70 ? 3 : rssi >= -80 ? 2 : rssi >= -90 ? 1 : 0;
   return '<div class="bars">' + [6, 9, 12, 16].map((h, i) => '<i class="' + (i < n ? 'on' : '') + '" style="height:' + h + 'px"></i>').join('') + '</div>';
 }
@@ -96,7 +97,7 @@ export function searchBoard({ lastId, toast, exclude = [] }) {
         list.forEach(([id, d]) => {
           const row = $('fsList').querySelector('[data-id="' + id + '"]');
           if (!row) return;
-          const sm = row.querySelector('small'); if (sm) sm.textContent = (nm[id] && d.name ? d.name + ' · ' : '') + (d.nus ? 'VESC BOARD' : 'OTHER DEVICE') + ' · ' + d.rssi + ' dBm';
+          const sm = row.querySelector('small'); if (sm) sm.textContent = (nm[id] && d.name ? d.name + ' · ' : '') + (d.nus ? 'VESC BOARD' : 'OTHER DEVICE') + (d.rssi === null ? ' · ALREADY CONNECTED TO THIS PHONE' : ' · ' + d.rssi + ' dBm');
           const b0 = row.firstElementChild; if (b0 && b0.outerHTML !== bars(d.rssi)) { const t = document.createElement('div'); t.innerHTML = bars(d.rssi); if (t.firstElementChild) b0.replaceWith(t.firstElementChild); }
         });
         return;
@@ -104,7 +105,7 @@ export function searchBoard({ lastId, toast, exclude = [] }) {
       shownSig = sig;
       $('fsList').innerHTML = list.map(([id, d]) => '<div class="dev" data-id="' + id + '">' + bars(d.rssi)
         + '<div class="n">' + escape(nm[id] || d.name || 'VESC BOARD') + (id === lastId ? '<span class="tag">LAST USED</span>' : '')
-        + '<small>' + escape(nm[id] && d.name ? d.name + ' · ' : '') + (d.nus ? 'VESC BOARD' : 'OTHER DEVICE') + ' · ' + d.rssi + ' dBm</small></div>'
+        + '<small>' + escape(nm[id] && d.name ? d.name + ' · ' : '') + (d.nus ? 'VESC BOARD' : 'OTHER DEVICE') + (d.rssi === null ? ' · ALREADY CONNECTED TO THIS PHONE' : ' · ' + d.rssi + ' dBm') + '</small></div>'
         + '<span class="ren" data-ren="' + id + '">RENAME</span></div>').join('');
       wrap.querySelectorAll('[data-id]').forEach(x => x.onclick = e => {
         if (e.target.dataset.ren) return;
@@ -131,13 +132,21 @@ export function searchBoard({ lastId, toast, exclude = [] }) {
       try {
         await initBle();
         scanning = true; draw();
+        // boards this phone is already connected to don't advertise, so a scan can't see them
+        // (user, 2027-01-01: the second board didn't show up): list them too
+        try {
+          const con = await BleClient.getConnectedDevices(['6e400001-b5a3-f393-e0a9-e50e24dcca9e']);
+          (con || []).forEach(d => { const old = found.get(d.deviceId);
+            found.set(d.deviceId, { name: d.name || (old && old.name) || '', rssi: old ? old.rssi : null, nus: true, linked: true, seen: old ? old.seen : ++order }); });
+          drawSoon();
+        } catch (e) {}
         // no service filter, so SHOW ALL works; VESC boards are picked out by their UART service (VESC Express
         // and plain BLE UART modules like Floatwheel's both use it, so the list says VESC BOARD)
         await BleClient.requestLEScan({ allowDuplicates: true }, r => {
           const id = r.device.deviceId;
           const nus = (r.uuids || []).some(u => u.toLowerCase().startsWith('6e400001'));
           const old = found.get(id);
-          found.set(id, { name: r.localName || r.device.name || (old && old.name) || '', rssi: r.rssi ?? -99, nus: nus || !!(old && old.nus), seen: old ? old.seen : ++order });
+          found.set(id, { name: r.localName || r.device.name || (old && old.name) || '', rssi: r.rssi ?? -99, nus: nus || !!(old && old.nus), linked: !!(old && old.linked), seen: old ? old.seen : ++order });
           drawSoon();
         });
         timer = setTimeout(() => { stop().then(draw); }, SCAN_MS);

@@ -897,10 +897,12 @@ the board's own settings and features the way RF Glow's screen does.
 - New: Settings › PACKAGE lets you choose RF Glow 1.2.3 or 1.3, with what each one means.
 - New (Android): Settings › ABOUT › APP UPDATE checks for a newer test build.
 - New: WHAT'S NEW (this list) after each update, and in Settings › ABOUT.
+- New: CHOIR LIGHTS: your SLCM status bar pulses with your board's part while a song plays.
 - Fixed: adding a CHOIR board no longer drops the first one (iPhone).
 - Fixed: the MIDI picker works first time; parts that repeat each other are left out.
 - Fixed: PACKAGE no longer offers to install the build you already have; the jump log records again.
 - Fixed (Android): Back minimizes the app, and it reconnects after coming back.
+- Fixed: SEARCH FOR BOARD lists boards already connected to your phone (the second CHOIR board was missing).
 
 ### Details
 
@@ -1028,3 +1030,21 @@ the board's own settings and features the way RF Glow's screen does.
   CHANGED. The Android APK's release notes include the list, and APP UPDATE
   shows it for a newer build. The build stops if the list is missing.
   Tests: test-appupdate.
+- CHOIR › LIGHTS (on by default, button in the window): while a song plays
+  on the boards, each singing board's SLCM status bar pulses in its part's
+  color (LEAD green, HARMONY purple, LOW cyan), shifted by pitch, restarting
+  on new notes (at most ~3 a second). App only: the board's own light
+  settings packet (COMMAND_LCM_VP_SETTINGS) with just the idle status bar
+  changed (PULSE OUT, the color, the idle row's own colors off). RF Glow
+  saves light settings 2 s and the SLCM 3 s after the last change, only
+  what differs: the show changes something at least every 1.2 s and puts
+  the rider's settings back at the end, so nothing new is written (a link
+  lost mid-song can save the last look once; the normal light sync puts the
+  rider's back on the next connect). Only boards whose light settings the
+  app knows: RF Glow + an SLCM, LEDS used (the main board, or a board that
+  was the main one before). The LEDS sync waits for those boards meanwhile.
+  Test: test-lightshow.
+- SEARCH FOR BOARD: boards already connected to this phone don't advertise,
+  so a scan couldn't see them (user: the second CHOIR board didn't show).
+  They're now listed too ("ALREADY CONNECTED TO THIS PHONE"); adding one to
+  CHOIR closes the old link and connects again if the first try fails.

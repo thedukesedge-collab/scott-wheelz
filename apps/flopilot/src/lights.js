@@ -81,6 +81,8 @@ export function initLights(link, ledSync, toast) {
     // light settings to RF Glow (SLCM view, and the controller-LED view's
     // SNOOZE rows): once the LEDS tab was used (as the package does), not
     // while APPLY is pending, on a change and every 5 s
+    // CHOIR LIGHTS (lightshow.js) drives this board's status bar during a song: wait
+    if (window.RF_LIGHTSHOW && window.RF_LIGHTSHOW.has(link.deviceId)) return;
     if (rfGlow && (setup === 'slcm' || setup === 'refloat') && P.ledCfg && !P.ledPending) {
       const d = vpSettings(P), key = d.join();
       const now = Date.now();

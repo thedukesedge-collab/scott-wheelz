@@ -18,6 +18,7 @@ import { Rf } from './vesc.js';
 import { searchBoard, boardName } from './scan.js';
 import { SONGS as BUILT_IN, HZ, partMs, noteAt, songProblems, songWarnings } from './songs.js';
 import { midiToSong, reportLines } from './midi.js';
+import { makeLightShow, canShow } from './lightshow.js';
 import { makeHeatTest, readBoard, PLAY_MS, COOL_MS } from './heattest.js';
 import { heatProblem, CHOIR_FET_MAX, CHOIR_MOTOR_MAX, makePlayer, LEAD_MS } from './choirplay.js';
 
@@ -28,6 +29,14 @@ const LIVE_TONE = 125;
 const RF_GLOW = 'Refloat Glow';
 const SAVED = ['', 'fpChoirB2', 'fpChoirB3'];  // last board 2 / board 3
 const SONG_KEY = 'fpChoirSong';
+const LIGHTS_KEY = 'fpChoirLights';  // status bars follow the song (on unless switched off)
+let lightsOn = true; try { lightsOn = localStorage.getItem(LIGHTS_KEY) !== '0'; } catch (e) {}
+// a board's light settings as the app knows them: the main board's live ones, else the
+// profile it had as the main board (profile.js)
+function lightProfile(id, isMain) {
+  if (isMain) return window.__simP ? window.__simP() : null;
+  try { const all = JSON.parse(localStorage.getItem('fpBoardProfiles') || '{}') || {}; return (id && all[id]) || null; } catch (e) { return null; }
+}
 // the rider's own MIDI imports, kept on the phone (user, 2027-01-01)
 const USER_KEY = 'fpChoirUser', USER_MAX = 20;
 let userSongs = [];
@@ -92,7 +101,12 @@ export function initChoir(link, toast) {
     if (link.deviceId === dev.deviceId || extra.some(e => e && e !== x && e.id === dev.deviceId)) { toast('That board is already in the CHOIR'); return; }
     x.state = 'connecting'; draw();
     try {
-      await BleClient.connect(dev.deviceId, () => { if (x.id === dev.deviceId) { stopSong('Board ' + (x.k + 1) + ' disconnected'); drop(x); } }, { timeout: 8000 });
+      const onLost = () => { if (x.id === dev.deviceId) { stopSong('Board ' + (x.k + 1) + ' disconnected'); drop(x); } };
+      try { await BleClient.connect(dev.deviceId, onLost, { timeout: 8000 }); }
+      catch (e1) {  // a connection left open earlier (e.g. the last CHOIR): close it and try once more
+        try { await BleClient.disconnect(dev.deviceId); } catch (e2) {}
+        await BleClient.connect(dev.deviceId, onLost, { timeout: 8000 });
+      }
       x.id = dev.deviceId;
       x.name = boardName(dev.deviceId, dev.name);
       try { x.chunk = Math.max(20, Math.min(244, (await BleClient.getMtu(dev.deviceId)) - 3)); } catch (e) { x.chunk = 20; }
@@ -196,15 +210,20 @@ export function initChoir(link, toast) {
       });
       singers.forEach(s => s.send(0));  // wake every link before the count-in
       const player = makePlayer(singers, t0);
-      play = { phone: false, t0, player, singers, timer: null };
+      // LIGHTS: each singing board's SLCM status bar follows its part (lightshow.js)
+      const show = lightsOn ? makeLightShow(cast.map(k => ({ id: k ? extra[k].id : link.deviceId, board: bs[k].board, part: partOf(k),
+        notes: sg.parts[partOf(k)].notes, P: lightProfile(k ? extra[k].id : link.deviceId, !k) })), noteAt) : null;
+      play = { phone: false, t0, player, singers, timer: null, show };
       play.timer = setInterval(() => {
         if (!play || !play.player) return;
         const go = play.player.step(Date.now());
+        if (play.show && go) play.show.step(Date.now() - play.t0);
         bar(Date.now() - play.t0);
         if (!go) {
           const p = play.player;
           lastStats = p.stats();
           const why = p.reason;
+          if (play.show) play.show.stop();
           clearInterval(play.timer); play = null;
           if (why !== 'end') toast(why + ': CHOIR stopped');
           draw();
@@ -235,6 +254,7 @@ export function initChoir(link, toast) {
     const p = play;
     play = null;
     if (p.ac) try { p.ac.close(); } catch (e) {}
+    if (p.show) p.show.stop();
     if (p.player) {
       p.player.stop(why);
       lastStats = p.player.stats();
@@ -322,6 +342,11 @@ export function initChoir(link, toast) {
   let wrap = null, touchUntil = 0, redrawLater = null, touching = false;
   const fingerDown = () => { touching = true; touchUntil = Date.now() + 10000; };
   const fingerUp = () => { if (touching) { touching = false; touchUntil = Date.now() + 350; } };
+  function lightsRow(bs) {
+    const can = [0, 1, 2].filter(k => bs[k].on && bs[k].board && canShow(bs[k].board, lightProfile(k ? extra[k].id : link.deviceId, !k)));
+    return '<div class="row"><div class="btn' + (lightsOn ? ' go' : '') + '" id="fcLights">' + (lightsOn ? '✦ LIGHTS: ON' : 'LIGHTS: OFF') + '</div></div>'
+      + (lightsOn ? '<div class="tm">Status bars pulse with each board\'s part (' + (can.length ? can.map(k => 'BOARD ' + (k + 1)).join(', ') : 'no board yet') + '): RF Glow boards with an SLCM whose lights were set up in LEDS. Your own lights come back when the song ends.</div>' : '');
+  }
   function timing() {
     const s = lastStats;
     if (!s || !s.per.length) return '';
@@ -356,6 +381,7 @@ export function initChoir(link, toast) {
         ? '<div class="btn go" id="fcStop">■ STOP</div>'
         : '<div class="btn" id="fcPrev">PREVIEW ON PHONE</div><div class="btn go' + (can ? '' : ' off') + '" id="fcPlay">▶ PLAY ON BOARDS</div>') + '</div>')
       + (play ? '' : heatHtml())
+      + lightsRow(bs)
       + timing()
       + '<div class="note">Boards stopped (READY) with nobody on them only: a board that starts rolling, gets stepped on or drops its link stops the song on every board. Two notes of the same pitch in a row get a tiny re-start, so they sound as two. A board over ' + CHOIR_FET_MAX + ' °C (controller) or ' + CHOIR_MOTOR_MAX + ' °C (motor) stops singing. Keep this window open while it plays.</div>'
       + '<div class="row"><div class="btn" id="fcClose">CLOSE</div></div>';
@@ -383,6 +409,7 @@ export function initChoir(link, toast) {
     if ($('fcPrev')) $('fcPrev').onclick = () => startSong(true);
     if ($('fcPlay')) $('fcPlay').onclick = () => { if (!can) { const k = cast.find(j => !ready(j)); toast(bad.length ? 'Phone preview only: ' + bad[0] : k !== undefined ? 'Board ' + (k + 1) + ': ' + unfit(k) : 'No board ready to sing'); return; } startSong(false); };
     $('fcImport').onclick = () => { if (play || heat) return; pickMidi(); };
+    $('fcLights').onclick = () => { if (play) return; lightsOn = !lightsOn; try { localStorage.setItem(LIGHTS_KEY, lightsOn ? '1' : '0'); } catch (e) {} draw(); };
     if ($('fcHeat')) $('fcHeat').onclick = () => startHeat();
     if ($('fcHeatStop')) $('fcHeatStop').onclick = () => endHeat('stopped');
     if ($('fcHeatShare')) $('fcHeatShare').onclick = () => shareHeat();
