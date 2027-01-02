@@ -11,6 +11,7 @@
   "dependencies": {
     "@capacitor-community/bluetooth-le": "^6.0.1",
     "@capacitor/android": "^6.1.2",
+    "@capacitor/app": "^6.0.1",
     "@capacitor/core": "^6.1.2",
     "@capacitor/ios": "^6.1.2",
     "pako": "^2.1.0"

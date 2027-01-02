@@ -979,3 +979,13 @@ the board's own settings and features the way RF Glow's screen does.
   finding the RF Glow build number on real boards: the JUMP LOG never
   polled and the "RF Glow is older than this app" check never ran; both
   work now. Tests now use the suffix exactly as the package sends it.
+- Android (tester): after backing out of FloPilot or minimizing it, the
+  reopened app sat on CONNECTING until it was force-closed. Likely cause:
+  the closed app's Bluetooth connection stayed open on the phone, and the
+  board takes one connection at a time. Now: (1) Back minimizes FloPilot
+  instead of closing it (closes an open window first); (2) the first
+  reconnect of each app start closes any connection left open before
+  connecting, and a failed try closes its half-open connection; (3) back
+  in the app with a link that sends nothing for 4 s, FloPilot drops it and
+  reconnects. Adds the Capacitor App plugin (@capacitor/app). Not
+  confirmed on a phone yet.

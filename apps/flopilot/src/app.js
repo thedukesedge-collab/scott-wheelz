@@ -2,6 +2,7 @@
 // a CONNECT button on top of the simulator UI. While a board is connected the
 // simulator shows the board's real data (window.RF_LINK.live); otherwise it
 // keeps running as the demo board.
+import { registerPlugin, Capacitor } from '@capacitor/core';
 import { BleClient } from '@capacitor-community/bluetooth-le';
 import { initBle } from './bleinit.js';
 import { Board } from './board.js';
@@ -206,7 +207,9 @@ async function connectOnce(deviceId, name) {
   }
   link.board = new Board({ send });
   ledSync.reset(link.board);
+  link.lastRx = Date.now();
   await BleClient.startNotifications(deviceId, NUS, TX, dv => {
+    link.lastRx = Date.now();
     link.board && link.board.receive(new Uint8Array(dv.buffer, dv.byteOffset, dv.byteLength));
   });
   try { localStorage.setItem(SAVED, JSON.stringify({ deviceId, name: link.name })); } catch (e) {}
@@ -246,8 +249,40 @@ function scheduleRetry() {
 }
 // back from the pocket / lock screen: try right away
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible' && !link.deviceId && !userOff) reconnectSaved().then(ok => ok || scheduleRetry());
+  if (document.visibilityState !== 'visible' || userOff) return;
+  if (!link.deviceId) { reconnectSaved().then(ok => ok || scheduleRetry()); return; }
+  // (tester, Android, 2027-01-01) back in the app after minimizing it, stuck on CONNECTING:
+  // the link still looks connected but nothing arrives. After 4 s of silence, drop it and
+  // connect again.
+  setTimeout(() => {
+    if (document.visibilityState !== 'visible' || userOff || !link.deviceId || link.installing) return;
+    if (Date.now() - (link.lastRx || 0) > 4000) dropStale('no data after coming back');
+  }, 4000);
 });
+// a link that says connected but sends nothing: close it on the phone's side too (Android
+// otherwise keeps the old connection, and the board - one connection at a time - stays
+// invisible to the new one), then reconnect as after a drop
+async function dropStale(why) {
+  const id = link.deviceId;
+  console.warn('stale link:', why);
+  onDisconnected(true);
+  if (id) try { await BleClient.disconnect(id); } catch (e) {}
+}
+
+// Android's back button: minimize instead of closing FloPilot (user, 2027-01-01: after
+// backing out, the reopened app couldn't reach the board until it was force-closed - the
+// closed app's Bluetooth connection stayed open). Needs the App plugin (@capacitor/app);
+// without it (web, older builds) nothing changes.
+try {
+  const AppP = registerPlugin('App');
+  if (Capacitor.getPlatform() === 'android') {
+    AppP.addListener('backButton', () => {
+      const m = document.getElementById('modal');
+      if (m && m.classList.contains('on')) { m.classList.remove('on'); return; }  // close a window first
+      AppP.minimizeApp().catch(() => {});
+    }).catch(() => {});
+  }
+} catch (e) {}
 
 async function disconnect() {
   const id = link.deviceId;
@@ -275,15 +310,21 @@ async function pickAndConnect() {
   }
 }
 
+let staleCleared = false;
 async function reconnectSaved() {
   let saved = null;
   try { saved = JSON.parse(localStorage.getItem(SAVED) || 'null'); } catch (e) {}
   if (!saved) return false;
   try {
     await initBle();  // also asks for location: the manifest has no neverForLocation flag
+    // first try of this app session: a connection left open by the app's last run (Android
+    // keeps it after the app is closed with Back) hides the board: close it first
+    if (!staleCleared) { staleCleared = true; try { await BleClient.disconnect(saved.deviceId); } catch (e) {} }
     await connect(saved.deviceId, saved.name);
     return true;
   } catch (e) {
+    // a failed try can leave a half-open connection on Android: close it before the next
+    try { if (!link.deviceId) await BleClient.disconnect(saved.deviceId); } catch (e2) {}
     if (!link.deviceId) setPill(link.held && !userOff ? 'RECONNECTING… · TAP TO PICK' : 'CONNECT BOARD', link.held ? 'busy' : 'off');
     return false;
   }
