@@ -61,30 +61,62 @@ export function encodePacket(payload) {
 }
 
 export class PacketDecoder {
-  constructor(onPacket, maxLen = 8192) {
+  constructor(onPacket, maxLen = 8192, waitMs = 2500) {
     this.onPacket = onPacket;
     this.maxLen = maxLen;
+    this.waitMs = waitMs;
     this.buf = [];
+    this.waitFrom = 0;  // when the packet at the front started waiting for the rest of its bytes
   }
 
-  reset() { this.buf = []; }
+  reset() { this.buf = []; this.waitFrom = 0; }
 
-  add(bytes) {
+  // a whole, valid packet starting at buf[i]: its total length, else 0
+  validAt(i) {
+    const buf = this.buf, start = buf[i];
+    if (start !== 2 && start !== 3 && start !== 4) return 0;
+    const hdr = start;
+    if (buf.length < i + hdr) return 0;
+    const len = start === 2 ? buf[i + 1] : start === 3 ? (buf[i + 1] << 8) | buf[i + 2] : (buf[i + 1] << 16) | (buf[i + 2] << 8) | buf[i + 3];
+    if (len === 0 || len > this.maxLen) return 0;
+    const total = hdr + len + 3;
+    if (buf.length < i + total || buf[i + total - 1] !== 3) return 0;
+    const payload = buf.slice(i + hdr, i + hdr + len);
+    return ((buf[i + hdr + len] << 8) | buf[i + hdr + len + 1]) === crc16(payload) ? total : 0;
+  }
+
+  add(bytes, now = Date.now()) {
     for (const b of bytes) this.buf.push(b);
     const buf = this.buf;
     while (buf.length) {
       const start = buf[0];
-      if (start !== 2 && start !== 3 && start !== 4) { buf.shift(); continue; }
+      if (start !== 2 && start !== 3 && start !== 4) { buf.shift(); this.waitFrom = 0; continue; }
       const hdr = start;  // 2, 3 or 4 bytes of header
       if (buf.length < hdr) return;
       const len = start === 2 ? buf[1] : start === 3 ? (buf[1] << 8) | buf[2] : (buf[1] << 16) | (buf[2] << 8) | buf[3];
-      if (len === 0 || len > this.maxLen) { buf.shift(); continue; }
+      if (len === 0 || len > this.maxLen) { buf.shift(); this.waitFrom = 0; continue; }
       const total = hdr + len + 3;
-      if (buf.length < total) return;
+      if (buf.length < total) {
+        // (user, 2027-01-01: a new board stuck on STARTING after the motor settings were read)
+        // bytes lost from a long reply, or a data byte that only looks like a packet start,
+        // can leave a "packet" that never completes - and everything after it waits. After
+        // waitMs, or as soon as a whole valid packet follows it, skip to that packet.
+        if (!this.waitFrom) this.waitFrom = now;
+        if (now - this.waitFrom < this.waitMs) {
+          let next = 0;
+          for (let i = 1; i < buf.length && !next; i++) if (this.validAt(i)) next = i;
+          if (!next) return;
+          buf.splice(0, next); this.waitFrom = 0; continue;
+        }
+        let next = 0;
+        for (let i = 1; i < buf.length && !next; i++) if (this.validAt(i)) next = i;
+        buf.splice(0, next || Math.max(1, buf.length - 3)); this.waitFrom = 0; continue;
+      }
       const payload = buf.slice(hdr, hdr + len);
       const crc = (buf[hdr + len] << 8) | buf[hdr + len + 1];
-      if (buf[hdr + len + 2] !== 3 || crc !== crc16(payload)) { buf.shift(); continue; }  // resync
+      if (buf[hdr + len + 2] !== 3 || crc !== crc16(payload)) { buf.shift(); this.waitFrom = 0; continue; }  // resync
       buf.splice(0, total);
+      this.waitFrom = 0;
       this.onPacket(Uint8Array.from(payload));
     }
   }

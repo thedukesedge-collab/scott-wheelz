@@ -907,6 +907,7 @@ the board's own settings and features the way RF Glow's screen does.
 - Fixed (iPhone): coming back from another app no longer gets stuck on RECONNECTING.
 - Fixed: a CHOIR board you switch to as the main board leaves the CHOIR, so your old main board can join.
 - Fixed: CHOIR LIGHTS says for each board whether its status bar is ready, or what it still needs.
+- Fixed: connecting a new board for the first time no longer gets stuck on STARTING.
 
 ### Details
 
@@ -1073,3 +1074,14 @@ the board's own settings and features the way RF Glow's screen does.
   status bar can't follow yet (needs RF Glow / no SLCM light module found /
   set your lights up in LEDS first / connect it as the main board once), or
   "ready". The lights only run during PLAY ON BOARDS.
+- First connect to a new board (user video: VESC BLE UART, live, NEW BOARD
+  opened, then STARTING for good). Likely cause: NEW BOARD reads the motor
+  settings (a ~700-byte reply); when bytes of it were lost on the way, the
+  packet decoder kept waiting for the rest and held every later packet (live
+  data) behind it - for many seconds, again and again. The decoder now skips
+  a packet that doesn't complete as soon as a whole valid packet follows it,
+  or after 2.5 s. Also: when a board sends nothing at all after connecting,
+  FloPilot switches to small confirmed writes at 3 s (remembered for that
+  board if it helps), listens again at 7 s and reconnects at 12 s; the top
+  pill says "NO ANSWER YET, RETRYING…" (after two tries: "NOT ANSWERING: IN
+  USE BY ANOTHER APP?"). Test: test-decoder. Not confirmed on that board yet.

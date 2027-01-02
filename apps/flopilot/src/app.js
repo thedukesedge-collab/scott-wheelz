@@ -179,9 +179,9 @@ function send(bytes) {
   if (!link.deviceId) return;
   const id = link.deviceId;
   for (let i = 0; i < bytes.length; i += link.chunk) {
-    const part = bytes.slice(i, i + link.chunk);
+    const part = bytes.slice(i, i + link.chunk), dv = new DataView(part.buffer, part.byteOffset, part.byteLength);
     link.writing = link.writing
-      .then(() => BleClient.writeWithoutResponse(id, NUS, RX, new DataView(part.buffer, part.byteOffset, part.byteLength)))
+      .then(() => (link.safeWrite ? BleClient.write(id, NUS, RX, dv) : BleClient.writeWithoutResponse(id, NUS, RX, dv)))
       .catch(e => console.warn('write failed', e));
   }
 }
@@ -210,24 +210,57 @@ async function connectOnce(deviceId, name) {
   } catch (e) {
     link.chunk = 20;
   }
+  // (user, 2027-01-01: a new board sat on STARTING - nothing came back) a board that
+  // worked only with small, confirmed writes before gets them straight away
+  let safeIds = {}; try { safeIds = JSON.parse(localStorage.getItem(SAFE_KEY) || '{}') || {}; } catch (e) {}
+  link.safeWrite = !!safeIds[deviceId];
+  if (link.safeWrite) link.chunk = 20;
   link.board = new Board({ send });
   ledSync.reset(link.board);
   link.lastRx = Date.now();
-  await BleClient.startNotifications(deviceId, NUS, TX, dv => {
-    link.lastRx = Date.now();
+  link.connectAt = Date.now(); link.rxCount = 0; link.silentStep = 0; link.safeSaved = false;
+  const onRx = dv => {
+    link.lastRx = Date.now(); link.rxCount++;
     link.board && link.board.receive(new Uint8Array(dv.buffer, dv.byteOffset, dv.byteLength));
-  });
+  };
+  await BleClient.startNotifications(deviceId, NUS, TX, onRx);
+  link.onRx = onRx;
   try { localStorage.setItem(SAVED, JSON.stringify({ deviceId, name: link.name })); } catch (e) {}
   link.poll = setInterval(() => {
     const b = link.board;
     if (!b || link.installing) return;  // package install: only its own packets
     b.tick(link.S || window.__sim);
+    silentCheck(deviceId);
     const was = link.live;
     link.live = b.live;
     if (link.live !== was || !link.live) updatePill();
   }, 100);
   updatePill();
 }
+
+// nothing at all back from the board after connecting: step by step, (1) at 3 s small,
+// confirmed writes (some Bluetooth modules drop large or unconfirmed ones), (2) at 7 s
+// listen again, (3) at 12 s drop the link and connect again
+const SAFE_KEY = 'fpSafeWrite';
+function silentCheck(deviceId) {
+  if (link.deviceId !== deviceId) return;
+  if (link.rxCount > 0) {
+    silentDrops = 0;
+    if (link.safeWrite && link.silentStep && !link.safeSaved) {  // that fixed it: remember for this board
+      link.safeSaved = true;
+      try { const m = JSON.parse(localStorage.getItem(SAFE_KEY) || '{}') || {}; m[deviceId] = 1; localStorage.setItem(SAFE_KEY, JSON.stringify(m)); } catch (e) {}
+    }
+    return;
+  }
+  const t = Date.now() - link.connectAt;
+  if (link.silentStep < 1 && t > 3000) { link.silentStep = 1; link.safeWrite = true; link.chunk = 20; console.warn('no answer: small confirmed writes'); }
+  else if (link.silentStep < 2 && t > 7000) {
+    link.silentStep = 2;
+    BleClient.stopNotifications(deviceId, NUS, TX).catch(() => {})
+      .then(() => BleClient.startNotifications(deviceId, NUS, TX, link.onRx)).catch(e => console.warn('re-listen failed', e));
+  } else if (link.silentStep < 3 && t > 12000) { link.silentStep = 3; silentDrops++; dropStale('board not answering'); }
+}
+let silentDrops = 0;
 
 // lost = the board dropped (pocket, range...): keep trying the same board
 let retry = null;
@@ -358,6 +391,8 @@ function updatePill() {
   if (b && b.link === 'nocan') return setPill(link.name.toUpperCase() + ' · NO CONTROLLER ON CAN', 'warn');
   if (b && b.comms === 'unsupported') return setPill(link.name.toUpperCase() + ' · REFLOAT ' + (b.pkg.version.match(/^\d+\.\d+/) || [''])[0] + ' NOT SUPPORTED YET', 'warn');
   if (b && b.packageMissing) return setPill(link.name.toUpperCase() + ' · REFLOAT NOT FOUND', 'warn');
+  if (b && b.link === 'fw' && !link.rxCount && Date.now() - (link.connectAt || 0) > 3000)
+    return setPill(link.name.toUpperCase() + (silentDrops >= 2 ? ' · NOT ANSWERING: IN USE BY ANOTHER APP?' : ' · NO ANSWER YET, RETRYING…'), silentDrops >= 2 ? 'warn' : 'busy');
   setPill(link.name.toUpperCase() + ' · STARTING…', 'busy');
 }
 function toastMsg(m) {
