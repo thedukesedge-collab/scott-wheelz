@@ -17,7 +17,7 @@ const ITEMS = {
   '1': ['APP', 'PREFERENCES', 'Units, home screen, UI', 'M16 11a5 5 0 1 0 0 10 5 5 0 0 0 0-10zM16 3v4M16 25v4M3 16h4M25 16h4M7 7l3 3M22 22l3 3M25 7l-3 3M7 25l3-3'],
   'dt': ['APP', 'DATA', 'Live graphs', 'M4 24l7-8 5 5 11-12M4 28h24'],
   'bs': ['APP', 'BOARD STYLE', 'Rails, tire, view', 'M3 17h26M8 17a3 3 0 1 0 0 .1M24 17a3 3 0 1 0 0 .1M6 13h20'],
-  'ab': ['APP', 'ABOUT', 'App update, thanks, license', 'M16 4a12 12 0 1 0 0 24 12 12 0 0 0 0-24zM16 14v8M16 10v.5'],
+  'ab': ['APP', 'ABOUT', "What's new, app update, license", 'M16 4a12 12 0 1 0 0 24 12 12 0 0 0 0-24zM16 14v8M16 10v.5'],
 };
 const GROUPS = ['BOARD', 'RIDING', 'APP'];
 const COL = { BOARD: '#39ff7a', RIDING: '#2bd9ff', APP: '#b14cff' };

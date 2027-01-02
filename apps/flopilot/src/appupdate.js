@@ -19,10 +19,16 @@ export function buildOf(release) {
   }
   return null;
 }
+// the "What's new" lines the workflow puts in the release notes
+export function notesOf(release) {
+  const b = String((release && release.body) || ''), i = b.search(/What.s new/i);
+  if (i < 0) return [];
+  return b.slice(i).split('\n').filter(l => /^- /.test(l)).map(l => l.slice(2).trim()).slice(0, 8);
+}
 export const mine = () => (Number.isInteger(window.FP_BUILD) ? window.FP_BUILD : null);
 export const available = () => mine() !== null;
 
-let state = { checking: false, latest: null, error: '', at: 0 };
+let state = { checking: false, latest: null, error: '', at: 0, notes: [] };
 export async function check() {
   if (!available() || state.checking) return state;
   state.checking = true; state.error = '';
@@ -32,7 +38,7 @@ export async function check() {
     const d = typeof r.data === 'string' ? JSON.parse(r.data) : r.data;
     const n = buildOf(d);
     if (n === null) throw new Error('no build number in the release');
-    state.latest = n; state.at = Date.now();
+    state.latest = n; state.at = Date.now(); state.notes = notesOf(d);
   } catch (e) {
     state.error = e && e.message ? (/network|internet|offline|resolve/i.test(e.message) ? 'No internet?' : e.message) : String(e);
   }
@@ -55,6 +61,7 @@ export function cardHtml() {
     + '<span id="auCheck" style="cursor:pointer;font:700 11px Orbitron,monospace;letter-spacing:1px;color:#ead6ff;border:1px solid #b14cff;border-radius:999px;padding:6px 14px">CHECK FOR UPDATES</span>'
     + (newer() ? '<a href="' + APK + '" target="_blank" rel="noopener" style="font:700 11px Orbitron,monospace;letter-spacing:1px;color:#05060d;background:#39ff7a;border-radius:999px;padding:7px 14px;text-decoration:none">DOWNLOAD 1.0.' + state.latest + '</a>' : '')
     + '</div>'
+    + (newer() && state.notes.length ? '<div style="text-align:left;font-size:12px;line-height:1.4;margin:8px 0 0"><b style="color:#39ff7a;font-size:11px">WHAT\'S NEW IN 1.0.' + state.latest + '</b>' + state.notes.map(x => '<div>· ' + esc(x) + '</div>').join('') + '</div>' : '')
     + (newer() ? '<p style="font-size:11px;line-height:1.4;color:#d6ffe4;margin:8px 0 0">Downloads FloPilot.apk in your browser: open it and Android installs it over this one (your settings stay).</p>' : '')
     + '</div>';
 }

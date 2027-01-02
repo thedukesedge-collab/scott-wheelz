@@ -321,6 +321,13 @@ package rf194** (user flashed twice in a row from the app). From here on:
   then milestone summaries. Keep the log in `apps/flopilot/CHANGELOG.md`
   (branch `flopilot`) up to date and correct it in place when something
   turns out wrong.
+- App changelog for riders (user, 2027-01-01: "every time the app updates please
+  include a change log"): every FloPilot change adds a short rider-friendly line
+  to that day's `### What's new` list at the top of the day in
+  `apps/flopilot/CHANGELOG.md` ("New: ..." / "Fixed: ..."; the long entries go
+  under `### Details`). The app shows that list as WHAT'S NEW on the first start
+  after an update and in Settings › ABOUT; the Android APK's release notes carry
+  it too (APP UPDATE shows it). The build fails without one.
 - In-chat update notes (user, 2026-11-23): don't paste the long section 6
   disclaimer in every chat reply. A short sign-off (build, safety-critical code
   touched?, tests, hardware status, release status) is enough. The full

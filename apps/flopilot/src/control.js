@@ -17,6 +17,7 @@ import { Rf } from './vesc.js';
 import { isTune } from './ledsync.js';
 import { lineOf } from './refcfg.js';
 import { planTune, checkTune, fixes, fixStance, defaultsFor } from './tunecheck.js';
+import { winById } from './winanim.js';
 
 const ARCHIVE = 'https://us-central1-mimetic-union-377520.cloudfunctions.net/float_package_tunes_via_http';
 const KEY = 'fpTunes';
@@ -226,7 +227,7 @@ export function initControl(link, ledSync, toast) {
 
   let archive = null;
   function overlay(html) {
-    let o = document.getElementById('fpTa');
+    let o = winById('fpTa');
     if (!o) {
       o = document.createElement('div'); o.id = 'fpTa';
       o.style.cssText = 'position:fixed;inset:0;z-index:85;background:rgba(4,2,10,.85);display:flex;align-items:center;justify-content:center';

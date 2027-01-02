@@ -5,6 +5,8 @@
 // Read only: it only looks at what the board already sent (firmware version,
 // package INFO) and at the horn's own status; nothing is sent to the board.
 
+import { winById } from './winanim.js';
+
 const GLOW = 'Refloat Glow';
 // RF Glow features with the first package that has them, per Refloat line
 const NEEDS = [
@@ -71,7 +73,7 @@ function openPackageTab() {
 }
 
 export function showCompat(list) {
-  if (document.getElementById('fpCompat') || !list.length) return;
+  if (winById('fpCompat') || !list.length) return;
   if (!document.getElementById('fpCompatCss')) {
     const st = document.createElement('style'); st.id = 'fpCompatCss'; st.textContent = css; document.head.appendChild(st);
   }

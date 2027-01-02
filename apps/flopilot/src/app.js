@@ -32,7 +32,9 @@ import { initLcmDiag } from './lcmdiag.js';
 import { initMotorCheck } from './motorcheck.js';
 import { initNewBoard } from './newboard.js';
 import { initAbout } from './about.js';
+import { initWinAnim } from './winanim.js';
 import { autoCheck as apkAutoCheck } from './appupdate.js';
+import { autoNews } from './whatsnew.js';
 
 const NUS = '6e400001-b5a3-f393-e0a9-e50e24dcca9e';
 const RX = '6e400002-b5a3-f393-e0a9-e50e24dcca9e';  // phone -> VESC
@@ -522,6 +524,7 @@ function addUi() {
   initNewBoard(link);  // NEW BOARD setup on first connect (name, rails, tire)
   initLcmDiag(link, toastMsg);  // Settings › SETUP › WON'T TURN OFF? (full: RF Glow rf264+, basic: 1.3)
   initAbout();  // Settings › ABOUT: thanks, donate to Refloat, license
+  initWinAnim();  // windows pop in / shrink out
   initCompat(link);  // GET EVERY FEATURE: firmware / package too old for a feature
   initWatchdog(link, ledSync, toastMsg);
   initAir(link, toastMsg);
@@ -585,6 +588,7 @@ function addUi() {
 function start() {
   if (checkExpiry(toastMsg)) return;
   apkAutoCheck(toastMsg);  // GitHub test APK: a newer test build out? (Settings › ABOUT)
+  autoNews();  // first start after an update: WHAT'S NEW
   addUi();
 }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);

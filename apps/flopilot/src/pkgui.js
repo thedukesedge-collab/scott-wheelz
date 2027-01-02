@@ -4,6 +4,7 @@
 import { CapacitorHttp } from '@capacitor/core';
 import pako from 'pako';
 import { REPO, ASSET, ASSET13, PKG_NAME, unpack, check, Installer } from './pkg.js';
+import { winById } from './winanim.js';
 
 const API = 'https://api.github.com/repos/' + REPO + '/releases/latest';
 // RF Glow 1.3 (for boards on Refloat 1.3): its own rider releases, tags
@@ -199,7 +200,7 @@ function blocked() {
 }
 
 function overlay(html) {
-  let o = document.getElementById('fpInst');
+  let o = winById('fpInst');
   if (!o) { o = document.createElement('div'); o.id = 'fpInst'; document.body.appendChild(o); }
   o.innerHTML = '<div class="box">' + html + '</div>';
   return o;
@@ -252,7 +253,7 @@ async function run(pg, lineAtOk) {
       .querySelector('#piOk').onclick = closeOverlay;
   } catch (e) {
     overlay('<h3>NOT INSTALLED</h3><p>' + esc(e && e.message || e) + '</p><p>If it stopped partway, the board has no working package until you install again: it won\'t balance. Try again, or use VESC Tool.</p><div class="row"><div class="btn" id="piOk">CLOSE</div><div class="btn go" id="piAgain">TRY AGAIN</div></div>');
-    const ob = document.getElementById('fpInst');
+    const ob = winById('fpInst');
     ob.querySelector('#piOk').onclick = closeOverlay;
     ob.querySelector('#piAgain').onclick = () => confirmInstall(pg);
   } finally {

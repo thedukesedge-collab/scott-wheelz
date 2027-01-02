@@ -3,6 +3,7 @@
 // light module check and Bluetooth update (lcmfw.js) instead of the
 // simulator's pretend one. Without a board the simulator's demo stays.
 import { LcmUpdater, fetchRelease, downloadHex, parseVer, verText, fitOf } from './lcmfw.js';
+import { winById } from './winanim.js';
 
 const css = `
 #fpLcm { position: fixed; inset: 0; z-index: 85; background: rgba(4,2,10,.85); display: flex; align-items: center; justify-content: center; }
@@ -63,7 +64,7 @@ export function initLcmUi(link, toast) {
 
   function draw() {
     if (!open) return;
-    let o = document.getElementById('fpLcm');
+    let o = winById('fpLcm');
     if (!o) { o = document.createElement('div'); o.id = 'fpLcm'; document.body.appendChild(o); }
     const v = verdict(), rfg = up.rfGlow;
     const canFlash = rfg && checked && up.capable && img && !up.active && (!v || v.fit) ;

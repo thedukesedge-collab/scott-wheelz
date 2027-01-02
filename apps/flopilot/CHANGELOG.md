@@ -885,6 +885,25 @@ the board's own settings and features the way RF Glow's screen does.
 
 ## 2027-01-01 (Fri)
 
+### What's new
+- New: windows open and close with a little animation.
+- New: CHOIR songs FÜR ELISE and FLIGHT OF THE BUMBLEBEE.
+- New: + ADD MIDI FILE in CHOIR: play your own songs across your boards.
+- New: HEAT TEST in CHOIR records how warm tones make your board (SHARE RESULTS).
+- New: CHOIR stops a song if a board gets warm (65 °C controller / 75 °C motor).
+- New: MARS has short breaths, so it plays to the end.
+- New: tune sliders read 0 at your board's default, +/− from there.
+- New: APPLY WHEN STOPPED: a tune picked while riding goes on once you stop.
+- New: Settings › PACKAGE lets you choose RF Glow 1.2.3 or 1.3, with what each one means.
+- New (Android): Settings › ABOUT › APP UPDATE checks for a newer test build.
+- New: WHAT'S NEW (this list) after each update, and in Settings › ABOUT.
+- Fixed: adding a CHOIR board no longer drops the first one (iPhone).
+- Fixed: the MIDI picker works first time; parts that repeat each other are left out.
+- Fixed: PACKAGE no longer offers to install the build you already have; the jump log records again.
+- Fixed (Android): Back minimizes the app, and it reconnects after coming back.
+
+### Details
+
 - Adding a CHOIR board dropped the main board on iPhone (user: the Growler
   was connected, then after adding the Atom, BOARD 1 said "Connect a board
   first" and only the Atom sang). Every board search called
@@ -997,3 +1016,15 @@ the board's own settings and features the way RF Glow's screen does.
   newer build. Only in the GitHub test APK (the build passes FP_BUILD);
   Google Play and TestFlight builds update through their stores. Test:
   test-appupdate.
+- Window animations (src/winanim.js): every full-screen window (Choir,
+  install, tune archive, pickers, WHAT'S NEW...) pops in (dim fades in, box
+  grows from 92 % with a tiny overshoot, 220 ms) and shrinks out (160 ms,
+  taps pass through while it goes). Settings and the Onboarding Tour too.
+  Off when the phone asks for reduced motion. Windows the app reuses by id
+  are looked up so a closing one is never reused (winById).
+- WHAT'S NEW: the build carries the newest day's "What's new" list from this
+  file (scripts/changelog.mjs). Shown once on the first start after an update
+  (not on a fresh install) and any time from Settings › ABOUT › SEE WHAT
+  CHANGED. The Android APK's release notes include the list, and APP UPDATE
+  shows it for a newer build. The build stops if the list is missing.
+  Tests: test-appupdate.

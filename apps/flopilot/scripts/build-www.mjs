@@ -6,6 +6,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { addRideModes } from './ridemodes.mjs';
 import { PACK } from '../src/melody-pack.mjs';
+import { latestNews } from './changelog.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, '..');
@@ -21,7 +22,11 @@ if (exp && !/^\d{4}-\d{2}-\d{2}$/.test(exp)) throw new Error('FP_EXPIRES must be
 // FP_BUILD=N: the GitHub test APK's build number (1.0.N), for Settings › ABOUT › APP UPDATE
 const bld = process.env.FP_BUILD || '';
 if (bld && !/^\d+$/.test(bld)) throw new Error('FP_BUILD must be a number');
-const app = '<script>window.RF_APP = true;' + (exp ? ' window.FP_EXPIRES = "' + exp + '";' : '') + (bld ? ' window.FP_BUILD = ' + bld + ';' : '') +
+// WHAT'S NEW after an update: the newest day of CHANGELOG.md (scripts/changelog.mjs)
+const news = latestNews(readFileSync(new URL('../CHANGELOG.md', import.meta.url), 'utf8'));
+if (!news || !news.items.length) throw new Error("CHANGELOG.md: no What's new for the app");
+const app = '<script>window.RF_APP = true;' + (exp ? ' window.FP_EXPIRES = "' + exp + '";' : '') + (bld ? ' window.FP_BUILD = ' + bld + ';' : '')
+  + ' window.FP_NEWS = ' + JSON.stringify(news).replace(/</g, '\\u003c') + ';' +
   '</script>\n<script src="app.js"></script>\n';
 // iPhone: draw under the status bar / home bar, then keep the UI inside the
 // safe area (battery bar clear of the camera, swipe-up panel clear of the home bar)

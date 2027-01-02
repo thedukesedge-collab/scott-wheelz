@@ -107,7 +107,9 @@ jobs:
           gh release view flopilot-android >/dev/null 2>&1 || gh release create flopilot-android --prerelease --latest=false \
             --target flopilot --title "FloPilot Android (test build)" --notes "Test builds of the FloPilot Android app."
           END=$(grep -o 'FP_EXPIRES = "[0-9-]*"' "$APP/www/index.html" | grep -o '[0-9-]\{10\}')
-          gh release edit flopilot-android --title "FloPilot Android 1.0.$N (test build)" --notes "FloPilot Android test build 1.0.$N from ${GITHUB_SHA::7} (flopilot branch). This build works until $END, then asks for the newest one. Download FloPilot.apk on the phone and open it (allow installs from your browser when asked). Updates install over it. Bench testing only, NOT for riding decisions: the app is a test build. FloPilot is part of Refloat Glow, an unofficial modification of Refloat by Lukas Hrazky, not affiliated with or endorsed by the Refloat developers. License: GPL-3.0-or-later; source: https://github.com/thedukesedge-collab/scott-wheelz/tree/${GITHUB_SHA}."
+          NEWS=$(node "$APP/scripts/changelog.mjs")   # What's new (CHANGELOG.md), shown by the app's APP UPDATE
+          NL=$'\n'
+          gh release edit flopilot-android --title "FloPilot Android 1.0.$N (test build)" --notes "FloPilot Android test build 1.0.$N from ${GITHUB_SHA::7} (flopilot branch). This build works until $END, then asks for the newest one. Download FloPilot.apk on the phone and open it (allow installs from your browser when asked). Updates install over it. Bench testing only, NOT for riding decisions: the app is a test build. FloPilot is part of Refloat Glow, an unofficial modification of Refloat by Lukas Hrazky, not affiliated with or endorsed by the Refloat developers. License: GPL-3.0-or-later; source: https://github.com/thedukesedge-collab/scott-wheelz/tree/${GITHUB_SHA}.${NL}${NL}${NEWS}"
           gh release upload flopilot-android "$APP/FloPilot.apk" --clobber
 
       # ---------- Google Play (closed testing) ----------
