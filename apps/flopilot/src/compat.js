@@ -18,7 +18,7 @@ const GLOW_ONLY = ['Light module (SLCM) controls and updates', 'Test beeps', 'Ai
 const fwOk = fw => fw.major > 6 || (fw.major === 6 && fw.minor >= 5);
 const fwText = fw => fw.major + '.' + String(fw.minor).padStart(2, '0');
 // RF Glow version "1.2.3-rf263" / "1.3.1-rf36" -> 263 / 36 (null: not an RF Glow build number)
-export const rfNumber = v => { const m = /-rf(\d+)/.exec(v || ''); return m ? +m[1] : null; };
+export const rfNumber = v => { const m = /\d-?rf(\d+)/.exec(v || ''); return m ? +m[1] : null; };  // "1.2.3-rf264" (or "1.2.3rf264" as older apps kept it)
 
 // The board as the app sees it -> list of { what, fix: 'firmware' | 'package' | '' }
 // board: { fw, pkg, line, packageMissing, unsupported }, horn: why the horn is off ('' = fine)

@@ -65,6 +65,8 @@ const onBoard = () => {
   return b.pkg || null;
 };
 const isOurs = p => p && p.name === PKG_NAME;
+// "1.2.3-rf264" = "1.2.3rf264" (the dash may be missing in what a board sends)
+export const sameVer = (a, b) => String(a || '').replace(/-/g, '') === String(b || '').replace(/-/g, '');
 const shown = p => !p ? 'Not connected' : isOurs(p) ? 'RF Glow ' + p.version : p.name + ' ' + p.version;
 
 // which RF Glow line fits the board: the one on its Refloat version, so the
@@ -165,7 +167,7 @@ function draw(pg) {
   const p = onBoard();
   if (latest && latest.line !== wantLine()) { latest = null; refresh(pg); }  // other line picked / board changed
   const l = latest;
-  const same = p && isOurs(p) && l && l.version && p.version === l.version;
+  const same = p && isOurs(p) && l && l.version && sameVer(p.version, l.version);
   pg.innerHTML = '<div class="card"><b>ON THE BOARD</b><div class="big" style="margin-top:4px">' + esc(shown(p)) + '</div>'
     + (p && !isOurs(p) ? '<p class="dim">Installing RF Glow adds the horn settings, melodies, light module (SLCM) features and more. Your Refloat settings are kept.</p>' : '')
     + (p && !isOurs(p) && boardLine() === '1.2' ? '<p class="dim">Recommended for this board: RF Glow 1.2.3. It rides like Refloat 1.2; Refloat 1.3 changes the riding feel a lot.</p>' : '')

@@ -315,6 +315,14 @@ console.log('tilt slider tests passed');
   b.tick(S3); ans(info(1, 3, 1, '-rf1'));
   assert.equal(b.pkg.version, '1.3.1-rf1');
   assert.ok(b.is13 && b.comms === 'ids');
+  // what the package really sends: the suffix without its dash ("rf264", src/Makefile's cut)
+  for (const [suf, want] of [['rf264', '1.2.3-rf264'], ['', '1.2.3'], ['-beta2', '1.2.3-beta2']]) {
+    const b2 = new Board({ send: () => {} }); b2.link = 'ok';
+    b2.tick({ tilt: 0, move: 0, volts: 80, motorT: 20, escT: 25 }); b2.receive(encodePacket(info(1, 2, 3, suf)));
+    assert.equal(b2.pkg.version, want, 'INFO suffix "' + suf + '"');
+  }
+  { const { rfNumber } = await import('../src/compat.js');
+    assert.equal(rfNumber('1.2.3-rf264'), 264); assert.equal(rfNumber('1.2.3rf264'), 264); assert.equal(rfNumber('1.3.1-rf36'), 36); assert.equal(rfNumber('1.2.3'), null); }
   const idle = ['control.dt', 'speed', 'duty_cycle', 'pitch', 'roll', 'adc_left', 'adc_right', 'current'];
   ans([Comm.customAppData, Rf.pkgId, Rf.realtimeDataIds, idle.length, ...idle.flatMap(lenStr), 1, ...lenStr('setpoint')]);
   assert.equal(b.comms, 'ready');

@@ -217,7 +217,12 @@ export class Board {
           r.u8();  // flags
           const str = n => { let t = ''; for (let i = 0; i < n; i++) { const c = r.u8(); if (c) t += String.fromCharCode(c); } return t.replace(/\0.*$/, ''); };
           const name = str(20);
-          const ver = r.u8() + '.' + r.u8() + '.' + r.u8() + str(20);
+          // the package sends the suffix without its dash ("rf264" from "1.2.3-rf264", the
+          // Makefile's cut): put it back, so the version reads as the release does and
+          // rfNumber() finds the build number (user, 2027-01-01: PACKAGE offered INSTALL
+          // for the same 1.2.3-rf264 the board already had, and the jump log never polled)
+          const base = r.u8() + '.' + r.u8() + '.' + r.u8(), suf = str(20);
+          const ver = base + (suf && !/^[-.+]/.test(suf) ? '-' + suf : suf);
           this.pkg = { name, version: ver };
         }
       } catch (e) {}

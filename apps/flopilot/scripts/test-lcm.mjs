@@ -100,7 +100,8 @@ console.log('lcm tests passed');
 
 // PACKAGE tab: the release that fits the board's Refloat line
 {
-  const { pickRelease, pickDev, LINES } = await import('../src/pkgui.js');
+  const { pickRelease, pickDev, LINES, sameVer } = await import('../src/pkgui.js');
+  if (!sameVer('1.2.3rf264', '1.2.3-rf264') || sameVer('1.2.3-rf263', '1.2.3-rf264')) throw new Error('same version check');
   const a = n => ({ name: n, browser_download_url: 'u/' + n });
   const r12 = pickRelease('1.2', { tag_name: 'v1.2.3-rf201', body: '', assets: [a('refloatglow.vescpkg'), a('SLCM.hex')] });
   if (r12.version !== '1.2.3-rf201' || r12.url !== 'u/refloatglow.vescpkg') throw new Error('1.2 release');

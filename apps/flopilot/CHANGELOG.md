@@ -970,3 +970,12 @@ the board's own settings and features the way RF Glow's screen does.
   (motor setup and battery stay), back up first; switching back and
   RESTORE brings the old settings back. Stock Refloat 1.3 boards are
   pointed to the choice too.
+- Fix: PACKAGE offered INSTALL for the build the board already had (tester:
+  board "RF Glow 1.2.3rf264", latest "1.2.3-rf264"). The package sends its
+  version suffix without the dash ("rf264"), so the app read "1.2.3rf264"
+  and it never matched the release. The app now puts the dash back when
+  reading the board, and compares versions with or without it ("Already on
+  your board" / REINSTALL). The same cause also stopped the app from
+  finding the RF Glow build number on real boards: the JUMP LOG never
+  polled and the "RF Glow is older than this app" check never ran; both
+  work now. Tests now use the suffix exactly as the package sends it.
