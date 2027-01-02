@@ -41,7 +41,7 @@ export function checkCompat(board, horn = '', hornMsg = '') {
   }
   if (pkg.name !== GLOW) {
     out.push({ what: pkg.name + ' ' + pkg.version + ' works with FloPilot, but these need RF Glow: ' + GLOW_ONLY.join(', ')
-      + (board.line === '1.3' ? '' : '. Recommended: RF Glow 1.2.3 (rides like Refloat 1.2; 1.3 changes the riding feel a lot)'), fix: 'package' });
+      + (board.line === '1.3' ? '. Settings › PACKAGE has RF Glow 1.3, or RF Glow 1.2.3 (rides like Refloat 1.2: a different feel, and the tune starts over)' : '. Recommended: RF Glow 1.2.3 (rides like Refloat 1.2; 1.3 changes the riding feel a lot)'), fix: 'package' });
     return out;
   }
   const n = rfNumber(pkg.version), line = board.line === '1.3' ? '1.3' : '1.2';

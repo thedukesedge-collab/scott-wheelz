@@ -959,3 +959,14 @@ the board's own settings and features the way RF Glow's screen does.
   Glow). The newest request replaces an older one; CANCEL, switching it off
   or losing the board drops it. The write is the same stopped-only write
   as always, so nothing changes while riding.
+- Settings › PACKAGE › CHOOSE PACKAGE: pick RF GLOW 1.2.3 (Refloat 1.2.3,
+  RECOMMENDED) or RF GLOW 1.3 (Refloat 1.3.1) to install, on any board:
+  e.g. RF Glow 1.2.3 on a board that came with Refloat 1.3. Each shows its
+  pros and cons; WHICH ONE? explains both, how 1.3 rides (Refloat 1.3
+  reworks the core control code and smooths all tilts, so it takes time
+  to get used to), and what switching means. It defaults to the line the
+  board is on. Installing onto the other line asks for a tick first: the
+  ride changes, the board's Refloat settings start from the defaults
+  (motor setup and battery stay), back up first; switching back and
+  RESTORE brings the old settings back. Stock Refloat 1.3 boards are
+  pointed to the choice too.
