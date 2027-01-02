@@ -189,6 +189,8 @@ export class Board {
         if (this.onPrint) this.onPrint(String.fromCharCode(...p.slice(1)));  // terminal output (controller.js)
       } else if (p[0] === Comm.getMcconf) {
         if (this.onMcconf) this.onMcconf(p.slice(1));  // motor config: signature + fields (mcconf.js)
+      } else if (p[0] === Comm.detectAllFoc && p.length >= 3) {
+        if (this.onDetect) this.onDetect(((p[1] << 8) | p[2]) << 16 >> 16);  // FOC detection result (motorwiz.js)
       } else if (p[0] === Comm.setMcconf) {
         if (this.onMcconfAck) this.onMcconfAck();
       } else if (p[0] === Comm.getCustomConfig) {

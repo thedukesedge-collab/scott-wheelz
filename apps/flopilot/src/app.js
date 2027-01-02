@@ -31,6 +31,7 @@ import { initCompat } from './compat.js';
 import { initLcmDiag } from './lcmdiag.js';
 import { initMotorCheck } from './motorcheck.js';
 import { initNewBoard } from './newboard.js';
+import { initMotorWiz } from './motorwiz.js';
 import { initAbout } from './about.js';
 import { initWinAnim } from './winanim.js';
 import { initRideRec } from './riderec.js';
@@ -583,6 +584,7 @@ function addUi() {
   initBackup(link, ledSync, toastMsg);
   initController(link, toastMsg);  // Settings › SETUP › CONTROLLER
   initMotorCheck(link, window.RF_MC);  // Settings › SETUP › MOTOR SETUP (read only)
+  initMotorWiz(link, toastMsg);  // ☰ › MOTOR SETUP: presets, FOC detection, direction test
   initNewBoard(link);  // NEW BOARD setup on first connect (name, rails, tire)
   initLcmDiag(link, toastMsg);  // Settings › SETUP › WON'T TURN OFF? (full: RF Glow rf264+, basic: 1.3)
   initAbout();  // Settings › ABOUT: thanks, donate to Refloat, license

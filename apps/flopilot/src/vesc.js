@@ -16,6 +16,10 @@ export const Comm = {
   lispSetRunning: 133,
   lispStats: 134,
   lispPrint: 135,
+  setDuty: 5,  // motor setup wizard: direction test (motorwiz.js)
+  setCurrent: 6,
+  detectAllFoc: 58,  // COMM_DETECT_APPLY_ALL_FOC
+  appDisableOutput: 63,  // COMM_APP_DISABLE_OUTPUT: pauses the package's motor output (RAM, times out)
   setMcconf: 13,
   getMcconf: 14,
   setAppconf: 16,  // app settings (IMU, CAN, UART, Bluetooth...)

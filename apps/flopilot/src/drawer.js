@@ -9,13 +9,14 @@ import { listRides } from './riderec.js';
 const ICON = {
   home: 'M4 14l12-10 12 10M8 12v14h16V12', tunes: 'M6 8h20M6 16h20M6 24h20M11 5v6M21 13v6M14 21v6',
   rides: 'M6 26c0-6 6-6 6-12s-6-6-6-10M26 26c0-6-6-6-6-12s6-6 6-10M12 14h8', music: 'M12 24V8l14-3v16M12 24a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM26 21a3 3 0 1 1-6 0 3 3 0 0 1 6 0z',
+  motor: 'M16 9a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM16 14a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM16 3v4M16 25v4M3 16h4M25 16h4',
   boards: 'M3 17h26M8 17a3 3 0 1 0 0 .1M24 17a3 3 0 1 0 0 .1M6 13h20', lights: 'M16 4a8 8 0 0 1 5 14v4H11v-4A8 8 0 0 1 16 4zM12 26h8',
   setup: 'M6 26l9-9M15 17a6 6 0 1 0 6-9l-3 3-3-1-1-3 3-3a6 6 0 0 0-2 13z', pkg: 'M16 5v14M10 13l6 6 6-6M7 25h18',
   prefs: 'M16 11a5 5 0 1 0 0 10 5 5 0 0 0 0-10zM16 3v4M16 25v4M3 16h4M25 16h4', gear: 'M16 12a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM16 4l2 3 3.5-1 .5 3.5 3.5 1-1 3.5 3 2-3 2 1 3.5-3.5 1-.5 3.5-3.5-1-2 3-2-3-3.5 1-.5-3.5-3.5-1 1-3.5-3-2 3-2-1-3.5 3.5-1 .5-3.5 3.5 1z', about: 'M16 4a12 12 0 1 0 0 24 12 12 0 0 0 0-24zM16 14v8M16 10v.5',
 };
 const MENU = [
   ['RIDE', [['HOME', 'home', 'home'], ['TUNES', 'tunes', 'suw:TUNES'], ['MY RIDES', 'rides', 'rides'], ['MIXER + CHOIR', 'music', 'suw:MIXER']]],
-  ['BOARD', [['MY BOARDS', 'boards', 'boards'], ['LIGHTS', 'lights', 'suw:LEDS'], ['SETUP + SAFETY', 'setup', 'set:SETUP + SAFETY:0,2,wd,lk,jl'], ['PACKAGE + UPDATES', 'pkg', 'set:PACKAGE + UPDATES:pk,4:UPDATES']]],
+  ['BOARD', [['MY BOARDS', 'boards', 'boards'], ['MOTOR SETUP', 'motor', 'wiz'], ['LIGHTS', 'lights', 'suw:LEDS'], ['SETUP + SAFETY', 'setup', 'set:SETUP + SAFETY:0,2,wd,lk,jl'], ['PACKAGE + UPDATES', 'pkg', 'set:PACKAGE + UPDATES:pk,4:UPDATES']]],
   ['APP', [['PREFERENCES', 'prefs', 'set:PREFERENCES:1,dt,bs'], ["ABOUT + WHAT'S NEW", 'about', 'set:ABOUT:ab'], ['ALL SETTINGS', 'gear', 'set:SETTINGS:']]],
 ];
 const CSS = `
@@ -98,6 +99,7 @@ export function initDrawer(link, toast) {
   }
   function run(act) {
     if (act === 'home') { if (window.setSheet) window.setSheet(0); return; }
+    if (act === 'wiz') { if (window.RF_MOTOR_WIZ) window.RF_MOTOR_WIZ.open(); return; }
     if (act === 'rides') { if (window.RF_RIDE_REC && window.RF_RIDE_REC.open) window.RF_RIDE_REC.open(); return; }
     if (act === 'boards') { boards(); return; }
     if (act.startsWith('suw:')) { suw(act.slice(4)); return; }

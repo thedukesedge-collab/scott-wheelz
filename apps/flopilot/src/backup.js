@@ -131,6 +131,8 @@ export function initBackup(link, ledSync, toast) {
     return '';
   }
 
+  window.RF_BACKUP = { backup };  // the motor setup wizard backs up first (motorwiz.js)
+
   function card(box) {
     const list = all()[id()] || [];
     box.innerHTML = '<b>BACKUP / RESTORE</b><p>Saved on this phone: your board\'s Refloat, motor and app settings (IMU, Bluetooth / CAN), exactly as they are now.</p>'

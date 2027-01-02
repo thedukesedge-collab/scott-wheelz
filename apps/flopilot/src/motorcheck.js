@@ -131,7 +131,7 @@ export function initMotorCheck(link, mc) {
   }
   function card(box) {
     let h = '<b>MOTOR SETUP</b><p>Reads the motor detection saved on your board and compares it with typical values for your motor. Read only: nothing is changed.</p>'
-      + '<div style="text-align:center"><span class="nb" id="mcRun">' + (busy ? 'READING…' : vals ? 'CHECK AGAIN' : 'CHECK MOTOR') + '</span></div>';
+      + '<div style="text-align:center"><span class="nb" id="mcRun">' + (busy ? 'READING…' : vals ? 'CHECK AGAIN' : 'CHECK MOTOR') + '</span><span class="nb" id="mcWiz">SETUP WIZARD</span></div>';
     if (err) h += '<p style="color:#ffb020;margin-top:10px">' + esc(err) + '</p>';
     if (vals) {
       const saved = picks()[id()];
@@ -153,6 +153,7 @@ export function initMotorCheck(link, mc) {
       box.querySelector('#mcShare').onclick = () => share('motor-setup-' + new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-') + '.txt', reportText(r, vals, link.name));
     } else box.innerHTML = h;
     box.querySelector('#mcRun').onclick = () => run(box);
+    box.querySelector('#mcWiz').onclick = () => { if (window.RF_MOTOR_WIZ) window.RF_MOTOR_WIZ.open(); };
   }
   const btn = document.getElementById('btnSettings');
   if (btn) btn.addEventListener('click', () => setTimeout(() => {

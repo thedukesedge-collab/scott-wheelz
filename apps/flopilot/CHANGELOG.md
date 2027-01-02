@@ -1140,6 +1140,7 @@ the board's own settings and features the way RF Glow's screen does.
 
 ### What's new
 - New: Settings moved into the ☰ menu (top left). ALL SETTINGS is at the bottom of the menu.
+- New: MOTOR SETUP wizard (☰ › BOARD): controller, motor and battery presets, FOC motor detection, a direction test, then one reviewed write. Wheel off the ground!
 
 ### Details
 - The gear button is hidden (kept in the page: the menu opens Settings through it).
@@ -1149,3 +1150,25 @@ the board's own settings and features the way RF Glow's screen does.
   that pointed at the gear now points at ☰. Build fails if a tour page still
   mentions the gear.
 - Hints that said "gear › PACKAGE" now say "☰ › PACKAGE + UPDATES".
+- MOTOR SETUP wizard (src/motorwiz.js; ☰ › BOARD › MOTOR SETUP and SETUP WIZARD on
+  Settings › SETUP › MOTOR SETUP). Steps: START (wheel off the ground + nobody on it,
+  backup first, UNDO of the last setup) › CONTROLLER (11 presets, guessed from the
+  hardware name; each caps motor / absolute / battery amps and cells) › MOTOR (12
+  motors from the motor check list, current, poles, tire) › BATTERY (Pint / XR stock
+  or own pack: 10 cell types, S, P; battery amps, cut-offs 2.7 / 2.5 V per cell, Ah)
+  › DETECT › DIRECTION › FINE-TUNE (optional, all off: half observer gain, field
+  weakening off, hall / sensorless ERPM, temperature limits) › REVIEW (old › new,
+  one write, read back). Demo mode without a board.
+- Detection as VESC Tool does it: COMM_APP_DISABLE_OUTPUT (63) pauses the package's
+  motor output for 180 s in RAM (comes back by itself, also on a disconnect), then
+  COMM_DETECT_APPLY_ALL_FOC (58) with VESC Tool's hub motor values (150 W, 300 /
+  2000 ERPM). Battery settings are written before it; the chosen motor currents
+  right after it (the firmware's detection leaves them low). If the phone drops in
+  between, the board is flagged and FloPilot says so on the next connect (FINISH IT
+  NOW). Results graded with the motor check ranges; RUN AGAIN / UNDO.
+- Direction test as VESC Tool's: duty ramped to 10 % over 1 s, held to 2 s every
+  40 ms, then 0 A; invert is written right away. The firmware stops the motor by
+  itself if the commands stop.
+- Tests: test-motorwiz (174 checks: presets, clamps, packets, plan, error codes).
+  Chrome: demo walk-through and a simulated board (packet order and writes checked).
+  Hardware: NOT VERIFIED (needs a bench run, wheel off the ground).
