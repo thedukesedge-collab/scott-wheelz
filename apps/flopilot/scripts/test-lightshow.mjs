@@ -13,7 +13,7 @@ const P = { ledCfg: true, ledHead: true, ledBar: true, ledHeadPct: 80, ledIdlePc
   slcmStyle: [4, 25, 10, 4, 25, 10, 4, 25, 10, 4, 25, 10, 4, 25, 10], slcmAdv: true };
 const mine = vpSettings(P), look = showPacket(P, 130);
 const diff = [...mine].map((x, i) => (x !== look[i] ? i + 2 : null)).filter(x => x !== null);  // packet byte numbers (as in lights.js)
-assert.ok(diff.every(i => [6, 11, 12, 34].includes(i)) && diff.includes(6) && diff.includes(34), 'only idle animation, color and the idle row speed: ' + diff);
+assert.ok(diff.every(i => [6, 8, 11, 12, 34, 40].includes(i)) && diff.includes(6) && diff.includes(34), 'only idle / dozing animation, color and those rows\' speed: ' + diff);
 assert.equal(look[6 - 2], 7);  // PULSE OUT
 assert.equal(look[34 - 2], 0);  // idle row: its own colors off
 const board = (lcm = 'VPBL-r44-abc') => ({ pkg: { name: 'Refloat Glow' }, lcmName: lcm, sent: [], app(a) { this.sent.push(a); } });

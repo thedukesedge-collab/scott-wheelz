@@ -32,8 +32,8 @@ export function hueFor(part, level, nudge = 0) {
 }
 // the rider's settings with only the idle status bar changed
 export function showPacket(P, hue) {
-  const q = Object.assign({}, P, { ledAnimIdle: PULSE, ledColor: hue, ledBar: true });
-  if (Array.isArray(P.slcmStyle) && P.slcmStyle.length === 15) { q.slcmStyle = P.slcmStyle.slice(); q.slcmStyle[2] = 0; }  // idle row: no own colors
+  const q = Object.assign({}, P, { ledAnimIdle: PULSE, ledAnimDoze: PULSE, ledColor: hue, ledBar: true });  // dozing too: a board left still a while shows its dozing row
+  if (Array.isArray(P.slcmStyle) && P.slcmStyle.length === 15) { q.slcmStyle = P.slcmStyle.slice(); q.slcmStyle[2] = 0; q.slcmStyle[8] = 0; }  // idle and dozing rows: no own colors
   else q.slcmStyle = undefined;
   return vpSettings(q);
 }

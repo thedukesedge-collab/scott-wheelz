@@ -908,6 +908,8 @@ the board's own settings and features the way RF Glow's screen does.
 - Fixed: a CHOIR board you switch to as the main board leaves the CHOIR, so your old main board can join.
 - Fixed: CHOIR LIGHTS says for each board whether its status bar is ready, or what it still needs.
 - Fixed: connecting a new board for the first time no longer gets stuck on STARTING.
+- New: CHOIR tells you when a board's RF Glow is too old to sing, or too old for a song's sharp notes.
+- Fixed: CHOIR LIGHTS also shows on a board that has dozed off.
 
 ### Details
 
@@ -1085,3 +1087,13 @@ the board's own settings and features the way RF Glow's screen does.
   board if it helps), listens again at 7 s and reconnects at 12 s; the top
   pill says "NO ANSWER YET, RETRYING…" (after two tries: "NOT ANSWERING: IN
   USE BY ANOTHER APP?"). Test: test-decoder. Not confirmed on that board yet.
+- CHOIR: a board whose RF Glow is too old now says so in its row instead
+  of staying quiet: live tones came in 1.2.3-rf42 ("RF Glow too old to sing:
+  update it in Settings › PACKAGE"), sharp notes (levels 12-17) in
+  1.2.3-rf213 / 1.3.1-rf13 ("too old for this song's sharp notes", only for
+  songs that use them). Stock Refloat / other packages already showed
+  "Needs Refloat Glow to sing"; a plain (non-SLCM) light module only keeps
+  that board out of LIGHTS, not out of the song.
+- CHOIR LIGHTS: the dozing row gets the same pulse (a board left still for a
+  while shows its dozing animation, not the idle one); restored at the end
+  like the rest.

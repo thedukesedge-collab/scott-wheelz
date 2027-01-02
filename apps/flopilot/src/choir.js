@@ -21,6 +21,7 @@ import { midiToSong, reportLines } from './midi.js';
 import { makeLightShow, canShow } from './lightshow.js';
 import { isSlcm } from './lights.js';
 import { hornPacket } from './hornpkt.js';
+import { rfNumber } from './compat.js';
 import { makeHeatTest, readBoard, PLAY_MS, COOL_MS } from './heattest.js';
 import { heatProblem, CHOIR_FET_MAX, CHOIR_MOTOR_MAX, makePlayer, LEAD_MS } from './choirplay.js';
 
@@ -165,6 +166,14 @@ export function initChoir(link, toast) {
     const x = boards()[k];
     if (!x.board) return 'Waiting for the board…';
     if (!glow(x.board)) return 'Needs Refloat Glow to sing';
+    // (user, 2027-01-01) RF Glow too old for CHOIR: live tones came in 1.2.3-rf42, sharp
+    // notes (levels 12-17) in 1.2.3-rf213 / 1.3.1-rf13
+    { const n = rfNumber(x.board.pkg && x.board.pkg.version), l13 = x.board.is13;
+      if (n !== null) {
+        if (!l13 && n < 42) return 'RF Glow too old to sing: update it in Settings › PACKAGE';
+        const sg = SONGS[si];
+        if (sg && sg.parts.some(p => p.notes.some(nn => nn[0] >= 12)) && (l13 ? n < 13 : n < 213)) return 'RF Glow too old for this song\'s sharp notes: update it in Settings › PACKAGE';
+      } }
     if (Date.now() - (x.board.lastRt || 0) > FRESH_MS) return 'No fresh data from the board';
     if (x.board.pkgState === Rf.sRunning) return 'Rolling: stop the board to sing';
     if (x.board.fpState) return 'Someone is on it: step off to sing';
