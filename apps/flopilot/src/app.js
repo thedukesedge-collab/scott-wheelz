@@ -34,6 +34,7 @@ import { initNewBoard } from './newboard.js';
 import { initAbout } from './about.js';
 import { initWinAnim } from './winanim.js';
 import { initRideRec } from './riderec.js';
+import { initDrawer } from './drawer.js';
 import { autoCheck as apkAutoCheck } from './appupdate.js';
 import { autoNews } from './whatsnew.js';
 
@@ -357,6 +358,21 @@ async function pickAndConnect() {
   }
 }
 
+// MY BOARDS (drawer.js): switch to a board this phone knows, without a scan
+window.RF_CONNECT_TO = async (id, name) => {
+  try {
+    if (link.deviceId) await disconnect();
+    userOff = false; clearTimeout(retry);
+    await initBle();
+    setPill('CONNECTING…', 'busy');
+    await connect(id, name);
+  } catch (e) {
+    console.warn(e);
+    if (!link.deviceId) setPill('CONNECT BOARD', 'off');
+    toastMsg('Could not reach ' + (name || 'that board') + ': is it on and nearby? (or use CONNECT BOARD)');
+  }
+};
+
 let staleCleared = false;
 async function reconnectSaved() {
   let saved = null;
@@ -572,6 +588,7 @@ function addUi() {
   initAbout();  // Settings › ABOUT: thanks, donate to Refloat, license
   initWinAnim();  // windows pop in / shrink out
   initRideRec(link, toastMsg);  // ● REC: ride on a map + all data, MY RIDES, share
+  initDrawer(link, toastMsg);  // ☰ menu (RIDE / BOARD / APP)
   initCompat(link);  // GET EVERY FEATURE: firmware / package too old for a feature
   initWatchdog(link, ledSync, toastMsg);
   initAir(link, toastMsg);

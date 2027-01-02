@@ -56,11 +56,15 @@ export function initSettingsMenu() {
   if (!btn) return;
   if (!document.getElementById('fpSetMenuCss')) { const st = document.createElement('style'); st.id = 'fpSetMenuCss'; st.textContent = CSS; document.head.appendChild(st); }
   const view = () => { try { return localStorage.getItem(VIEW_KEY) === 'grid' ? 'grid' : 'list'; } catch (e) { return 'list'; } };
-  let obs = null;
+  let obs = null, api = null;
+  // the ☰ menu (drawer.js) opens Settings on one part: only those items, or straight to the page
+  let filter = null, pending = null;
+  window.RF_SETTINGS_OPEN = (keys, title) => { pending = { keys, title }; btn.click(); };
 
   function setup() {
     const box = document.getElementById('modalBox');
     const tabs = box && box.querySelector('.tabs');
+    if (api && box && box.querySelector('#fpSetMenu')) { api.open(); return; }
     if (!tabs || !box.querySelector('[data-pg="2"]') || box.querySelector('#fpSetMenu')) return;
     tabs.classList.add('fpHide');
     const h3 = box.querySelector('h3');
@@ -68,14 +72,14 @@ export function initSettingsMenu() {
     const back = document.createElement('div'); back.id = 'fpSetBack'; back.style.display = 'none';
     back.innerHTML = '<span>‹ SETTINGS</span><b></b>';
     (h3 || tabs).after(menu); menu.after(back);
-    const showMenu = () => { box.classList.add('fpMenu'); menu.style.display = ''; back.style.display = 'none'; if (h3) h3.style.display = ''; draw(); };
+    const showMenu = () => { box.classList.add('fpMenu'); menu.style.display = ''; back.style.display = 'none'; if (h3) { h3.style.display = ''; h3.textContent = filter && filter.title ? filter.title : 'SETTINGS'; } draw(); };
     const showPage = t => { box.classList.remove('fpMenu'); menu.style.display = 'none'; back.style.display = ''; back.querySelector('b').textContent = t.textContent.trim(); if (h3) h3.style.display = 'none'; };
     back.querySelector('span').onclick = showMenu;
     // any tab click (from the menu or from code that opens a page directly) shows that page
     tabs.addEventListener('click', e => { const t = e.target.closest('[data-tab]'); if (t) showPage(t); });
     function draw() {
       if (menu.style.display === 'none') return;
-      const list = [...tabs.querySelectorAll('[data-tab]')].filter(shown);
+      const list = [...tabs.querySelectorAll('[data-tab]')].filter(shown).filter(t => !filter || filter.keys.includes(keyOf(t)));
       const by = { BOARD: [], RIDING: [], APP: [] };
       for (const t of list) {
         const k = keyOf(t), it = k ? ITEMS[k] : ['APP', t.textContent.trim(), '', 'M8 16h16M16 8v16'];
@@ -99,7 +103,17 @@ export function initSettingsMenu() {
     if (obs) obs.disconnect();
     obs = new MutationObserver(() => draw());
     obs.observe(tabs, { childList: true, subtree: true, attributes: true, attributeFilter: ['style'] });
-    showMenu();
+    // one item: straight to its page (‹ SETTINGS still goes to the list of that part)
+    const open = () => {
+      showMenu();
+      if (filter && filter.keys.length === 1) {
+        const k = filter.keys[0];
+        const go = (n) => { const t = [...tabs.querySelectorAll('[data-tab]')].find(x => keyOf(x) === k); if (t) t.click(); else if (n > 0) setTimeout(() => go(n - 1), 100); };  // some tabs arrive a moment later
+        go(10);
+      }
+    };
+    api = { open };
+    open();
   }
-  btn.addEventListener('click', () => setTimeout(setup, 0));
+  btn.addEventListener('click', () => { filter = pending; pending = null; setTimeout(setup, 0); });
 }

@@ -912,6 +912,8 @@ the board's own settings and features the way RF Glow's screen does.
 - Fixed: CHOIR LIGHTS also shows on a board that has dozed off.
 - New: ● REC on the Home Screen records your ride on a map plus all the board's data, with a log of what happened; MY RIDES shows the map and lets you share it (CSV + GPX).
 - Fixed (Android): SHARE RESULTS in HEAT TEST opens the share sheet.
+- New: ☰ menu left of the board name: RIDE / BOARD / APP, each item goes straight to its page.
+- New: MY RIDES page with totals, rides by month and a little drawing of each route; MY BOARDS lists your boards (tap to connect).
 
 ### Details
 
@@ -1120,3 +1122,16 @@ the board's own settings and features the way RF Glow's screen does.
   RESULTS fell back to the clipboard there); share sheet or download in a
   browser.
 - The test chain had lost test-appupdate; it's back.
+- ☰ MENU (src/drawer.js, the user's pick of the first mockups): a ☰ button
+  left of the board name slides a menu in from the left: RIDE (HOME, TUNES,
+  MY RIDES, MIXER + CHOIR), BOARD (MY BOARDS, LIGHTS, SETUP + SAFETY, PACKAGE +
+  UPDATES), APP (PREFERENCES, ABOUT + WHAT'S NEW). Items open the swipe-up
+  window on that tab, or Settings on just that part (settingsmenu.js
+  RF_SETTINGS_OPEN: only those items, or straight to the page when there's
+  one), or the pages below. The gear still opens all of Settings.
+- MY RIDES is now a page: RIDES / MILES / HOURS totals, START RECORDING,
+  rides grouped by month with date, board, miles, top speed, events and a
+  small route drawing; tap a ride for the map + log (SHARE, DELETE there).
+- MY BOARDS: every board this phone knows (profiles, names, last board),
+  connected one first, last recorded ride; tap to connect (RF_CONNECT_TO in
+  app.js: disconnects the current board first, after a confirm).

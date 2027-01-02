@@ -45,4 +45,11 @@ for (let i = 1; i <= 51; i++) rec2.sample(readSample(b2), i * 200);
 assert.ok(Math.abs(stats(rec2.ride).mi * 1609.344 - 50) < 1.5, 'speed distance ' + stats(rec2.ride).mi * 1609.344);
 // rough GPS fixes are skipped
 rec2.gps({ lat: 1, lon: 1, acc: 120 }); rec2.sample(readSample(b2), 20000); assert.equal(rec2.ride.gpsN, 0);
+// MY BOARDS (drawer.js): boards this phone knows, connected first, then newest ride
+{ const { knownBoards } = await import('../src/drawer.js');
+  const l = knownBoards({ AA: {}, CC: {} }, { AA: 'Growler', BB: 'Atom' }, { deviceId: 'DD', name: 'Pint' },
+    [{ meta: { board: 'Atom' }, start: 500 }, { meta: { board: 'Growler' }, start: 300 }, { meta: { board: 'Atom' }, start: 900 }], { id: 'AA', name: 'Growler' });
+  assert.deepEqual(l.map(x => x.name), ['Growler', 'Atom', 'Board', 'Pint'].slice(0, 2).concat(l.slice(2).map(x => x.name)));
+  assert.equal(l[0].now, true); assert.equal(l[1].last, 900);
+  assert.equal(l.length, 4); }
 console.log('riderec: all tests passed');

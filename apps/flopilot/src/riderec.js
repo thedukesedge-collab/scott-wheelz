@@ -199,6 +199,18 @@ export function mapHtml(ride, px = 400) {
     + '<div class="dim" style="text-align:center">Line color: slow (cyan) → fast (red) · green dot = start, red = end</div>';
 }
 
+// a small drawing of the route for the ride list (no map tiles)
+export function routeThumb(ride, w = 64, h = 48) {
+  const pts = ride.rows.filter(r => r[14] !== null).map(r => [r[15] * Math.cos(r[14] * Math.PI / 180), r[14]]);
+  if (pts.length < 2) return '<svg width="' + w + '" height="' + h + '" viewBox="0 0 ' + w + ' ' + h + '" aria-hidden="true"><path d="M8 ' + h / 2 + 'h' + (w - 16) + '" stroke="#3d2266" stroke-width="2" stroke-dasharray="3 4"/></svg>';
+  const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
+  const x0 = Math.min(...xs), y0 = Math.min(...ys), sp = Math.max(Math.max(...xs) - x0, Math.max(...ys) - y0) || 1e-9;
+  const k = Math.min(w, h) - 8, ox = (w - k * (Math.max(...xs) - x0) / sp) / 2, oy = (h + k * (Math.max(...ys) - y0) / sp) / 2;
+  const step = Math.max(1, Math.floor(pts.length / 120));
+  const d = pts.filter((_, i) => i % step === 0 || i === pts.length - 1).map((p, i) => (i ? 'L' : 'M') + (ox + (p[0] - x0) / sp * k).toFixed(1) + ' ' + (oy - (p[1] - y0) / sp * k).toFixed(1)).join(' ');
+  return '<svg width="' + w + '" height="' + h + '" viewBox="0 0 ' + w + ' ' + h + '" aria-hidden="true"><path d="' + d + '" fill="none" stroke="#00f0ff" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>';
+}
+
 export function initRideRec(link, toast) {
   const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
   const btn = document.createElement('div'); btn.id = 'rrBtn'; btn.textContent = '● REC'; document.body.appendChild(btn);
@@ -245,21 +257,34 @@ export function initRideRec(link, toast) {
     return w;
   }
   async function menu() {
-    const w = win('<h3>RIDE RECORDER</h3><p style="margin:0 0 8px">Records your ride on a map (phone GPS) and all the board\'s data, 5 times a second, with a log of what happened (engaged, footpads, high duty, steep pitch, heat). Keep FloPilot open while you ride: the phone may pause GPS in the background.</p>'
-      + '<div style="text-align:center"><span class="b red" id="rrGo">● START RECORDING</span></div><div id="rrList" class="dim" style="margin-top:10px">Loading rides…</div>'
-      + '<div style="text-align:center;margin-top:10px"><span class="b" id="rrX">CLOSE</span></div>');
+    const w = win('<h3>MY RIDES</h3><div id="rrTot" class="dim" style="text-align:center">Loading…</div>'
+      + '<div style="text-align:center;margin:8px 0"><span class="b red" id="rrGo">● START RECORDING</span></div>'
+      + '<div class="dim" style="margin-bottom:6px">Records your ride on a map (phone GPS) and all the board\'s data, 5 times a second, with a log of what happened. Keep FloPilot open while you ride.</div>'
+      + '<div id="rrList"></div><div style="text-align:center;margin-top:10px"><span class="b" id="rrX">CLOSE</span></div>');
     w.querySelector('#rrGo').onclick = () => { w.remove(); start(); };
     w.querySelector('#rrX').onclick = () => w.remove();
     let rides = [];
     try { rides = await listRides(); } catch (e) {}
     const l = w.querySelector('#rrList'); if (!l) return;
-    l.innerHTML = '<b style="color:#ead6ff;font-family:Orbitron,monospace;font-size:11px">MY RIDES</b>' + (rides.length ? rides.map(rd => { const s = stats(rd);
-      return '<div class="ride" data-id="' + rd.id + '"><b style="color:#ead6ff">' + esc((rd.meta && rd.meta.board) || 'Ride') + '</b> · ' + new Date(rd.start).toLocaleString() + '<br>'
-        + s.mi.toFixed(2) + ' mi · ' + s.min.toFixed(1) + ' min · top ' + s.top + ' mph · max duty ' + Math.round(s.duty) + ' % · ' + s.events + ' events'
-        + '<br><span class="b go" data-view="' + rd.id + '">MAP + LOG</span><span class="b" data-share="' + rd.id + '">SHARE</span><span class="b red" data-del="' + rd.id + '">DELETE</span></div>'; }).join('') : '<div>No rides yet.</div>');
+    const all = rides.map(stats);
+    const tot = w.querySelector('#rrTot');
+    tot.outerHTML = '<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:2px 0 4px">'
+      + [['RIDES', rides.length], ['MILES', all.reduce((a, x) => a + x.mi, 0).toFixed(1)], ['HOURS', (all.reduce((a, x) => a + x.min, 0) / 60).toFixed(1)]]
+        .map(([k, v]) => '<div style="border:1px solid #3d2266;border-radius:10px;padding:6px 8px"><div class="dim">' + k + '</div><div style="font:700 17px Orbitron,monospace;color:#39ff7a">' + v + '</div></div>').join('') + '</div>';
+    if (!rides.length) { l.innerHTML = '<div class="dim" style="text-align:center;margin:10px 0">No rides yet: tap ● START RECORDING before your next ride.</div>'; return; }
+    let month = '', h = '';
+    rides.forEach((rd, i) => {
+      const m = new Date(rd.start).toLocaleDateString(undefined, { month: 'long', year: 'numeric' }).toUpperCase();
+      if (m !== month) { month = m; h += '<div class="dim" style="margin:10px 2px 4px;font:700 10px Orbitron,monospace;letter-spacing:1px">' + m + '</div>'; }
+      const st = all[i], d = new Date(rd.start);
+      h += '<div class="ride" data-view="' + rd.id + '" style="display:flex;gap:8px;align-items:center;cursor:pointer"><div style="flex:1;min-width:0">'
+        + '<b style="color:#ead6ff">' + d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) + ' · ' + d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) + '</b>'
+        + '<div class="dim">' + esc((rd.meta && rd.meta.board) || 'Board') + ' · ' + st.mi.toFixed(1) + ' mi · top ' + st.top + ' mph</div>'
+        + '<div class="dim" style="color:' + (st.events ? '#ffb020' : '#9a86c8') + '">' + (st.events ? st.events + ' event' + (st.events > 1 ? 's' : '') : 'nothing notable') + '</div></div>'
+        + routeThumb(rd) + '</div>';
+    });
+    l.innerHTML = h;
     l.querySelectorAll('[data-view]').forEach(e => e.onclick = () => view(e.dataset.view));
-    l.querySelectorAll('[data-share]').forEach(e => e.onclick = () => share(e.dataset.share));
-    l.querySelectorAll('[data-del]').forEach(e => e.onclick = async () => { if (!confirm('Delete this ride?')) return; await deleteRide(e.dataset.del).catch(() => {}); menu(); });
   }
   async function view(id) {
     const rd = await getRide(id).catch(() => null);
@@ -270,8 +295,9 @@ export function initRideRec(link, toast) {
       + '<div>' + s.mi.toFixed(2) + ' mi · ' + s.min.toFixed(1) + ' min · top ' + s.top + ' mph · max duty ' + Math.round(s.duty) + ' % · ' + rd.rows.length + ' samples' + (s.gps ? ' · ' + s.gps + ' GPS points' : '') + '</div>'
       + '<p style="margin:8px 0 2px"><b style="color:#ffb020;font-family:Orbitron,monospace;font-size:11px">LOG</b></p>'
       + (rd.events.length ? '<div style="font-size:12px">' + rd.events.map(e => '<div>' + Math.floor(e[0] / 60000) + ':' + String(Math.floor(e[0] / 1000) % 60).padStart(2, '0') + ' · ' + esc(e[1]) + '</div>').join('') + '</div>' : '<div class="dim">Nothing notable.</div>')
-      + '<div style="text-align:center;margin-top:10px"><span class="b go" id="rrSh">SHARE</span><span class="b" id="rrBack">‹ MY RIDES</span></div>');
+      + '<div style="text-align:center;margin-top:10px"><span class="b go" id="rrSh">SHARE</span><span class="b red" id="rrDel">DELETE</span><span class="b" id="rrBack">‹ MY RIDES</span></div>');
     w.querySelector('#rrSh').onclick = () => share(id);
+    w.querySelector('#rrDel').onclick = async () => { if (!confirm('Delete this ride?')) return; await deleteRide(id).catch(() => {}); menu(); };
     w.querySelector('#rrBack').onclick = () => menu();
   }
   async function share(id) {
@@ -282,5 +308,5 @@ export function initRideRec(link, toast) {
     if (r === 'failed') { toast('Sharing not available here'); return; }
     if (rd.gpsN && r !== 'cancelled' && confirm('Also share the route as GPX (for map apps / Strava)?')) await shareFile(base + '.gpx', toGPX(rd), 'application/gpx+xml');
   }
-  window.RF_RIDE_REC = { start, stop, get recording() { return !!rec; } };
+  window.RF_RIDE_REC = { start, stop, open: menu, get recording() { return !!rec; } };
 }
