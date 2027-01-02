@@ -18,6 +18,7 @@ import { isTune } from './ledsync.js';
 import { lineOf } from './refcfg.js';
 import { planTune, checkTune, fixes, fixStance, defaultsFor } from './tunecheck.js';
 import { winById } from './winanim.js';
+import { hornPacket } from './hornpkt.js';
 
 const ARCHIVE = 'https://us-central1-mimetic-union-377520.cloudfunctions.net/float_package_tunes_via_http';
 const KEY = 'fpTunes';
@@ -346,16 +347,7 @@ export function initControl(link, ledSync, toast) {
     if (b !== lastBoard) { lastBoard = b; hornKey = melKey = ''; batKey = null; hornHold = !!window.RF_HORN_HOLD; }
     if (!rfGlow()) return;
     // horn settings (ui.qml.in hornSettings.values / send)
-    const adv = !!p.hAdv;
-    const beepV = adv ? p.hBeep : (p.hsVol || 5) * 0.4;
-    const beepHz = adv ? p.hBeepHz : Math.round((300 + ((p.hsPitch || 3) - 1) * 700 / 9) / 25) * 25;
-    const buzzA = adv ? p.hBuzz : (p.hsStr || 0) * 1.5, buzzHz = adv ? p.hBuzzHz : 70;
-    const flags = (p.hMelody ? 1 : 0) | (p.hBootCustom ? 2 : 0);
-    const vol = Math.round(Math.max(1, Math.min(10, p.bootVol || 6)) * 0.25 * 10);
-    const hb = [122, Math.round(beepV * 10) & 255, (beepHz >> 8) & 255, beepHz & 255, Math.round(buzzA * 10) & 255, (buzzHz >> 8) & 255, buzzHz & 255, flags, vol];
-    // RF Glow rf224: hands-free horn byte, only for boards that answer 132
-    // (older packages reject the longer settings packet)
-    if (b.kick) hb.push((p.kickHorn ?? 2) & 7);
+    const hb = hornPacket(p, b.kick);  // src/hornpkt.js (also CHOIR's VOLUME knob)
 
     // a board new to the app keeps its own horn tones until they're changed here (profile.js)
     if (hornHold && !hornKey) hornKey = hb.join();

@@ -898,11 +898,13 @@ the board's own settings and features the way RF Glow's screen does.
 - New (Android): Settings › ABOUT › APP UPDATE checks for a newer test build.
 - New: WHAT'S NEW (this list) after each update, and in Settings › ABOUT.
 - New: CHOIR LIGHTS: your SLCM status bar pulses with your board's part while a song plays.
+- New: VOLUME knob in CHOIR (your boards' melody volume, changes mid-song too).
 - Fixed: adding a CHOIR board no longer drops the first one (iPhone).
 - Fixed: the MIDI picker works first time; parts that repeat each other are left out.
 - Fixed: PACKAGE no longer offers to install the build you already have; the jump log records again.
 - Fixed (Android): Back minimizes the app, and it reconnects after coming back.
 - Fixed: SEARCH FOR BOARD lists boards already connected to your phone (the second CHOIR board was missing).
+- Fixed (iPhone): coming back from another app no longer gets stuck on RECONNECTING.
 
 ### Details
 
@@ -1048,3 +1050,15 @@ the board's own settings and features the way RF Glow's screen does.
   so a scan couldn't see them (user: the second CHOIR board didn't show).
   They're now listed too ("ALREADY CONNECTED TO THIS PHONE"); adding one to
   CHOIR closes the old link and connects again if the first try fails.
+- CHOIR › VOLUME knob (− / +, 1-10): each board's MELODY VOLUME (same
+  setting as CONTROL › MY MELODIES, also the boot melody's). The main board:
+  its setting (sent as usual); other CHOIR boards: from the settings the app
+  kept when they were the main board (their horn settings sent with the new
+  volume); boards the app never had as the main board keep their own volume
+  (the window says so). Tones read the volume live. src/hornpkt.js now builds
+  the horn settings packet for control.js and CHOIR.
+- iPhone: back from another app, FloPilot sat on RECONNECTING. Likely cause:
+  a reconnect that was running when iOS paused the app never finished, and
+  every later try was refused as "busy". A connect now stops blocking after
+  15 s, and coming back to the app drops a hanging one, closes the phone's
+  side of the old link and connects fresh. Not confirmed on an iPhone yet.

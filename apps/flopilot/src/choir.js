@@ -19,6 +19,7 @@ import { searchBoard, boardName } from './scan.js';
 import { SONGS as BUILT_IN, HZ, partMs, noteAt, songProblems, songWarnings } from './songs.js';
 import { midiToSong, reportLines } from './midi.js';
 import { makeLightShow, canShow } from './lightshow.js';
+import { hornPacket } from './hornpkt.js';
 import { makeHeatTest, readBoard, PLAY_MS, COOL_MS } from './heattest.js';
 import { heatProblem, CHOIR_FET_MAX, CHOIR_MOTOR_MAX, makePlayer, LEAD_MS } from './choirplay.js';
 
@@ -342,6 +343,43 @@ export function initChoir(link, toast) {
   let wrap = null, touchUntil = 0, redrawLater = null, touching = false;
   const fingerDown = () => { touching = true; touchUntil = Date.now() + 10000; };
   const fingerUp = () => { if (touching) { touching = false; touchUntil = Date.now() + 350; } };
+  // VOLUME knob (user, 2027-01-01): each board's MELODY VOLUME (1-10, the same setting as in
+  // CONTROL › MY MELODIES, also used for the boot melody). Tones read it live, so it changes
+  // mid-song too. Boards whose horn settings the app doesn't know keep their own volume.
+  function volOf() { const P = window.__simP ? window.__simP() : null; return Math.max(1, Math.min(10, (P && P.bootVol) || 6)); }
+  function setVol(v) {
+    v = Math.max(1, Math.min(10, v));
+    const bs = boards(), skipped = [];
+    [0, 1, 2].forEach(k => {
+      if (!bs[k].on || !bs[k].board || !glow(bs[k].board)) return;
+      if (k === 0) {  // the main board: its settings; control.js sends them on the change
+        const P = window.__simP ? window.__simP() : null;
+        if (P) { P.bootVol = v; try { window.__simRender && window.__simRender(); } catch (e) {} }
+        return;
+      }
+      const id = extra[k].id;
+      let all = {}; try { all = JSON.parse(localStorage.getItem('fpBoardProfiles') || '{}') || {}; } catch (e) {}
+      const pr = id && all[id];
+      if (!pr) { skipped.push(k + 1); return; }
+      pr.bootVol = v;
+      try { localStorage.setItem('fpBoardProfiles', JSON.stringify(all)); } catch (e) {}
+      try { bs[k].board.app(hornPacket(pr, bs[k].board.kick)); } catch (e) {}
+    });
+    volNote = skipped.length ? 'BOARD ' + skipped.join(', ') + ' keeps its own volume (connect it as the main board once to change it here)' : '';
+    draw();
+  }
+  let volNote = '';
+  function volRow() {
+    const v = volOf(), a0 = -135, a = a0 + (v - 1) * 30;  // 10 steps over 270 degrees
+    const pt = (deg, r) => { const t = (deg - 90) * Math.PI / 180; return (30 + r * Math.cos(t)).toFixed(1) + ' ' + (30 + r * Math.sin(t)).toFixed(1); };
+    const arc = (d0, d1, col) => '<path d="M' + pt(d0, 24) + ' A24 24 0 ' + (d1 - d0 > 180 ? 1 : 0) + ' 1 ' + pt(d1, 24) + '" stroke="' + col + '" stroke-width="4" fill="none" stroke-linecap="round"/>';
+    const knob = '<svg viewBox="0 0 60 60" width="60" height="60">' + arc(a0, 135, '#3d2266') + (v > 1 ? arc(a0, a, '#39ff7a') : '<circle cx="' + pt(a0, 24).split(' ')[0] + '" cy="' + pt(a0, 24).split(' ')[1] + '" r="2" fill="#39ff7a"/>')
+      + '<circle cx="30" cy="30" r="15" fill="#120624" stroke="#b14cff" stroke-width="2"/><path d="M' + pt(a, 6) + ' L' + pt(a, 13) + '" stroke="#39ff7a" stroke-width="3" stroke-linecap="round"/></svg>';
+    return '<div class="row" style="align-items:center;justify-content:center;gap:10px"><div class="btn" id="fcVolDn" style="flex:0 0 44px">−</div>'
+      + '<div style="text-align:center">' + knob + '<div style="font:700 10px Orbitron,monospace;letter-spacing:1px;color:#ead6ff">VOLUME ' + v + '/10</div></div>'
+      + '<div class="btn" id="fcVolUp" style="flex:0 0 44px">+</div></div>'
+      + (volNote ? '<div class="tm">' + esc(volNote) + '</div>' : '');
+  }
   function lightsRow(bs) {
     const can = [0, 1, 2].filter(k => bs[k].on && bs[k].board && canShow(bs[k].board, lightProfile(k ? extra[k].id : link.deviceId, !k)));
     return '<div class="row"><div class="btn' + (lightsOn ? ' go' : '') + '" id="fcLights">' + (lightsOn ? '✦ LIGHTS: ON' : 'LIGHTS: OFF') + '</div></div>'
@@ -381,6 +419,7 @@ export function initChoir(link, toast) {
         ? '<div class="btn go" id="fcStop">■ STOP</div>'
         : '<div class="btn" id="fcPrev">PREVIEW ON PHONE</div><div class="btn go' + (can ? '' : ' off') + '" id="fcPlay">▶ PLAY ON BOARDS</div>') + '</div>')
       + (play ? '' : heatHtml())
+      + volRow()
       + lightsRow(bs)
       + timing()
       + '<div class="note">Boards stopped (READY) with nobody on them only: a board that starts rolling, gets stepped on or drops its link stops the song on every board. Two notes of the same pitch in a row get a tiny re-start, so they sound as two. A board over ' + CHOIR_FET_MAX + ' °C (controller) or ' + CHOIR_MOTOR_MAX + ' °C (motor) stops singing. Keep this window open while it plays.</div>'
@@ -409,6 +448,8 @@ export function initChoir(link, toast) {
     if ($('fcPrev')) $('fcPrev').onclick = () => startSong(true);
     if ($('fcPlay')) $('fcPlay').onclick = () => { if (!can) { const k = cast.find(j => !ready(j)); toast(bad.length ? 'Phone preview only: ' + bad[0] : k !== undefined ? 'Board ' + (k + 1) + ': ' + unfit(k) : 'No board ready to sing'); return; } startSong(false); };
     $('fcImport').onclick = () => { if (play || heat) return; pickMidi(); };
+    $('fcVolDn').onclick = () => setVol(volOf() - 1);
+    $('fcVolUp').onclick = () => setVol(volOf() + 1);
     $('fcLights').onclick = () => { if (play) return; lightsOn = !lightsOn; try { localStorage.setItem(LIGHTS_KEY, lightsOn ? '1' : '0'); } catch (e) {} draw(); };
     if ($('fcHeat')) $('fcHeat').onclick = () => startHeat();
     if ($('fcHeatStop')) $('fcHeatStop').onclick = () => endHeat('stopped');

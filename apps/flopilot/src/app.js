@@ -186,10 +186,12 @@ function send(bytes) {
   }
 }
 
-let connecting = false;
+let connecting = false, connectingAt = 0;
 async function connect(deviceId, name) {
-  if (connecting) throw new Error('busy');
-  connecting = true;
+  // (user, iPhone, 2027-01-01: back from another app, stuck on RECONNECTING) a connect that
+  // was running when iOS paused the app may never finish: after 15 s it no longer blocks
+  if (connecting && Date.now() - connectingAt < 15000) throw new Error('busy');
+  connecting = true; connectingAt = Date.now();
   try {
     await connectOnce(deviceId, name);
   } finally {
@@ -253,7 +255,15 @@ function scheduleRetry() {
 // back from the pocket / lock screen: try right away
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'visible' || userOff) return;
-  if (!link.deviceId) { reconnectSaved().then(ok => ok || scheduleRetry()); return; }
+  if (!link.deviceId) {
+    // a connect left hanging while the app was away: let it go, close the phone's side of the
+    // old link, and connect fresh
+    if (connecting && Date.now() - connectingAt > 9000) connecting = false;
+    clearTimeout(retry);
+    staleCleared = false;
+    reconnectSaved().then(ok => ok || scheduleRetry());
+    return;
+  }
   // (tester, Android, 2027-01-01) back in the app after minimizing it, stuck on CONNECTING:
   // the link still looks connected but nothing arrives. After 4 s of silence, drop it and
   // connect again.
